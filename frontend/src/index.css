@@ -301,10 +301,10 @@ h1, h2, h3 {
 .navbar-toggle:hover { background: rgba(232,100,26,0.3); color: var(--branco); }
 
 /* ---------- Menu mobile (hambúrguer) ---------- */
-.navbar-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 90; }
+.navbar-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 10000; }
 .navbar-mobile {
   position: fixed; top: 0; right: 0; bottom: 0; width: min(300px, 82vw);
-  background: var(--castanho); z-index: 95; display: flex; flex-direction: column;
+  background: var(--castanho); z-index: 10001; display: flex; flex-direction: column;
   padding: 24px 16px; gap: 6px; overflow-y: auto;
   box-shadow: -10px 0 40px rgba(0,0,0,0.35);
   animation: navbarSlideIn 0.25s ease;
