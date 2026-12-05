@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useNotification } from '../contexts/NotificationContext';
@@ -165,13 +166,18 @@ export default function Navbar() {
         {menuOpen ? <X size={24} /> : <Menu size={24} />}
       </button>
 
-      {menuOpen && (
+      {menuOpen && createPortal(
         <>
-          <div className="navbar-overlay" onClick={() => setMenuOpen(false)} />
-          <div className="navbar-mobile">
+          <div
+            className="navbar-overlay"
+            onClick={() => setMenuOpen(false)}
+            aria-hidden="true"
+          />
+          <div className="navbar-mobile" role="dialog" aria-label="Menu de navegação">
             <NavLinks />
           </div>
-        </>
+        </>,
+        document.body
       )}
     </nav>
   );
