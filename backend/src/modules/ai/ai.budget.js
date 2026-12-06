@@ -5,7 +5,8 @@ const MODEL_PRICES = Object.freeze({
   'gpt-6-luna': { input: 0.10, output: 0.50 },
 });
 const MAX_OUTPUT_TOKENS = 400;
-const RESERVATION_TTL_MINUTES = 5;
+// Mantém reservas por 24 horas para proteger chamadas cujo custo ainda não foi confirmado.
+const RESERVATION_TTL_MINUTES = 24 * 60;
 
 function getModelPricing(model) {
   return MODEL_PRICES[model] || null;
