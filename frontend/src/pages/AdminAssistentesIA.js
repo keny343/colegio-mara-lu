@@ -84,7 +84,19 @@ export default function AdminAssistentesIA() {
     setSending(true);
 
     try {
-      const response = await api.post(assistant.endpoint, { message: cleanMessage });
+      const history = conversation
+        .filter((item) =>
+          (item.role === 'user' || item.role === 'assistant') &&
+          item.mode !== 'local' &&
+          item.mode !== 'error'
+        )
+        .slice(-10)
+        .map((item) => ({ role: item.role, content: item.content }));
+
+      const response = await api.post(assistant.endpoint, {
+        message: cleanMessage,
+        history,
+      });
       const data = response.data?.data;
       if (!data || typeof data.reply !== 'string') {
         throw new Error('O servidor devolveu uma resposta inválida.');
