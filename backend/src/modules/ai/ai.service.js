@@ -1,5 +1,7 @@
 const aiBudget = require('./ai.budget');
 
+const aiBudget = require('./ai.budget');
+
 const ASSISTANTS = Object.freeze({
   general: {
     id: 'general',
@@ -138,6 +140,7 @@ function extractOutputText(payload) {
 
 async function requestOpenAI(assistant, message, history) {
   const model = process.env.OPENAI_MODEL || DEFAULT_MODEL;
+  const model = process.env.OPENAI_MODEL || DEFAULT_MODEL;
   const response = await globalThis.fetch('https://api.openai.com/v1/responses', {
     method: 'POST',
     headers: {
@@ -173,6 +176,8 @@ async function requestOpenAI(assistant, message, history) {
     assistant: ASSISTANTS[assistant],
     mode: 'openai',
     reply: output,
+    model,
+    usageRaw: payload.usage || null,
     model,
     usageRaw: payload.usage || null,
     usage: payload.usage
