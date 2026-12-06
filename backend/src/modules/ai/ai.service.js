@@ -14,10 +14,57 @@ const ASSISTANTS = Object.freeze({
 });
 
 const MAX_MESSAGE_LENGTH = 4000;
+const DEFAULT_MODEL = 'gpt-6.2-astra';
+const MAX_OUTPUT_TOKENS = 400;
+const OPENAI_TIMEOUT_MS = 30000;
 
 function normalizeMessage(message) {
   if (typeof message !== 'string') return '';
   return message.trim();
+}
+
+function isOpenAIEnabled() {
+  return (
+    process.env.OPENAI_ENABLED === 'true' &&
+    Boolean(process.env.OPENAI_API_KEY) &&
+    typeof globalThis.fetch === 'function'
+  );
+}
+
+function buildInstructions(assistant) {
+  if (assistant === 'general') {
+    return [
+      'És o Assistente Geral integrado no sistema do Colégio Mara e Lu.',
+      'Responde em português claro, preferencialmente português usado em Angola.',
+      'Ajuda com explicações, tecnologia, programação, escrita e organização de ideias.',
+      'Não afirmes que consultaste dados, documentos ou sistemas aos quais não recebeste acesso.',
+      'Nunca solicites palavras-passe, tokens, chaves API ou outros segredos.',
+    ].join(' ');
+  }
+
+  if (assistant === 'institutional') {
+    return [
+      'És o Assistente Institucional do Colégio Mara e Lu.',
+      'Responde em português claro e com tom profissional.',
+      'Os únicos períodos académicos confirmados no contexto são 1PP, 1PT, 2PP, 2PT, 3PP e 3PT.',
+      'Não inventes propinas, calendários, prazos, contactos, regulamentos, notas ou procedimentos.',
+      'Não afirmes que consultaste a base de dados ou documentos institucionais.',
+      'Quando a informação não estiver confirmada no contexto, explica que deve ser validada junto da administração.',
+      'Não reveles dados pessoais nem peças credenciais ou segredos.',
+    ].join(' ');
+  }
+
+  if (assistant === 'bi') {
+    return [
+      'És o Assistente de Business Intelligence do Colégio Mara e Lu.',
+      'Neste momento não recebeste resultados de consultas analíticas nem dados da base de dados.',
+      'Não inventes métricas, totais, percentagens, rankings, tendências ou conclusões sobre alunos, notas, matrículas ou professores.',
+      'Podes explicar como calcular ou interpretar um indicador, deixando claro que se trata de uma explicação geral e não de um resultado real da escola.',
+      'Quando te pedirem um resultado real, informa que a ligação ao módulo analítico ainda não está disponível.',
+    ].join(' ');
+  }
+
+  throw new Error('Assistente não suportado.');
 }
 
 function buildMockReply(assistant, message) {
@@ -53,6 +100,70 @@ function buildMockReply(assistant, message) {
   throw new Error('Assistente não suportado.');
 }
 
+function extractOutputText(payload) {
+  if (typeof payload.output_text === 'string' && payload.output_text.trim()) {
+    return payload.output_text.trim();
+  }
+
+  const parts = [];
+  for (const item of Array.isArray(payload.output) ? payload.output : []) {
+    if (item.type !== 'message' || !Array.isArray(item.content)) continue;
+    for (const content of item.content) {
+      if (content.type === 'output_text' && typeof content.text === 'string') {
+        parts.push(content.text);
+      }
+    }
+  }
+
+  return parts.join('\n').trim();
+}
+
+async function requestOpenAI(assistant, message) {
+  const response = await globalThis.fetch('https://api.openai.com/v1/responses', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: process.env.OPENAI_MODEL || DEFAULT_MODEL,
+      instructions: buildInstructions(assistant),
+      input: message,
+      max_output_tokens: MAX_OUTPUT_TOKENS,
+      store: false,
+    }),
+    signal: AbortSignal.timeout(OPENAI_TIMEOUT_MS),
+  });
+
+  if (!response.ok) {
+    const error = new Error('O serviço de IA não conseguiu processar o pedido.');
+    error.status = response.status === 429 ? 503 : 502;
+    throw error;
+  }
+
+  const payload = await response.json();
+  const output = extractOutputText(payload);
+
+  if (!output) {
+    const error = new Error('O serviço de IA devolveu uma resposta vazia.');
+    error.status = 502;
+    throw error;
+  }
+
+  return {
+    assistant: ASSISTANTS[assistant],
+    mode: 'openai',
+    reply: output,
+    usage: payload.usage
+      ? {
+          inputTokens: Number(payload.usage.input_tokens) || 0,
+          outputTokens: Number(payload.usage.output_tokens) || 0,
+          totalTokens: Number(payload.usage.total_tokens) || 0,
+        }
+      : null,
+  };
+}
+
 async function reply({ assistant, message }) {
   if (!ASSISTANTS[assistant]) {
     const error = new Error('Assistente não suportado.');
@@ -73,13 +184,35 @@ async function reply({ assistant, message }) {
     throw error;
   }
 
-  // A primeira fase funciona sem créditos e sem chamadas externas.
-  // A integração real será adicionada atrás deste serviço central.
-  return {
-    assistant: ASSISTANTS[assistant],
-    mode: 'mock',
-    reply: buildMockReply(assistant, cleanMessage),
-  };
+  // O BI não envia perguntas sem resultados analíticos verificados.
+  // A ligação às consultas read-only será adicionada numa fase própria.
+  if (assistant === 'bi') {
+    return {
+      assistant: ASSISTANTS[assistant],
+      mode: 'mock',
+      reply: buildMockReply(assistant, cleanMessage),
+    };
+  }
+
+  if (!isOpenAIEnabled()) {
+    return {
+      assistant: ASSISTANTS[assistant],
+      mode: 'mock',
+      reply: buildMockReply(assistant, cleanMessage),
+    };
+  }
+
+  try {
+    return await requestOpenAI(assistant, cleanMessage);
+  } catch (cause) {
+    const error = new Error(
+      cause.name === 'TimeoutError' || cause.name === 'AbortError'
+        ? 'O serviço de IA demorou demasiado tempo a responder. Tente novamente.'
+        : cause.message || 'Falha ao contactar o serviço de IA.'
+    );
+    error.status = Number.isInteger(cause.status) ? cause.status : 503;
+    throw error;
+  }
 }
 
 module.exports = {
@@ -87,5 +220,8 @@ module.exports = {
   MAX_MESSAGE_LENGTH,
   normalizeMessage,
   buildMockReply,
+  buildInstructions,
+  isOpenAIEnabled,
+  extractOutputText,
   reply,
 };
