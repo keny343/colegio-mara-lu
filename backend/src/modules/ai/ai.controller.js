@@ -1,4 +1,5 @@
 const aiService = require('./ai.service');
+const aiBudget = require('./ai.budget');
 
 async function sendMessage(req, res) {
   try {
@@ -28,6 +29,20 @@ async function sendMessage(req, res) {
   }
 }
 
+async function getUsage(req, res) {
+  try {
+    const usage = await aiBudget.getBudgetStatus();
+    return res.json({ success: true, data: usage });
+  } catch (error) {
+    console.error('[AI] Falha ao consultar orçamento:', error.message);
+    return res.status(503).json({
+      success: false,
+      message: 'Não foi possível consultar o orçamento de IA.',
+    });
+  }
+}
+
 module.exports = {
   sendMessage,
+  getUsage,
 };
