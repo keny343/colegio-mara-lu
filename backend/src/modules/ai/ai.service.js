@@ -175,7 +175,7 @@ async function requestOpenAI(assistant, message, history, options = {}) {
         institutionalKnowledge.buildRoleGuidance(options.userRole),
         'CONTEXTO INSTITUCIONAL ACTUALIZADO:',
         options.institutionalContext || 'Não foi possível obter contexto institucional dinâmico nesta chamada.',
-      ].join('\\n\\n')
+      ].join('\n\n')
     : buildInstructions(assistant);
   const response = await globalThis.fetch('https://api.openai.com/v1/responses', {
     method: 'POST',
@@ -282,7 +282,7 @@ async function reply({ assistant, message, history, userRole }) {
           buildInstructions(assistant),
           institutionalKnowledge.buildRoleGuidance(userRole),
           institutionalContext,
-        ].join('\\n')
+        ].join('\n')
       : buildInstructions(assistant);
     const inputChars = instructionText.length +
       cleanMessage.length +
