@@ -107,6 +107,7 @@ function buildMockReply(assistant, message) {
         '2.º trimestre: 2PP (2.ª Parcial) e 2PT (2.ª Trimestral);',
         '3.º trimestre: 3PP (3.ª Parcial) e 3PT (3.ª Trimestral).',
         'Estas são as siglas actualmente implementadas no sistema.',
+        'Em sequência, os códigos são: 1PP, 1PT, 2PP, 2PT, 3PP e 3PT.',
       ].join(' ');
     }
 
