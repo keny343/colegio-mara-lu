@@ -121,6 +121,35 @@ describe('AI service — modo de demonstração e integração', () => {
       assistant: 'general',
       message: 'Olá',
     })).rejects.toMatchObject({ status: 503 });
+
+    // Mesmo perante uma falha HTTP, a reserva é contabilizada conservadoramente.
+    expect(aiBudget.settleBudget).toHaveBeenCalledWith(
+      'reservation-test',
+      expect.any(Number)
+    );
+    expect(aiBudget.releaseBudget).not.toHaveBeenCalled();
+  });
+
+  test('não liberta a reserva quando a OpenAI responde mas a liquidação falha', async () => {
+    process.env.OPENAI_ENABLED = 'true';
+    process.env.OPENAI_API_KEY = 'test-key';
+    process.env.OPENAI_MODEL = 'gpt-6-luna';
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        output_text: 'Resposta de teste.',
+        usage: { input_tokens: 20, output_tokens: 10, total_tokens: 30 },
+      }),
+    });
+    aiBudget.settleBudget.mockRejectedValueOnce(new Error('Base de dados indisponível'));
+
+    await expect(aiService.reply({
+      assistant: 'general',
+      message: 'Olá',
+    })).rejects.toMatchObject({ status: 503 });
+
+    expect(aiBudget.settleBudget).toHaveBeenCalledTimes(1);
+    expect(aiBudget.releaseBudget).not.toHaveBeenCalled();
   });
 
   test('limita e filtra o histórico a mensagens de utilizador e assistente', () => {
