@@ -71,6 +71,17 @@ const PrivateRoute = ({ children, adminOnly = false, staffOnly = false, professo
   return children;
 };
 
+function AssistenteGeralRoute() {
+  const { user } = useAuth();
+  if (user?.role === 'professor') {
+    return <ProfessorLayout><AssistenteGeral /></ProfessorLayout>;
+  }
+  if (user?.role === 'admin' || user?.role === 'coordenador') {
+    return <AdminLayout><AssistenteGeral /></AdminLayout>;
+  }
+  return <AssistenteGeral />;
+}
+
 const PublicRoute = ({ children }) => {
   const { user, status } = useAuth();
 
@@ -126,7 +137,7 @@ function AppRoutes() {
         <Route path="/admin/usuarios"   element={<PrivateRoute staffOnly><AdminLayout><AdminUsuarios /></AdminLayout></PrivateRoute>} />
         <Route path="/admin/series"     element={<PrivateRoute adminOnly><AdminLayout><AdminSeries /></AdminLayout></PrivateRoute>} />
         <Route path="/admin/lab-dados"  element={<PrivateRoute adminOnly><AdminLayout><AdminLabDados /></AdminLayout></PrivateRoute>} />
-        <Route path="/assistente" element={<PrivateRoute><AssistenteGeral /></PrivateRoute>} />
+        <Route path="/assistente" element={<PrivateRoute><AssistenteGeralRoute /></PrivateRoute>} />
         <Route path="/admin/assistentes-ia" element={<PrivateRoute adminOnly><AdminLayout><AdminAssistentesIA /></AdminLayout></PrivateRoute>} />
         <Route path="/admin/academico"  element={<PrivateRoute staffOnly><AdminLayout><AdminAcademico /></AdminLayout></PrivateRoute>} />
         <Route path="/admin/notas"      element={<PrivateRoute staffOnly notasOnly><AdminLayout><CoordenadorNotas /></AdminLayout></PrivateRoute>} />
