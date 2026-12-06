@@ -257,7 +257,7 @@ async function requestOpenAI(assistant, message, history, options = {}) {
   };
 }
 
-async function reply({ assistant, message, history, userRole }) {
+async function reply({ assistant, message, history, userRole, userId = null }) {
   if (!ASSISTANTS[assistant]) {
     const error = new Error('Assistente não suportado.');
     error.status = 404;
@@ -325,7 +325,7 @@ async function reply({ assistant, message, history, userRole }) {
       outputTokens: MAX_OUTPUT_TOKENS,
       model,
     });
-    const reservationId = await aiBudget.reserveBudget(reservedCost);
+    const reservationId = await aiBudget.reserveBudget(reservedCost, { assistant, userId, model });
 
     let result;
     try {
@@ -337,7 +337,7 @@ async function reply({ assistant, message, history, userRole }) {
       // Um timeout ou erro de rede não prova que a OpenAI não processou o pedido.
       // Contabilizamos a reserva para evitar devolver ao saldo um custo incerto.
       try {
-        await aiBudget.settleBudget(reservationId, reservedCost);
+        await aiBudget.settleBudget(reservationId, reservedCost, { estimated: true });
       } catch (_) {
         // Se a base de dados estiver indisponível, mantemos a reserva activa.
         // Não a libertar é mais seguro do que subcontabilizar uma chamada possível.
@@ -355,7 +355,13 @@ async function reply({ assistant, message, history, userRole }) {
     try {
       await aiBudget.settleBudget(
         reservationId,
-        actualCost == null ? reservedCost : actualCost
+        actualCost == null ? reservedCost : actualCost,
+        {
+          usage: result.usage
+            ? { inputTokens: result.usage.inputTokens, outputTokens: result.usage.outputTokens }
+            : null,
+          estimated: !result.usageRaw,
+        }
       );
     } catch (_) {
       // A chamada foi bem-sucedida. Nunca libertar a reserva se a gravação do
@@ -368,7 +374,11 @@ async function reply({ assistant, message, history, userRole }) {
     }
 
     delete result.usageRaw;
-    return result;
+    return {
+      ...result,
+      costUsd: actualCost == null ? reservedCost : actualCost,
+      reservedUsd: reservedCost,
+    };
   } catch (cause) {
     const error = new Error(
       cause.name === 'TimeoutError' || cause.name === 'AbortError'
