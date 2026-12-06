@@ -18,7 +18,6 @@ function publicMessage(assistant, error, status) {
   return status >= 500 ? GENERIC_ERROR[assistant] || GENERIC_ERROR.general : error.message;
 }
 
-// Valida a mensagem antes de criar conversas ou gravar o que quer que seja.
 function validateMessage(body) {
   const message = aiService.normalizeMessage(body && body.message);
   if (!message) {
@@ -36,8 +35,12 @@ function validateMessage(body) {
 
 async function runAssistant({ assistant, message, history, user }) {
   if (assistant === 'institutional') {
-    // Carregamento tardio: o agente depende de ai.service.
-    return require('./ai.institutional.agent').reply({ message, history, userId: user.id });
+    return require('./ai.institutional.agent').reply({
+      message,
+      history,
+      userRole: user.role,
+      userId: user.id,
+    });
   }
   return aiService.reply({
     assistant,
@@ -48,7 +51,6 @@ async function runAssistant({ assistant, message, history, user }) {
   });
 }
 
-// Os valores de custo e tokens só são devolvidos a administradores.
 function toPublicResult(result, user) {
   const { costUsd, reservedUsd, usage, ...rest } = result;
   if (user.role !== 'admin') {
@@ -64,7 +66,6 @@ async function sendMessage(req, res) {
   let conversationId = null;
 
   try {
-    // Defesa em profundidade: o middleware já validou o perfil.
     aiAccess.assertAssistantAccess(req.user, assistant);
     const message = validateMessage(req.body);
 
@@ -75,10 +76,7 @@ async function sendMessage(req, res) {
       message
     );
 
-    // O histórico vem da base de dados (nunca do browser) e é lido antes de
-    // gravar a nova pergunta, para não a duplicar no contexto.
     const history = await aiConversations.loadHistory(conversationId);
-
     await aiConversations.appendMessage({
       conversationId,
       role: 'user',
@@ -142,7 +140,7 @@ async function sendMessage(req, res) {
           status: 'error',
         });
       } catch (_) {
-        // Ignora falhas de persistência do erro.
+        // A falha ao persistir a mensagem de erro não substitui o erro original.
       }
     }
 
@@ -185,7 +183,6 @@ async function getUsage(req, res) {
       const current = byName.get(row.assistant) || { assistant: row.assistant };
       byName.set(row.assistant, {
         ...current,
-        // O ledger é a fonte autoritativa do custo acumulado.
         spentUsd: row.spentUsd,
         inputTokens: row.inputTokens,
         outputTokens: row.outputTokens,
@@ -235,7 +232,6 @@ const listConversations = conversationHandler(
   'Não foi possível listar as conversas.'
 );
 
-// A autorização considera o assistente a que a conversa pertence.
 const getConversation = conversationHandler(
   (req) => aiConversations.getConversation(req.user, req.params.conversationId),
   'Não foi possível obter a conversa.'

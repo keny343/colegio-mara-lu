@@ -180,6 +180,7 @@ describe('AI service — modo de demonstração e integração', () => {
     const result = await aiService.reply({
       assistant: 'general',
       message: 'Explica uma API.',
+      userId: 42,
       history: [
         { role: 'user', content: 'O que é HTTP?' },
         { role: 'assistant', content: 'É um protocolo de comunicação.' },
@@ -189,6 +190,12 @@ describe('AI service — modo de demonstração e integração', () => {
     expect(result.mode).toBe('openai');
     expect(result.reply).toBe('Resposta de teste.');
     expect(result.usage.totalTokens).toBe(20);
+    expect(aiBudget.reserveBudget).toHaveBeenCalledWith(expect.any(Number), {
+      assistant: 'general', userId: 42, model: 'gpt-6-luna',
+    });
+    expect(aiBudget.settleBudget).toHaveBeenCalledWith('reservation-test', expect.any(Number), {
+      usage: { inputTokens: 12, outputTokens: 8 }, estimated: false,
+    });
 
     const [url, options] = global.fetch.mock.calls[0];
     expect(url).toBe('https://api.openai.com/v1/responses');
@@ -222,7 +229,8 @@ describe('AI service — modo de demonstração e integração', () => {
     // Mesmo perante uma falha HTTP, a reserva é contabilizada conservadoramente.
     expect(aiBudget.settleBudget).toHaveBeenCalledWith(
       'reservation-test',
-      expect.any(Number)
+      expect.any(Number),
+      { estimated: true }
     );
     expect(aiBudget.releaseBudget).not.toHaveBeenCalled();
   });

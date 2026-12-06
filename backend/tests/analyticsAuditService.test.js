@@ -9,14 +9,26 @@ const service = require('../src/services/analyticsAuditService');
 describe('analyticsAuditService', () => {
   beforeEach(() => jest.clearAllMocks());
 
-  test('confirma que a ligação está em defaultdb', async () => {
-    analyticsDb.query.mockResolvedValueOnce([[
-      { databaseName: 'defaultdb', mysqlVersion: '8.4.13' },
-    ]]);
+  test('confirma que a ligação está em defaultdb e que os privilégios são read-only', async () => {
+    analyticsDb.query
+      .mockResolvedValueOnce([[
+        { databaseName: 'defaultdb', mysqlVersion: '8.4.13', currentUser: 'colegio_bi@%' },
+      ]])
+      .mockResolvedValueOnce([[{ roles: 'NONE' }]])
+      .mockResolvedValueOnce([[
+        { grants: 'GRANT SELECT ON `defaultdb`.* TO `colegio_bi`@`%`' },
+      ]]);
+
     await expect(service.getConnectionInfo()).resolves.toEqual({
       database: 'defaultdb',
       mysqlVersion: '8.4.13',
+      account: 'colegio_bi',
       access: 'read-only',
+      privileges: {
+        status: 'verified',
+        violations: [],
+        grants: [{ privileges: ['SELECT'], scope: 'defaultdb.*' }],
+      },
     });
   });
 

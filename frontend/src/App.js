@@ -38,6 +38,7 @@ const AdminSeries = lazy(() => import('./pages/AdminPages').then((m) => ({ defau
 const AdminAcademico = lazy(() => import('./pages/AdminAcademico'));
 const AdminLabDados = lazy(() => import('./pages/AdminLabDados'));
 const AdminAssistentesIA = lazy(() => import('./pages/AdminAssistentesIA'));
+const AssistenteGeral = lazy(() => import('./pages/AssistenteGeral'));
 const CoordenadorNotas = lazy(() => import('./pages/CoordenadorNotas'));
 const ProfessorDashboard = lazy(() => import('./pages/ProfessorDashboard'));
 const ProfessorMateriais = lazy(() => import('./pages/ProfessorMateriais'));
@@ -69,6 +70,17 @@ const PrivateRoute = ({ children, adminOnly = false, staffOnly = false, professo
   if (professorOnly && user.role !== 'professor') return <Navigate to="/portal" />;
   return children;
 };
+
+function AssistenteGeralRoute() {
+  const { user } = useAuth();
+  if (user?.role === 'professor') {
+    return <ProfessorLayout><AssistenteGeral /></ProfessorLayout>;
+  }
+  if (user?.role === 'admin' || user?.role === 'coordenador') {
+    return <AdminLayout><AssistenteGeral /></AdminLayout>;
+  }
+  return <AssistenteGeral />;
+}
 
 const PublicRoute = ({ children }) => {
   const { user, status } = useAuth();
@@ -125,6 +137,7 @@ function AppRoutes() {
         <Route path="/admin/usuarios"   element={<PrivateRoute staffOnly><AdminLayout><AdminUsuarios /></AdminLayout></PrivateRoute>} />
         <Route path="/admin/series"     element={<PrivateRoute adminOnly><AdminLayout><AdminSeries /></AdminLayout></PrivateRoute>} />
         <Route path="/admin/lab-dados"  element={<PrivateRoute adminOnly><AdminLayout><AdminLabDados /></AdminLayout></PrivateRoute>} />
+        <Route path="/assistente" element={<PrivateRoute><AssistenteGeralRoute /></PrivateRoute>} />
         <Route path="/admin/assistentes-ia" element={<PrivateRoute adminOnly><AdminLayout><AdminAssistentesIA /></AdminLayout></PrivateRoute>} />
         <Route path="/admin/academico"  element={<PrivateRoute staffOnly><AdminLayout><AdminAcademico /></AdminLayout></PrivateRoute>} />
         <Route path="/admin/notas"      element={<PrivateRoute staffOnly notasOnly><AdminLayout><CoordenadorNotas /></AdminLayout></PrivateRoute>} />
