@@ -1,43 +1,38 @@
-const db = require('../../config/database');
 const crypto = require('crypto');
+const db = require('../../config/database');
+const aiSchema = require('./ai.schema');
+const aiAccess = require('./ai.access');
 
-const ASSISTANT_IDS = new Set(['general', 'institutional', 'bi']);
 const MAX_TITLE_LENGTH = 120;
 const MAX_MESSAGE_LENGTH = 4000;
+// Número máximo de mensagens persistidas usadas como contexto de cada chamada.
+const HISTORY_LIMIT = 10;
+const CONVERSATION_LIST_LIMIT = 50;
+const CONVERSATION_MESSAGE_LIMIT = 200;
 
-async function ensureConversationTables() {
-  await db.query(`
-    CREATE TABLE IF NOT EXISTS ai_conversations (
-      id CHAR(36) NOT NULL PRIMARY KEY,
-      user_id INT NOT NULL,
-      assistant ENUM('general', 'institutional', 'bi') NOT NULL,
-      title VARCHAR(120) NOT NULL DEFAULT 'Nova conversa',
-      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-      INDEX idx_ai_conversations_user_assistant (user_id, assistant, updated_at)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-  `);
+// Política de retenção: as conversas ficam associadas ao utilizador até este
+// utilizador as eliminar (ou a conta ser removida). Ver docs/AI_ASSISTANTS.md.
 
-  await db.query(`
-    CREATE TABLE IF NOT EXISTS ai_messages (
-      id CHAR(36) NOT NULL PRIMARY KEY,
-      conversation_id CHAR(36) NOT NULL,
-      role ENUM('user', 'assistant', 'system') NOT NULL,
-      content TEXT NOT NULL,
-      mode VARCHAR(32) NULL,
-      status ENUM('sent', 'completed', 'error') NOT NULL DEFAULT 'completed',
-      meta_json JSON NULL,
-      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      INDEX idx_ai_messages_conversation (conversation_id, created_at),
-      CONSTRAINT fk_ai_messages_conversation
-        FOREIGN KEY (conversation_id) REFERENCES ai_conversations(id)
-        ON DELETE CASCADE
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-  `);
+const SECRET_PATTERNS = [
+  /\bBearer\s+[A-Za-z0-9._~+/=-]{16,}/gi,
+  /\bsk-[A-Za-z0-9_-]{16,}/g,
+  /\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g,
+];
+
+// Remove tokens/chaves evidentes antes de persistir. Não substitui a regra de
+// nunca pedir segredos ao utilizador; é uma barreira adicional.
+function redactSecrets(text) {
+  return SECRET_PATTERNS.reduce((value, pattern) => value.replace(pattern, '[removido]'), String(text || ''));
+}
+
+function notFound() {
+  const error = new Error('Conversa não encontrada.');
+  error.status = 404;
+  return error;
 }
 
 function assertAssistant(assistant) {
-  if (!ASSISTANT_IDS.has(assistant)) {
+  if (!aiAccess.isKnownAssistant(assistant)) {
     const error = new Error('Assistente não suportado.');
     error.status = 404;
     throw error;
@@ -45,7 +40,7 @@ function assertAssistant(assistant) {
 }
 
 function makeTitle(message) {
-  const clean = String(message || '')
+  const clean = redactSecrets(message)
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, MAX_TITLE_LENGTH);
@@ -54,39 +49,48 @@ function makeTitle(message) {
 
 async function listConversations(userId, assistant) {
   assertAssistant(assistant);
-  await ensureConversationTables();
+  await aiSchema.assertSchemaReady();
   const [rows] = await db.query(
     `SELECT id, assistant, title, created_at AS createdAt, updated_at AS updatedAt
      FROM ai_conversations
      WHERE user_id = ? AND assistant = ?
      ORDER BY updated_at DESC
-     LIMIT 50`,
+     LIMIT ${CONVERSATION_LIST_LIMIT}`,
     [userId, assistant]
   );
   return rows;
 }
 
-async function getConversation(userId, conversationId) {
-  await ensureConversationTables();
+// Devolve apenas o assistente de uma conversa do próprio utilizador (para autorização).
+async function getOwnedConversationAssistant(userId, conversationId) {
+  await aiSchema.assertSchemaReady();
+  const [rows] = await db.query(
+    'SELECT assistant FROM ai_conversations WHERE id = ? AND user_id = ? LIMIT 1',
+    [conversationId, userId]
+  );
+  if (!rows.length) throw notFound();
+  return rows[0].assistant;
+}
+
+async function getConversation(user, conversationId) {
+  const assistant = await getOwnedConversationAssistant(user.id, conversationId);
+  aiAccess.assertAssistantAccess(user, assistant);
+
   const [conversations] = await db.query(
     `SELECT id, assistant, title, created_at AS createdAt, updated_at AS updatedAt
      FROM ai_conversations
      WHERE id = ? AND user_id = ?
      LIMIT 1`,
-    [conversationId, userId]
+    [conversationId, user.id]
   );
-  if (!conversations.length) {
-    const error = new Error('Conversa não encontrada.');
-    error.status = 404;
-    throw error;
-  }
+  if (!conversations.length) throw notFound();
 
   const [messages] = await db.query(
     `SELECT id, role, content, mode, status, meta_json AS metaJson, created_at AS createdAt
      FROM ai_messages
      WHERE conversation_id = ?
      ORDER BY created_at ASC
-     LIMIT 200`,
+     LIMIT ${CONVERSATION_MESSAGE_LIMIT}`,
     [conversationId]
   );
 
@@ -110,7 +114,7 @@ async function getConversation(userId, conversationId) {
 
 async function createConversation(userId, assistant, firstMessage) {
   assertAssistant(assistant);
-  await ensureConversationTables();
+  await aiSchema.assertSchemaReady();
   const id = crypto.randomUUID();
   const title = makeTitle(firstMessage);
   await db.query(
@@ -123,18 +127,14 @@ async function createConversation(userId, assistant, firstMessage) {
 
 async function ensureOwnedConversation(userId, assistant, conversationId, firstMessage) {
   assertAssistant(assistant);
-  await ensureConversationTables();
+  await aiSchema.assertSchemaReady();
 
   if (conversationId) {
     const [rows] = await db.query(
-      `SELECT id, assistant FROM ai_conversations WHERE id = ? AND user_id = ? LIMIT 1`,
+      'SELECT id, assistant FROM ai_conversations WHERE id = ? AND user_id = ? LIMIT 1',
       [conversationId, userId]
     );
-    if (!rows.length) {
-      const error = new Error('Conversa não encontrada.');
-      error.status = 404;
-      throw error;
-    }
+    if (!rows.length) throw notFound();
     if (rows[0].assistant !== assistant) {
       const error = new Error('A conversa não pertence a este assistente.');
       error.status = 400;
@@ -147,6 +147,34 @@ async function ensureOwnedConversation(userId, assistant, conversationId, firstM
   return created.id;
 }
 
+/**
+ * Histórico controlado pelo servidor: devolve as últimas mensagens persistidas
+ * (apenas papéis user/assistant e respostas concluídas) de uma conversa que já
+ * foi validada como pertencente ao utilizador e ao assistente correctos.
+ * O browser não consegue injectar mensagens com papel de assistente ou sistema.
+ */
+async function loadHistory(conversationId, limit = HISTORY_LIMIT) {
+  await aiSchema.assertSchemaReady();
+  const safeLimit = Math.min(HISTORY_LIMIT, Math.max(1, Number.parseInt(limit, 10) || HISTORY_LIMIT));
+  const [rows] = await db.query(
+    `SELECT role, content FROM (
+       SELECT role, content, created_at, id
+       FROM ai_messages
+       WHERE conversation_id = ?
+         AND role IN ('user', 'assistant')
+         AND status IN ('sent', 'completed')
+       ORDER BY created_at DESC, id DESC
+       LIMIT ${safeLimit}
+     ) recent
+     ORDER BY created_at ASC, id ASC`,
+    [conversationId]
+  );
+  return rows.map((row) => ({
+    role: row.role,
+    content: String(row.content || '').slice(0, MAX_MESSAGE_LENGTH),
+  }));
+}
+
 async function appendMessage({
   conversationId,
   role,
@@ -155,9 +183,9 @@ async function appendMessage({
   status = 'completed',
   meta = null,
 }) {
-  await ensureConversationTables();
+  await aiSchema.assertSchemaReady();
   const id = crypto.randomUUID();
-  const safeContent = String(content || '').slice(0, MAX_MESSAGE_LENGTH * 4);
+  const safeContent = redactSecrets(content).slice(0, MAX_MESSAGE_LENGTH * 4);
   await db.query(
     `INSERT INTO ai_messages (id, conversation_id, role, content, mode, status, meta_json)
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
@@ -178,25 +206,24 @@ async function appendMessage({
   return id;
 }
 
-async function deleteConversation(userId, conversationId) {
-  await ensureConversationTables();
+async function deleteConversation(user, conversationId) {
+  const assistant = await getOwnedConversationAssistant(user.id, conversationId);
+  aiAccess.assertAssistantAccess(user, assistant);
   const [result] = await db.query(
     'DELETE FROM ai_conversations WHERE id = ? AND user_id = ?',
-    [conversationId, userId]
+    [conversationId, user.id]
   );
-  if (!result.affectedRows) {
-    const error = new Error('Conversa não encontrada.');
-    error.status = 404;
-    throw error;
-  }
+  if (!result.affectedRows) throw notFound();
 }
 
 module.exports = {
-  ensureConversationTables,
+  HISTORY_LIMIT,
+  redactSecrets,
   listConversations,
   getConversation,
   createConversation,
   ensureOwnedConversation,
+  loadHistory,
   appendMessage,
   deleteConversation,
 };

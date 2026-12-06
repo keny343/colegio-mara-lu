@@ -1,31 +1,9 @@
 const db = require('../../config/database');
-
-async function ensureAuditTable() {
-  await db.query(`
-    CREATE TABLE IF NOT EXISTS ai_request_audit (
-      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-      request_id VARCHAR(64) NULL,
-      user_id INT NULL,
-      user_role VARCHAR(32) NULL,
-      assistant ENUM('general', 'institutional', 'bi') NOT NULL,
-      status VARCHAR(32) NOT NULL,
-      mode VARCHAR(32) NULL,
-      duration_ms INT UNSIGNED NULL,
-      input_tokens INT UNSIGNED NULL,
-      output_tokens INT UNSIGNED NULL,
-      cost_usd DECIMAL(12,8) NULL,
-      error_code VARCHAR(64) NULL,
-      analytics_used TINYINT(1) NOT NULL DEFAULT 0,
-      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      INDEX idx_ai_audit_created (created_at),
-      INDEX idx_ai_audit_assistant (assistant, created_at),
-      INDEX idx_ai_audit_user (user_id, created_at)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-  `);
-}
+const aiSchema = require('./ai.schema');
 
 /**
  * Regista um pedido de assistente sem conteúdo de mensagem, PII ou SQL.
+ * A auditoria nunca deve derrubar a resposta ao utilizador.
  */
 async function logRequest({
   requestId = null,
@@ -34,20 +12,22 @@ async function logRequest({
   assistant,
   status,
   mode = null,
+  model = null,
   durationMs = null,
   inputTokens = null,
   outputTokens = null,
   costUsd = null,
+  reservedUsd = null,
   errorCode = null,
   analyticsUsed = false,
 }) {
   try {
-    await ensureAuditTable();
+    await aiSchema.assertSchemaReady();
     await db.query(
       `INSERT INTO ai_request_audit
-        (request_id, user_id, user_role, assistant, status, mode, duration_ms,
-         input_tokens, output_tokens, cost_usd, error_code, analytics_used)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (request_id, user_id, user_role, assistant, status, mode, model, duration_ms,
+         input_tokens, output_tokens, cost_usd, reserved_usd, error_code, analytics_used)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         requestId,
         userId,
@@ -55,22 +35,23 @@ async function logRequest({
         assistant,
         status,
         mode,
+        model,
         durationMs,
         inputTokens,
         outputTokens,
         costUsd,
+        reservedUsd,
         errorCode,
         analyticsUsed ? 1 : 0,
       ]
     );
   } catch (error) {
-    // A auditoria nunca deve derrubar a resposta ao utilizador.
-    console.error('[AI audit] Falha ao registar pedido:', error.message);
+    console.error('[AI audit] Falha ao registar pedido:', error.code || error.message);
   }
 }
 
 async function getAssistantUsageSummary() {
-  await ensureAuditTable();
+  await aiSchema.assertSchemaReady();
   const [rows] = await db.query(`
     SELECT assistant,
            COUNT(*) AS requests,
@@ -93,7 +74,6 @@ async function getAssistantUsageSummary() {
 }
 
 module.exports = {
-  ensureAuditTable,
   logRequest,
   getAssistantUsageSummary,
 };
