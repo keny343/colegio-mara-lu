@@ -85,11 +85,6 @@ CREATE TABLE IF NOT EXISTS ai_request_audit (
   INDEX idx_ai_audit_request (request_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- Completa instalações antigas sem remover colunas ou registos.
-ALTER TABLE ai_request_audit
-  ADD COLUMN IF NOT EXISTS model VARCHAR(64) NULL,
-  ADD COLUMN IF NOT EXISTS reserved_usd DECIMAL(12,8) NULL;
-
 -- Cria o orçamento inicial apenas se ainda não existir; preserva o valor actual.
 INSERT IGNORE INTO ai_usage_budget (id, budget_usd, spent_usd)
 VALUES (1, 5.000000, 0.000000);
