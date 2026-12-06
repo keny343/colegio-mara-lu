@@ -28,8 +28,8 @@ async function assertSchemaReady() {
   if (!pending) {
     pending = (async () => {
       const [rows] = await db.query(
-        \`SELECT TABLE_NAME AS tableName FROM information_schema.TABLES
-         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (?)\`,
+        `SELECT TABLE_NAME AS tableName FROM information_schema.TABLES
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (?)`,
         [REQUIRED_TABLES]
       );
       const present = new Set(rows.map((row) => row.tableName));
