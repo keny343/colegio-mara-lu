@@ -26,11 +26,10 @@ const assistant = (name) => (req, res, next) => {
   next();
 };
 
-// O assistente geral e o institucional exigem sessão autenticada.
-// O BI exige autorização administrativa validada no backend.
-// Todos os pedidos passam pelo limitador dedicado.
-router.post('/general/messages', aiLimiter, authMiddleware, assistant('general'), sendMessage);
-router.post('/institutional/messages', aiLimiter, authMiddleware, assistant('institutional'), sendMessage);
-router.post('/bi/messages', aiLimiter, adminMiddleware, assistant('bi'), sendMessage);
+// A autenticação/autorização ocorre antes do limite de consumo.
+// O BI exige perfil admin validado no backend.
+router.post('/general/messages', authMiddleware, aiLimiter, assistant('general'), sendMessage);
+router.post('/institutional/messages', authMiddleware, aiLimiter, assistant('institutional'), sendMessage);
+router.post('/bi/messages', adminMiddleware, aiLimiter, assistant('bi'), sendMessage);
 
 module.exports = router;
