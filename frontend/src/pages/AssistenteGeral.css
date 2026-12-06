@@ -1,0 +1,32 @@
+.general-ai-page{min-height:100vh;padding:28px;background:var(--fundo,#f5f6f8);color:var(--texto,#252525)}
+.general-ai-shell{max-width:1440px;margin:0 auto;background:#fff;border:1px solid #e6e8eb;border-radius:16px;overflow:hidden;box-shadow:0 8px 28px rgba(20,30,45,.06)}
+.general-ai-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px 26px;border-bottom:1px solid #e9ecef}
+.general-ai-brand{display:flex;align-items:center;gap:14px}.general-ai-icon{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:#f7eee8;color:#9b552f}
+.general-ai-header h1{margin:0;font-size:21px}.general-ai-header p{margin:5px 0 0;color:#737b84;font-size:13px}
+.general-ai-new,.general-ai-composer button{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:9px;padding:10px 14px;background:#9b552f;color:white;font-weight:600;cursor:pointer}
+.general-ai-new:disabled,.general-ai-composer button:disabled{opacity:.55;cursor:not-allowed}
+.general-ai-content{display:grid;grid-template-columns:280px minmax(0,1fr);min-height:620px}
+.general-ai-history{padding:20px 14px;border-right:1px solid #e9ecef;background:#fafafa}
+.general-ai-history h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#777;margin:0 0 16px 6px}
+.general-ai-muted{font-size:13px;color:#858b92;padding:0 6px}
+.general-ai-history-item{display:flex;align-items:center;gap:4px;margin:4px 0;border-radius:8px}
+.general-ai-history-item.active{background:#f0e8e2}
+.general-ai-history-item>button:first-child{display:flex;align-items:center;gap:8px;flex:1;min-width:0;border:0;background:transparent;padding:10px 7px;text-align:left;color:#454b52;cursor:pointer}
+.general-ai-history-item>button:first-child span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.general-ai-delete{border:0;background:transparent;color:#8a8f95;padding:8px;cursor:pointer}
+.general-ai-chat{display:flex;flex-direction:column;min-width:0;padding:20px 24px}
+.general-ai-messages{flex:1;min-height:390px;max-height:62vh;overflow:auto;padding:4px 2px 18px}
+.general-ai-message{display:flex;align-items:flex-start;gap:11px;margin:0 0 22px;max-width:900px}
+.general-ai-message.user{margin-left:auto;flex-direction:row-reverse}
+.general-ai-message-icon{flex:0 0 32px;width:32px;height:32px;display:grid;place-items:center;border-radius:50%;background:#f1eee9;color:#89502f;font-size:12px;font-weight:700}
+.general-ai-message.user .general-ai-message-icon{background:#e8edf6;color:#42618f}
+.general-ai-message>div{min-width:0}.general-ai-message strong{font-size:12px;color:#666}.general-ai-message p{margin:5px 0 0;line-height:1.6;white-space:pre-wrap;font-size:14px;color:#30363b}
+.general-ai-message small{display:inline-block;margin-top:7px;color:#8b6b54;font-size:11px}
+.general-ai-loading{display:flex;align-items:center;gap:8px;color:#777;font-size:13px;padding:12px}
+.general-ai-spin{animation:general-ai-rotate 1s linear infinite}@keyframes general-ai-rotate{to{transform:rotate(360deg)}}
+.general-ai-composer{border:1px solid #dfe3e7;border-radius:12px;padding:10px 12px;background:white}
+.general-ai-composer textarea{display:block;width:100%;resize:vertical;border:0;outline:0;font:inherit;font-size:14px;min-height:52px;color:#30363b}
+.general-ai-composer>div{display:flex;align-items:center;justify-content:space-between;gap:12px}.general-ai-composer small{font-size:11px;color:#8a9097}
+.general-ai-disclaimer{margin:10px 2px 0;font-size:11px;color:#8b9198}
+.general-ai-error{display:flex;align-items:center;gap:7px;color:#a33b32;background:#fff2f0;border-radius:8px;padding:10px 12px;margin:0 0 12px;font-size:13px}
+@media(max-width:760px){.general-ai-page{padding:10px}.general-ai-header{align-items:flex-start;flex-direction:column;padding:18px}.general-ai-content{grid-template-columns:1fr}.general-ai-history{border-right:0;border-bottom:1px solid #e9ecef;max-height:180px;overflow:auto}.general-ai-chat{padding:16px}.general-ai-messages{min-height:300px;max-height:55vh}.general-ai-composer>div{align-items:flex-end}.general-ai-composer small{max-width:55%}}
