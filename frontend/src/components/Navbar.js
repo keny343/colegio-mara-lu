@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useNotification } from '../contexts/NotificationContext';
 import {
-  Bell, LogOut, Menu, X, Home, BookOpen, Calendar,
+  Bell, LogOut, Menu, X, Home, BookOpen, Calendar, Bot,
   MessageCircle, FileText, AlertTriangle, User, Users, ClipboardList,
   School, BookMarked, LayoutDashboard
 } from 'lucide-react';
@@ -12,6 +12,7 @@ import { podeEditarNotas, podeAcederInformacaoGeral, podeDesignarCoordenador } f
 
 const ALUNOLinks = [
   { to: '/portal',             label: 'Início',      icon: <Home size={16} /> },
+  { to: '/assistente',          label: 'Assistente IA', icon: <Bot size={16} /> },
   { to: '/portal/faltas',      label: 'Faltas',      icon: <AlertTriangle size={16} /> },
   { to: '/portal/calendario',  label: 'Calendário',  icon: <Calendar size={16} /> },
   { to: '/portal/mensagens',   label: 'Mensagens',   icon: <MessageCircle size={16} /> },
@@ -85,6 +86,7 @@ export default function Navbar() {
         links.push({ to: '/admin/notas', label: 'Notas', icon: <BookMarked size={16} /> });
       }
       links.push({ to: '/admin/perfil', label: 'Perfil', icon: <User size={16} /> });
+      links.push({ to: '/assistente', label: 'Assistente IA', icon: <Bot size={16} /> });
       return links;
     }
     if (user.role === 'aluno') {
@@ -98,6 +100,7 @@ export default function Navbar() {
       }
       links.push({ to: '/professor', label: 'Painel do Professor', icon: <LayoutDashboard size={16} /> });
       links.push({ to: '/professor/perfil', label: 'Perfil', icon: <User size={16} /> });
+      links.push({ to: '/assistente', label: 'Assistente IA', icon: <Bot size={16} /> });
       return links;
     }
     return [
