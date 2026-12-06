@@ -51,6 +51,28 @@ describe('AI service — modo de demonstração e integração', () => {
     expect(result.reply).toContain('1PP, 1PT, 2PP, 2PT, 3PP e 3PT');
   });
 
+  test('consulta o catálogo de cursos em modo de demonstração sem chamar a OpenAI', async () => {
+    delete process.env.OPENAI_ENABLED;
+    delete process.env.OPENAI_API_KEY;
+    jest.spyOn(db, 'query')
+      .mockResolvedValueOnce([[
+        { nome: 'Informática', descricao: 'Curso técnico' },
+      ]])
+      .mockResolvedValueOnce([[]])
+      .mockResolvedValueOnce([[]]);
+
+    const result = await aiService.reply({
+      assistant: 'institutional',
+      message: 'Que cursos existem?',
+      userRole: 'aluno',
+    });
+
+    expect(result.mode).toBe('mock');
+    expect(result.reply).toContain('Informática');
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(db.query).toHaveBeenCalledTimes(3);
+  });
+
   test('explica as regras de avaliação implementadas sem inventar dados individuais', async () => {
     delete process.env.OPENAI_ENABLED;
     delete process.env.OPENAI_API_KEY;
