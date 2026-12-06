@@ -7,6 +7,12 @@ describe('AI service — modo de demonstração e integração', () => {
   const originalModel = process.env.OPENAI_MODEL;
   const originalFetch = global.fetch;
 
+  beforeEach(() => {
+    jest.spyOn(aiBudget, 'reserveBudget').mockResolvedValue('reservation-test');
+    jest.spyOn(aiBudget, 'settleBudget').mockResolvedValue(undefined);
+    jest.spyOn(aiBudget, 'releaseBudget').mockResolvedValue(undefined);
+  });
+
   afterEach(() => {
     if (originalEnabled === undefined) delete process.env.OPENAI_ENABLED;
     else process.env.OPENAI_ENABLED = originalEnabled;
@@ -62,7 +68,7 @@ describe('AI service — modo de demonstração e integração', () => {
   test('envia pedidos ao endpoint Responses sem guardar a conversa', async () => {
     process.env.OPENAI_ENABLED = 'true';
     process.env.OPENAI_API_KEY = 'test-key';
-    process.env.OPENAI_MODEL = 'gpt-test';
+    process.env.OPENAI_MODEL = 'gpt-6-luna';
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -92,7 +98,7 @@ describe('AI service — modo de demonstração e integração', () => {
     expect(options.method).toBe('POST');
     expect(options.headers.Authorization).toBe('Bearer test-key');
     expect(JSON.parse(options.body)).toMatchObject({
-      model: 'gpt-test',
+      model: 'gpt-6-luna',
       input: [
         { role: 'user', content: 'O que é HTTP?' },
         { role: 'assistant', content: 'É um protocolo de comunicação.' },
