@@ -29,9 +29,9 @@ O histórico usado como contexto é carregado do servidor; mensagens de sistema 
 Migração idempotente: `backend/migrations/ai/001_ai_assistants.sql`.
 
 - Cria as seis tabelas necessárias se ainda não existirem.
-- Completa as colunas `model` e `reserved_usd` da auditoria quando estiverem ausentes.
+- Cria a tabela de auditoria já com as colunas `model` e `reserved_usd`.
 - Insere o orçamento inicial de US$5 apenas se o registo `id = 1` não existir.
-- Não apaga nem substitui dados existentes.
+- Não apaga nem substitui dados existentes. Em bases antigas, verificar as colunas antes de executar qualquer `ALTER TABLE` manual.
 
 ## Integração OpenAI
 
