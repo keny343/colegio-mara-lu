@@ -54,6 +54,7 @@ describe('AI service — modo de demonstração e integração', () => {
   test('consulta o catálogo de cursos em modo de demonstração sem chamar a OpenAI', async () => {
     delete process.env.OPENAI_ENABLED;
     delete process.env.OPENAI_API_KEY;
+    global.fetch = jest.fn();
     jest.spyOn(db, 'query')
       .mockResolvedValueOnce([[
         { nome: 'Informática', descricao: 'Curso técnico' },
