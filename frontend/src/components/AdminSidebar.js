@@ -44,6 +44,9 @@ export default function AdminSidebar() {
           <Database size={18} /> Lab de dados
         </NavLink>
       )}
+      <NavLink to="/assistente" className={({ isActive }) => `admin-navlink ${isActive ? 'active' : ''}`}>
+        <Brain size={18} /> Assistente Geral
+      </NavLink>
       {isAdmin && (
         <NavLink to="/admin/assistentes-ia" className={({ isActive }) => `admin-navlink ${isActive ? 'active' : ''}`}>
           <Brain size={18} /> Assistentes IA
