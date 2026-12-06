@@ -18,7 +18,7 @@ const ROLE_GUIDES = Object.freeze({
     'Inscrição pública: /inscricao. Depois de criada, o aluno acompanha o estado em /portal/inscricoes.',
     'Consulta de notas e faltas: Portal → secções de desempenho académico e faltas.',
     'Materiais e plano curricular: /portal/materiais e /portal/plano-curricular.',
-    'Não tem acesso às páginas /admin nem aos Assistentes IA administrativos.',
+    'Não tem acesso às páginas /admin nem aos assistentes Institucional e BI. Pode utilizar o Assistente Geral em /assistente.',
   ].join(' '),
   professor: [
     'Perfil autenticado: professor.',
@@ -31,12 +31,12 @@ const ROLE_GUIDES = Object.freeze({
     'Perfil autenticado: coordenador.',
     'Acede à área /admin com âmbito limitado (curso e/ou nível coordenado).',
     'Pode acompanhar inscrições, utilizadores no âmbito, académico, notas (quando autorizado) e plano curricular.',
-    'Não deve receber orientações sobre módulos exclusivos de administrador (séries globais, lab de dados, assistentes IA) salvo se o sistema as mostrar ao seu perfil.',
+    'Não deve receber orientações sobre módulos exclusivos de administrador (séries globais, lab de dados, assistentes Institucional e BI) salvo se o sistema as mostrar ao seu perfil. Pode utilizar o Assistente Geral em /assistente.',
   ].join(' '),
   admin: [
     'Perfil autenticado: administrador.',
     'Área /admin: painel, inscrições, utilizadores, séries, académico, notas, plano curricular, perfil, mensagens, laboratório de dados e Assistentes IA (/admin/assistentes-ia).',
-    'Assistentes disponíveis: Geral (ajuda de utilização), Institucional (dados e regras académicas em leitura) e BI (indicadores agregados).',
+    'Assistente Geral: /assistente. Assistentes Institucional e BI: /admin/assistentes-ia.',
     'Pode orientar sobre activação de OpenAI (OPENAI_ENABLED + OPENAI_API_KEY no backend) e ligação analítica DB_ANALYTICS_* sem revelar segredos.',
   ].join(' '),
 });
