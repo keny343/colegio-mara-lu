@@ -130,7 +130,7 @@ export default function AdminAssistentesIA() {
       const status = requestError.response?.status;
       const messageFromServer = requestError.response?.data?.message;
       const readableError = status === 429
-        ? 'Atingiu o limite temporário de mensagens. Aguarde alguns minutos e tente novamente.'
+        ? messageFromServer || 'Atingiu o limite temporário de mensagens. Aguarde alguns minutos e tente novamente.'
         : messageFromServer || requestError.message || 'Não foi possível contactar o assistente.';
       setError(readableError);
       updateConversation(activeAssistant, (items) => [
