@@ -62,6 +62,36 @@ function buildInstructions(assistant) {
   }
 
   if (assistant === 'institutional') {
+    const contextSection = (heading, nextHeading) => {
+      if (!institutionalContext) return '';
+      const start = institutionalContext.indexOf(heading);
+      if (start < 0) return '';
+      const end = nextHeading ? institutionalContext.indexOf(nextHeading, start + heading.length) : -1;
+      return institutionalContext.slice(start, end >= 0 ? end : undefined).trim();
+    };
+
+    if (normalized.includes('curso')) {
+      const section = contextSection('CATÁLOGO ACTUAL DE CURSOS:', 'CATÁLOGO ACTUAL DE DISCIPLINAS:');
+      if (!section || section.includes('Indisponível nesta consulta')) {
+        return 'Não consegui consultar o catálogo de cursos neste momento. Tente novamente mais tarde ou confirme a informação junto da administração.';
+      }
+      return `Segundo o catálogo activo do sistema:\\n${section}`;
+    }
+
+    if (normalized.includes('disciplina')) {
+      const section = contextSection('CATÁLOGO ACTUAL DE DISCIPLINAS:', 'CONFIGURAÇÃO DE EXAME/DEFESA POR CLASSE E CURSO:');
+      if (!section || section.includes('Indisponível nesta consulta')) {
+        return 'Não consegui consultar o catálogo de disciplinas neste momento. Tente novamente mais tarde ou confirme a informação junto da administração.';
+      }
+      return `Segundo o catálogo activo do sistema:\\n${section}`;
+    }
+
+    if (normalized.includes('exame') || normalized.includes('defesa')) {
+      const section = contextSection('CONFIGURAÇÃO DE EXAME/DEFESA POR CLASSE E CURSO:', 'PERÍODOS VÁLIDOS:');
+      if (section && !section.includes('Indisponível nesta consulta')) {
+        return `A configuração actualmente registada no sistema é:\\n${section}\\nEstas configurações podem variar por classe e curso.\\n\\n${'De acordo com as regras implementadas, quando existe Exame Nacional ou Defesa Final, a média final pondera 70% da média da escola e 30% da nota final.'}`;
+      }
+    }
     return [
       'És o Assistente Institucional do Colégio Mara e Lu.',
       'Responde em português claro, preferencialmente português usado em Angola, com tom profissional, cordial e objectivo.',
@@ -88,7 +118,7 @@ function buildInstructions(assistant) {
   throw new Error('Assistente não suportado.');
 }
 
-function buildMockReply(assistant, message) {
+function buildMockReply(assistant, message, institutionalContext = '') {
   const normalized = message.toLocaleLowerCase('pt-PT');
 
   if (assistant === 'general') {
@@ -256,21 +286,25 @@ async function reply({ assistant, message, history, userRole }) {
     };
   }
 
-  if (!isOpenAIEnabled()) {
+  const openAIEnabled = isOpenAIEnabled();
+  // Mesmo sem OpenAI, o modo de demonstração pode consultar os catálogos
+  // institucionais para responder a perguntas sobre cursos e disciplinas.
+  const needsCatalogContext = /curso|disciplina|exame|defesa|configura/i.test(cleanMessage);
+  const institutionalContext = assistant === 'institutional' &&
+    (openAIEnabled || needsCatalogContext)
+      ? await institutionalKnowledge.getInstitutionalContext()
+      : '';
+
+  if (!openAIEnabled) {
     return {
       assistant: ASSISTANTS[assistant],
       mode: 'mock',
-      reply: buildMockReply(assistant, cleanMessage),
+      reply: buildMockReply(assistant, cleanMessage, institutionalContext),
     };
   }
 
   try {
     const cleanHistory = normalizeHistory(history);
-    // O contexto dinâmico é consultado apenas quando a integração real está activa.
-    // Em modo de demonstração não há chamadas adicionais à base de dados nem à OpenAI.
-    const institutionalContext = assistant === 'institutional'
-      ? await institutionalKnowledge.getInstitutionalContext()
-      : '';
     const model = process.env.OPENAI_MODEL || DEFAULT_MODEL;
     const pricing = aiBudget.getModelPricing(model);
     if (!pricing) {
