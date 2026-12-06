@@ -280,7 +280,7 @@ async function reply({ assistant, message, history, userRole, userId = null }) {
   // O BI usa métricas determinísticas + interpretação opcional pela OpenAI.
   if (assistant === 'bi') {
     const aiBi = require('./ai.bi');
-    return aiBi.reply({ message: cleanMessage, history });
+    return aiBi.reply({ message: cleanMessage, history, userId });
   }
 
   const openAIEnabled = isOpenAIEnabled();
