@@ -243,21 +243,45 @@ async function reply({ assistant, message, history }) {
     });
     const reservationId = await aiBudget.reserveBudget(reservedCost);
 
+    let result;
     try {
-      const result = await requestOpenAI(assistant, cleanMessage, cleanHistory);
-      const actualCost = result.usageRaw
-        ? aiBudget.calculateActualCost({
-            inputTokens: result.usageRaw.input_tokens,
-            outputTokens: result.usageRaw.output_tokens,
-          }, model)
-        : reservedCost;
-      await aiBudget.settleBudget(reservationId, actualCost == null ? reservedCost : actualCost);
-      delete result.usageRaw;
-      return result;
+      result = await requestOpenAI(assistant, cleanMessage, cleanHistory);
     } catch (requestError) {
-      await aiBudget.releaseBudget(reservationId);
+      // Um timeout ou erro de rede não prova que a OpenAI não processou o pedido.
+      // Contabilizamos a reserva para evitar devolver ao saldo um custo incerto.
+      try {
+        await aiBudget.settleBudget(reservationId, reservedCost);
+      } catch (_) {
+        // Se a base de dados estiver indisponível, mantemos a reserva activa.
+        // Não a libertar é mais seguro do que subcontabilizar uma chamada possível.
+      }
       throw requestError;
     }
+
+    const actualCost = result.usageRaw
+      ? aiBudget.calculateActualCost({
+          inputTokens: result.usageRaw.input_tokens,
+          outputTokens: result.usageRaw.output_tokens,
+        }, model)
+      : reservedCost;
+
+    try {
+      await aiBudget.settleBudget(
+        reservationId,
+        actualCost == null ? reservedCost : actualCost
+      );
+    } catch (_) {
+      // A chamada foi bem-sucedida. Nunca libertar a reserva se a gravação do
+      // custo falhar; a reserva permanece como protecção temporária do orçamento.
+      const error = new Error(
+        'A resposta foi processada, mas não foi possível confirmar o registo do consumo. Tente novamente mais tarde.'
+      );
+      error.status = 503;
+      throw error;
+    }
+
+    delete result.usageRaw;
+    return result;
   } catch (cause) {
     const error = new Error(
       cause.name === 'TimeoutError' || cause.name === 'AbortError'
