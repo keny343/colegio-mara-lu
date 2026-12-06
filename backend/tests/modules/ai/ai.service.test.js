@@ -76,6 +76,10 @@ describe('AI service — modo de demonstração e integração', () => {
     const result = await aiService.reply({
       assistant: 'general',
       message: 'Explica uma API.',
+      history: [
+        { role: 'user', content: 'O que é HTTP?' },
+        { role: 'assistant', content: 'É um protocolo de comunicação.' },
+      ],
     });
 
     expect(result.mode).toBe('openai');
@@ -88,7 +92,11 @@ describe('AI service — modo de demonstração e integração', () => {
     expect(options.headers.Authorization).toBe('Bearer test-key');
     expect(JSON.parse(options.body)).toMatchObject({
       model: 'gpt-test',
-      input: 'Explica uma API.',
+      input: [
+        { role: 'user', content: 'O que é HTTP?' },
+        { role: 'assistant', content: 'É um protocolo de comunicação.' },
+        { role: 'user', content: 'Explica uma API.' },
+      ],
       max_output_tokens: 400,
       store: false,
     });
@@ -106,6 +114,23 @@ describe('AI service — modo de demonstração e integração', () => {
       assistant: 'general',
       message: 'Olá',
     })).rejects.toMatchObject({ status: 503 });
+  });
+
+  test('limita e filtra o histórico a mensagens de utilizador e assistente', () => {
+    const history = aiService.normalizeHistory([
+      { role: 'system', content: 'Não deve ser aceite.' },
+      { role: 'user', content: '  Olá  ' },
+      { role: 'assistant', content: 'Bom dia.' },
+      { role: 'user', content: 'x'.repeat(5000) },
+    ]);
+
+    expect(history).toHaveLength(3);
+    expect(history[0]).toEqual({ role: 'user', content: 'Olá' });
+    expect(history[2].content).toHaveLength(aiService.MAX_MESSAGE_LENGTH);
+    expect(aiService.normalizeHistory(Array.from({ length: 12 }, (_, i) => ({
+      role: 'user',
+      content: String(i),
+    })))).toHaveLength(10);
   });
 
   test('rejeita mensagens vazias', async () => {
