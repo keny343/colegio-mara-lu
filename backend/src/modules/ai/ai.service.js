@@ -99,13 +99,41 @@ function buildMockReply(assistant, message) {
   }
 
   if (assistant === 'institutional') {
-    if (normalized.includes('período') || normalized.includes('periodo')) {
-      return 'No sistema académico, os períodos definidos são 1PP, 1PT, 2PP, 2PT, 3PP e 3PT. Para confirmar regras específicas de avaliação, consulte a regulamentação aplicável ou a administração.';
+    if (normalized.includes('período') || normalized.includes('periodo') || normalized.includes('trimestre')) {
+      return [
+        'No sistema académico do Colégio Mara e Lu existem três trimestres, cada um com uma avaliação parcial e uma trimestral:',
+        '1.º trimestre: 1PP (1.ª Parcial) e 1PT (1.ª Trimestral);',
+        '2.º trimestre: 2PP (2.ª Parcial) e 2PT (2.ª Trimestral);',
+        '3.º trimestre: 3PP (3.ª Parcial) e 3PT (3.ª Trimestral).',
+        'Estas são as siglas actualmente implementadas no sistema.',
+      ].join(' ');
     }
+
+    if (
+      normalized.includes('avalia') ||
+      normalized.includes('nota') ||
+      normalized.includes('exame') ||
+      normalized.includes('defesa') ||
+      normalized.includes('recurso') ||
+      normalized.includes('aprova')
+    ) {
+      return [
+        'De acordo com as regras actualmente implementadas no sistema:',
+        '• Da 1.ª à 6.ª classe, as notas vão de 0 a 10 e a aprovação por disciplina exige pelo menos 5 valores.',
+        '• Da 7.ª à 13.ª classe, as notas vão de 0 a 20 e a aprovação por disciplina exige pelo menos 10 valores.',
+        '• Quando existe Exame Nacional ou Defesa Final, a média final é calculada com 70% da média da escola e 30% da nota do exame ou defesa.',
+        '• A configuração de Exame Nacional (7.ª prova) ou Defesa Final depende da classe e, quando aplicável, do curso.',
+        '• O sistema prevê 2.ª chamada quando a média final inicial fica abaixo do mínimo de aprovação.',
+        'Estas são regras do funcionamento actual do sistema; para confirmação regulamentar ou de um caso concreto, contacte a administração.',
+      ].join(' ');
+    }
+
     return [
-      'Sou o assistente institucional do Colégio Mara e Lu.',
-      'Neste momento estou em modo de demonstração e só posso confirmar informações institucionais já configuradas.',
-      'Não vou inventar calendários, propinas, prazos ou procedimentos que ainda não estejam ligados a fontes oficiais do sistema.',
+      'Sou o Assistente Institucional do Colégio Mara e Lu.',
+      'Estou em modo de demonstração porque a ligação à OpenAI ainda não está activada.',
+      'Consigo explicar os períodos e as regras de avaliação já implementadas no sistema.',
+      'O catálogo actualizado de cursos, disciplinas e configurações será consultado quando a integração institucional estiver activa.',
+      'Não vou inventar calendários, propinas, prazos, contactos ou procedimentos que não estejam confirmados.',
     ].join(' ');
   }
 
