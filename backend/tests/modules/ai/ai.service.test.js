@@ -1,7 +1,23 @@
-const aiService = require('./ai.service');
+const aiService = require('../../../src/modules/ai/ai.service');
 
-describe('AI service — modo de demonstração', () => {
-  test('responde ao assistente geral sem chamar serviços externos', async () => {
+describe('AI service — modo de demonstração e integração', () => {
+  const originalEnabled = process.env.OPENAI_ENABLED;
+  const originalKey = process.env.OPENAI_API_KEY;
+  const originalModel = process.env.OPENAI_MODEL;
+  const originalFetch = global.fetch;
+
+  afterEach(() => {
+    process.env.OPENAI_ENABLED = originalEnabled;
+    process.env.OPENAI_API_KEY = originalKey;
+    process.env.OPENAI_MODEL = originalModel;
+    global.fetch = originalFetch;
+    jest.restoreAllMocks();
+  });
+
+  test('responde ao assistente geral sem chamar serviços externos por omissão', async () => {
+    delete process.env.OPENAI_ENABLED;
+    delete process.env.OPENAI_API_KEY;
+
     const result = await aiService.reply({
       assistant: 'general',
       message: 'Explica o que é uma API',
@@ -21,13 +37,69 @@ describe('AI service — modo de demonstração', () => {
     expect(result.reply).toContain('1PP, 1PT, 2PP, 2PT, 3PP e 3PT');
   });
 
-  test('não inventa indicadores no assistente BI', async () => {
+  test('não inventa indicadores no assistente BI nem chama a OpenAI', async () => {
+    process.env.OPENAI_ENABLED = 'true';
+    process.env.OPENAI_API_KEY = 'test-key';
+    global.fetch = jest.fn();
+
     const result = await aiService.reply({
       assistant: 'bi',
       message: 'Qual é a taxa de aprovação?',
     });
 
+    expect(result.mode).toBe('mock');
     expect(result.reply).toContain('não apresentarei números');
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  test('envia pedidos ao endpoint Responses sem guardar a conversa', async () => {
+    process.env.OPENAI_ENABLED = 'true';
+    process.env.OPENAI_API_KEY = 'test-key';
+    process.env.OPENAI_MODEL = 'gpt-test';
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        output: [{
+          type: 'message',
+          content: [{ type: 'output_text', text: 'Resposta de teste.' }],
+        }],
+        usage: { input_tokens: 12, output_tokens: 8, total_tokens: 20 },
+      }),
+    });
+
+    const result = await aiService.reply({
+      assistant: 'general',
+      message: 'Explica uma API.',
+    });
+
+    expect(result.mode).toBe('openai');
+    expect(result.reply).toBe('Resposta de teste.');
+    expect(result.usage.totalTokens).toBe(20);
+
+    const [url, options] = global.fetch.mock.calls[0];
+    expect(url).toBe('https://api.openai.com/v1/responses');
+    expect(options.method).toBe('POST');
+    expect(options.headers.Authorization).toBe('Bearer test-key');
+    expect(JSON.parse(options.body)).toMatchObject({
+      model: 'gpt-test',
+      input: 'Explica uma API.',
+      max_output_tokens: 400,
+      store: false,
+    });
+  });
+
+  test('converte falhas HTTP da OpenAI num erro controlado', async () => {
+    process.env.OPENAI_ENABLED = 'true';
+    process.env.OPENAI_API_KEY = 'test-key';
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 429,
+    });
+
+    await expect(aiService.reply({
+      assistant: 'general',
+      message: 'Olá',
+    })).rejects.toMatchObject({ status: 503 });
   });
 
   test('rejeita mensagens vazias', async () => {
@@ -49,5 +121,15 @@ describe('AI service — modo de demonstração', () => {
       assistant: 'unknown',
       message: 'Olá',
     })).rejects.toMatchObject({ status: 404 });
+  });
+
+  test('não activa a integração sem a variável de activação e a chave', () => {
+    delete process.env.OPENAI_ENABLED;
+    process.env.OPENAI_API_KEY = 'test-key';
+    expect(aiService.isOpenAIEnabled()).toBe(false);
+
+    process.env.OPENAI_ENABLED = 'true';
+    delete process.env.OPENAI_API_KEY;
+    expect(aiService.isOpenAIEnabled()).toBe(false);
   });
 });
