@@ -53,6 +53,7 @@ export default function AdminAssistentesIA() {
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [budget, setBudget] = useState(null);
   const messagesEndRef = useRef(null);
   const textareaRef = useRef(null);
 
@@ -62,6 +63,18 @@ export default function AdminAssistentesIA() {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [conversation, sending]);
+
+  useEffect(() => {
+    let active = true;
+    api.get('/assistants/usage')
+      .then((response) => {
+        if (active) setBudget(response.data?.data || null);
+      })
+      .catch(() => {
+        if (active) setBudget(null);
+      });
+    return () => { active = false; };
+  }, []);
 
   const updateConversation = (assistantId, updater) => {
     setConversations((current) => ({
@@ -162,7 +175,14 @@ export default function AdminAssistentesIA() {
           <h1>Assistentes IA</h1>
           <p>Um único espaço para conversar com os assistentes do Colégio Mara e Lu.</p>
         </div>
-        <div className="ai-status"><span /> Ambiente protegido</div>
+        <div className="ai-header-status">
+          <div className="ai-status"><span /> Ambiente protegido</div>
+          {budget && (
+            <div className="ai-budget-status" title="Consumo registado no orçamento da IA">
+              Orçamento: US$ {budget.spentUsd.toFixed(4)} / US$ {budget.budgetUsd.toFixed(2)}
+            </div>
+          )}
+        </div>
       </header>
 
       <div className="ai-workspace">
