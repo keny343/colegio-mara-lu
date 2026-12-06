@@ -1,5 +1,9 @@
 const express = require('express');
+const aiRoutes = require('../modules/ai/ai.routes');
 const router = express.Router();
+
+// ASSISTENTES IA (autorização por perfil dentro do módulo)
+router.use('/assistants', aiRoutes);
 const path = require('path');
 const fs = require('fs');
 const { authMiddleware, adminMiddleware, staffMiddleware, professorMiddleware, notasAccessMiddleware } = require('../middleware/auth');
