@@ -62,36 +62,6 @@ function buildInstructions(assistant) {
   }
 
   if (assistant === 'institutional') {
-    const contextSection = (heading, nextHeading) => {
-      if (!institutionalContext) return '';
-      const start = institutionalContext.indexOf(heading);
-      if (start < 0) return '';
-      const end = nextHeading ? institutionalContext.indexOf(nextHeading, start + heading.length) : -1;
-      return institutionalContext.slice(start, end >= 0 ? end : undefined).trim();
-    };
-
-    if (normalized.includes('curso')) {
-      const section = contextSection('CATÁLOGO ACTUAL DE CURSOS:', 'CATÁLOGO ACTUAL DE DISCIPLINAS:');
-      if (!section || section.includes('Indisponível nesta consulta')) {
-        return 'Não consegui consultar o catálogo de cursos neste momento. Tente novamente mais tarde ou confirme a informação junto da administração.';
-      }
-      return `Segundo o catálogo activo do sistema:\\n${section}`;
-    }
-
-    if (normalized.includes('disciplina')) {
-      const section = contextSection('CATÁLOGO ACTUAL DE DISCIPLINAS:', 'CONFIGURAÇÃO DE EXAME/DEFESA POR CLASSE E CURSO:');
-      if (!section || section.includes('Indisponível nesta consulta')) {
-        return 'Não consegui consultar o catálogo de disciplinas neste momento. Tente novamente mais tarde ou confirme a informação junto da administração.';
-      }
-      return `Segundo o catálogo activo do sistema:\\n${section}`;
-    }
-
-    if (normalized.includes('exame') || normalized.includes('defesa')) {
-      const section = contextSection('CONFIGURAÇÃO DE EXAME/DEFESA POR CLASSE E CURSO:', 'PERÍODOS VÁLIDOS:');
-      if (section && !section.includes('Indisponível nesta consulta')) {
-        return `A configuração actualmente registada no sistema é:\\n${section}\\nEstas configurações podem variar por classe e curso.\\n\\n${'De acordo com as regras implementadas, quando existe Exame Nacional ou Defesa Final, a média final pondera 70% da média da escola e 30% da nota final.'}`;
-      }
-    }
     return [
       'És o Assistente Institucional do Colégio Mara e Lu.',
       'Responde em português claro, preferencialmente português usado em Angola, com tom profissional, cordial e objectivo.',
@@ -130,6 +100,37 @@ function buildMockReply(assistant, message, institutionalContext = '') {
   }
 
   if (assistant === 'institutional') {
+    const contextSection = (heading, nextHeading) => {
+      if (!institutionalContext) return '';
+      const start = institutionalContext.indexOf(heading);
+      if (start < 0) return '';
+      const end = nextHeading ? institutionalContext.indexOf(nextHeading, start + heading.length) : -1;
+      return institutionalContext.slice(start, end >= 0 ? end : undefined).trim();
+    };
+
+    if (normalized.includes('curso')) {
+      const section = contextSection('CATÁLOGO ACTUAL DE CURSOS:', 'CATÁLOGO ACTUAL DE DISCIPLINAS:');
+      if (!section || section.includes('Indisponível nesta consulta')) {
+        return 'Não consegui consultar o catálogo de cursos neste momento. Tente novamente mais tarde ou confirme a informação junto da administração.';
+      }
+      return `Segundo o catálogo activo do sistema:\n${section}`;
+    }
+
+    if (normalized.includes('disciplina')) {
+      const section = contextSection('CATÁLOGO ACTUAL DE DISCIPLINAS:', 'CONFIGURAÇÃO DE EXAME/DEFESA POR CLASSE E CURSO:');
+      if (!section || section.includes('Indisponível nesta consulta')) {
+        return 'Não consegui consultar o catálogo de disciplinas neste momento. Tente novamente mais tarde ou confirme a informação junto da administração.';
+      }
+      return `Segundo o catálogo activo do sistema:\n${section}`;
+    }
+
+    if (normalized.includes('exame') || normalized.includes('defesa')) {
+      const section = contextSection('CONFIGURAÇÃO DE EXAME/DEFESA POR CLASSE E CURSO:', 'PERÍODOS VÁLIDOS:');
+      if (section && !section.includes('Indisponível nesta consulta')) {
+        return `A configuração actualmente registada no sistema é:\n${section}\nEstas configurações podem variar por classe e curso.\n\nDe acordo com as regras implementadas, quando existe Exame Nacional ou Defesa Final, a média final pondera 70% da média da escola e 30% da nota final.`;
+      }
+    }
+
     if (normalized.includes('período') || normalized.includes('periodo') || normalized.includes('trimestre')) {
       return [
         'No sistema académico do Colégio Mara e Lu existem três trimestres, cada um com uma avaliação parcial e uma trimestral:',
@@ -165,7 +166,7 @@ function buildMockReply(assistant, message, institutionalContext = '') {
       'Sou o Assistente Institucional do Colégio Mara e Lu.',
       'Estou em modo de demonstração porque a ligação à OpenAI ainda não está activada.',
       'Consigo explicar os períodos e as regras de avaliação já implementadas no sistema.',
-      'O catálogo actualizado de cursos, disciplinas e configurações será consultado quando a integração institucional estiver activa.',
+      'O catálogo actualizado de cursos, disciplinas e configurações pode ser consultado directamente no sistema, mesmo em modo de demonstração.',
       'Não vou inventar calendários, propinas, prazos, contactos ou procedimentos que não estejam confirmados.',
     ].join(' ');
   }
