@@ -38,6 +38,26 @@ function formatMetricContext(payload) {
   return lines.join('\n');
 }
 
+function getSafeDatabaseErrorDetails(error) {
+  if (!error) return null;
+
+  const message = String(error.message || 'Erro sem mensagem')
+    .replace(/(password|passwd|pwd)\\s*[:=]\\s*("[^"]*"|'[^']*'|[^\\s,;]+)/gi, '$1=[redacted]')
+    .replace(/-----BEGIN CERTIFICATE-----[\\s\\S]*?-----END CERTIFICATE-----/g, '[certificate redacted]');
+
+  return {
+    name: error.name || undefined,
+    code: error.code || undefined,
+    errno: error.errno || undefined,
+    sqlState: error.sqlState || undefined,
+    fatal: typeof error.fatal === 'boolean' ? error.fatal : undefined,
+    syscall: error.syscall || undefined,
+    address: error.address || undefined,
+    port: error.port || undefined,
+    message,
+  };
+}
+
 function buildDeterministicReply(payload) {
   if (payload.insufficientData) {
     return [
@@ -248,6 +268,12 @@ async function reply({ message, history, userId = null }) {
   try {
     payload = await aiMetrics.runMetric(matched.id);
   } catch (error) {
+    console.error('[AI bi] Erro técnico na consulta analítica:', {
+      metricId: matched.id,
+      error: getSafeDatabaseErrorDetails(error),
+      cause: getSafeDatabaseErrorDetails(error.cause),
+    });
+
     if (error.code === 'ANALYTICS_DB_NOT_CONFIGURED') {
       return {
         assistant: aiService.ASSISTANTS.bi,
