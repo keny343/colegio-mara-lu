@@ -118,12 +118,14 @@ export default function AdminAssistentesIA() {
       updateConversation(activeAssistant, (items) => [
         ...items,
         {
-          id: `assistant-${Date.now()}`,
+          id: `assistant-1796565463241`,
           role: 'assistant',
           content: data.reply,
           mode: data.mode || 'unknown',
         },
       ]);
+      const usageResponse = await api.get('/assistants/usage');
+      setBudget(usageResponse.data?.data || null);
     } catch (requestError) {
       const status = requestError.response?.status;
       const messageFromServer = requestError.response?.data?.message;
