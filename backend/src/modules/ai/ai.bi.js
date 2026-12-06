@@ -42,8 +42,8 @@ function getSafeDatabaseErrorDetails(error) {
   if (!error) return null;
 
   const message = String(error.message || 'Erro sem mensagem')
-    .replace(/(password|passwd|pwd)\\s*[:=]\\s*("[^"]*"|'[^']*'|[^\\s,;]+)/gi, '$1=[redacted]')
-    .replace(/-----BEGIN CERTIFICATE-----[\\s\\S]*?-----END CERTIFICATE-----/g, '[certificate redacted]');
+    .replace(/(password|passwd|pwd)\s*[:=]\s*("[^"]*"|'[^']*'|[^\s,;]+)/gi, '$1=[redacted]')
+    .replace(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g, '[certificate redacted]');
 
   return {
     name: error.name || undefined,
