@@ -7,9 +7,15 @@ describe('AI service — modo de demonstração e integração', () => {
   const originalFetch = global.fetch;
 
   afterEach(() => {
-    process.env.OPENAI_ENABLED = originalEnabled;
-    process.env.OPENAI_API_KEY = originalKey;
-    process.env.OPENAI_MODEL = originalModel;
+    if (originalEnabled === undefined) delete process.env.OPENAI_ENABLED;
+    else process.env.OPENAI_ENABLED = originalEnabled;
+
+    if (originalKey === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = originalKey;
+
+    if (originalModel === undefined) delete process.env.OPENAI_MODEL;
+    else process.env.OPENAI_MODEL = originalModel;
+
     global.fetch = originalFetch;
     jest.restoreAllMocks();
   });
