@@ -1,3 +1,5 @@
+const aiBudget = require('./ai.budget');
+
 const ASSISTANTS = Object.freeze({
   general: {
     id: 'general',
@@ -15,7 +17,7 @@ const ASSISTANTS = Object.freeze({
 
 const MAX_MESSAGE_LENGTH = 4000;
 const DEFAULT_MODEL = 'gpt-6-luna';
-const MAX_OUTPUT_TOKENS = 400;
+const MAX_OUTPUT_TOKENS = aiBudget.MAX_OUTPUT_TOKENS;
 const OPENAI_TIMEOUT_MS = 30000;
 
 function normalizeMessage(message) {
@@ -135,6 +137,7 @@ function extractOutputText(payload) {
 }
 
 async function requestOpenAI(assistant, message, history) {
+  const model = process.env.OPENAI_MODEL || DEFAULT_MODEL;
   const response = await globalThis.fetch('https://api.openai.com/v1/responses', {
     method: 'POST',
     headers: {
@@ -142,7 +145,7 @@ async function requestOpenAI(assistant, message, history) {
       'Content-Type': 'application/json',
     },
     body: JSON.stringify({
-      model: process.env.OPENAI_MODEL || DEFAULT_MODEL,
+      model,
       instructions: buildInstructions(assistant),
       input: [...history, { role: 'user', content: message }],
       max_output_tokens: MAX_OUTPUT_TOKENS,
@@ -170,6 +173,8 @@ async function requestOpenAI(assistant, message, history) {
     assistant: ASSISTANTS[assistant],
     mode: 'openai',
     reply: output,
+    model,
+    usageRaw: payload.usage || null,
     usage: payload.usage
       ? {
           inputTokens: Number(payload.usage.input_tokens) || 0,
@@ -219,7 +224,40 @@ async function reply({ assistant, message, history }) {
   }
 
   try {
-    return await requestOpenAI(assistant, cleanMessage, normalizeHistory(history));
+    const cleanHistory = normalizeHistory(history);
+    const model = process.env.OPENAI_MODEL || DEFAULT_MODEL;
+    const pricing = aiBudget.getModelPricing(model);
+    if (!pricing) {
+      const error = new Error('O modelo configurado não está autorizado no controlo de custos.');
+      error.status = 503;
+      throw error;
+    }
+
+    const inputChars = buildInstructions(assistant).length +
+      cleanMessage.length +
+      cleanHistory.reduce((total, item) => total + item.content.length, 0);
+    const reservedCost = aiBudget.estimateCostUsd({
+      inputChars,
+      outputTokens: MAX_OUTPUT_TOKENS,
+      model,
+    });
+    const reservationId = await aiBudget.reserveBudget(reservedCost);
+
+    try {
+      const result = await requestOpenAI(assistant, cleanMessage, cleanHistory);
+      const actualCost = result.usageRaw
+        ? aiBudget.calculateActualCost({
+            inputTokens: result.usageRaw.input_tokens,
+            outputTokens: result.usageRaw.output_tokens,
+          }, model)
+        : reservedCost;
+      await aiBudget.settleBudget(reservationId, actualCost == null ? reservedCost : actualCost);
+      delete result.usageRaw;
+      return result;
+    } catch (requestError) {
+      await aiBudget.releaseBudget(reservationId);
+      throw requestError;
+    }
   } catch (cause) {
     const error = new Error(
       cause.name === 'TimeoutError' || cause.name === 'AbortError'
