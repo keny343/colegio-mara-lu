@@ -156,23 +156,23 @@ async function executeReadOnlySql(sql, schema) {
 
 async function countTableFromQuestion(question, schema) {
   const normalizedQuestion = normalizeIdentifier(question);
-  const simpleCount = normalizedQuestion.match(/\\b(?:quantos|quantas)\\s+([a-z0-9_]+)/) ||
-    normalizedQuestion.match(/\\b(?:total|numero|quantidade)\\s+de\\s+([a-z0-9_]+)/);
+  const simpleCount = normalizedQuestion.match(/\b(?:quantos|quantas)\s+([a-z0-9_]+)/) ||
+    normalizedQuestion.match(/\b(?:total|numero|quantidade)\s+de\s+([a-z0-9_]+)/);
   if (!simpleCount) return null;
 
   const tail = normalizedQuestion.slice(simpleCount.index + simpleCount[0].length);
-  if (/\\b(por|cada|media|distribuicao|percentagem|percentual|taxa|ativos?|inativos?|pendentes?|aprovados?|reprovados?|classe|curso|turma|periodo|trimestre)\\b/.test(tail)) {
+  if (/\b(por|cada|media|distribuicao|percentagem|percentual|taxa|ativos?|inativos?|pendentes?|aprovados?|reprovados?|classe|curso|turma|periodo|trimestre)\b/.test(tail)) {
     return null;
   }
 
   const table = schema.tables.find((item) => {
     const normalizedTable = normalizeIdentifier(item.name);
-    return new RegExp(`(^|[^a-z0-9_])${normalizedTable.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')}([^a-z0-9_]|$)`).test(normalizedQuestion);
+    return new RegExp('(^|[^a-z0-9_])' + normalizedTable.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9_]|$)').test(normalizedQuestion);
   });
   if (!table) return null;
 
   const result = await executeReadOnlySql(
-    `SELECT COUNT(*) AS total FROM \\`${table.name}\\``,
+    'SELECT COUNT(*) AS total FROM \`' + table.name + '\`',
     schema
   );
   return {
