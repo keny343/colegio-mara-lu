@@ -139,7 +139,11 @@ describe('Institutional database agent', () => {
       'SELECT COUNT(*) AS total FROM alunos',
       expect.any(Object)
     );
-    expect(aiBudget.reserveBudget).toHaveBeenCalledTimes(1);
-    expect(aiBudget.settleBudget).toHaveBeenCalledWith('reservation-test', 0.0005);
+    expect(aiBudget.reserveBudget).toHaveBeenCalledWith(expect.any(Number), {
+      assistant: 'institutional', userId: null, model: 'gpt-6-luna',
+    });
+    expect(aiBudget.settleBudget).toHaveBeenCalledWith('reservation-test', 0.0005, {
+      usage: { inputTokens: 150, outputTokens: 35, totalTokens: 185 }, estimated: false,
+    });
   });
 });
