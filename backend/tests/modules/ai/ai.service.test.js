@@ -1,0 +1,216 @@
+const aiService = require('../../../src/modules/ai/ai.service');
+const aiBudget = require('../../../src/modules/ai/ai.budget');
+
+describe('AI service — modo de demonstração e integração', () => {
+  const originalEnabled = process.env.OPENAI_ENABLED;
+  const originalKey = process.env.OPENAI_API_KEY;
+  const originalModel = process.env.OPENAI_MODEL;
+  const originalFetch = global.fetch;
+
+  beforeEach(() => {
+    jest.spyOn(aiBudget, 'reserveBudget').mockResolvedValue('reservation-test');
+    jest.spyOn(aiBudget, 'settleBudget').mockResolvedValue(undefined);
+    jest.spyOn(aiBudget, 'releaseBudget').mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    if (originalEnabled === undefined) delete process.env.OPENAI_ENABLED;
+    else process.env.OPENAI_ENABLED = originalEnabled;
+
+    if (originalKey === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = originalKey;
+
+    if (originalModel === undefined) delete process.env.OPENAI_MODEL;
+    else process.env.OPENAI_MODEL = originalModel;
+
+    global.fetch = originalFetch;
+    jest.restoreAllMocks();
+  });
+
+  test('responde ao assistente geral sem chamar serviços externos por omissão', async () => {
+    delete process.env.OPENAI_ENABLED;
+    delete process.env.OPENAI_API_KEY;
+
+    const result = await aiService.reply({
+      assistant: 'general',
+      message: 'Explica o que é uma API',
+    });
+
+    expect(result.mode).toBe('mock');
+    expect(result.assistant.id).toBe('general');
+    expect(result.reply).toContain('modo de demonstração');
+  });
+
+  test('devolve informação institucional conhecida sobre os períodos', async () => {
+    const result = await aiService.reply({
+      assistant: 'institutional',
+      message: 'Quais são os períodos?',
+    });
+
+    expect(result.reply).toContain('1PP, 1PT, 2PP, 2PT, 3PP e 3PT');
+  });
+
+  test('não inventa indicadores no assistente BI nem chama a OpenAI', async () => {
+    process.env.OPENAI_ENABLED = 'true';
+    process.env.OPENAI_API_KEY = 'test-key';
+    global.fetch = jest.fn();
+
+    const result = await aiService.reply({
+      assistant: 'bi',
+      message: 'Qual é a taxa de aprovação?',
+    });
+
+    expect(result.mode).toBe('mock');
+    expect(result.reply).toContain('não apresentarei números');
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  test('envia pedidos ao endpoint Responses sem guardar a conversa', async () => {
+    process.env.OPENAI_ENABLED = 'true';
+    process.env.OPENAI_API_KEY = 'test-key';
+    process.env.OPENAI_MODEL = 'gpt-6-luna';
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        output: [{
+          type: 'message',
+          content: [{ type: 'output_text', text: 'Resposta de teste.' }],
+        }],
+        usage: { input_tokens: 12, output_tokens: 8, total_tokens: 20 },
+      }),
+    });
+
+    const result = await aiService.reply({
+      assistant: 'general',
+      message: 'Explica uma API.',
+      history: [
+        { role: 'user', content: 'O que é HTTP?' },
+        { role: 'assistant', content: 'É um protocolo de comunicação.' },
+      ],
+    });
+
+    expect(result.mode).toBe('openai');
+    expect(result.reply).toBe('Resposta de teste.');
+    expect(result.usage.totalTokens).toBe(20);
+
+    const [url, options] = global.fetch.mock.calls[0];
+    expect(url).toBe('https://api.openai.com/v1/responses');
+    expect(options.method).toBe('POST');
+    expect(options.headers.Authorization).toBe('Bearer test-key');
+    expect(JSON.parse(options.body)).toMatchObject({
+      model: 'gpt-6-luna',
+      input: [
+        { role: 'user', content: 'O que é HTTP?' },
+        { role: 'assistant', content: 'É um protocolo de comunicação.' },
+        { role: 'user', content: 'Explica uma API.' },
+      ],
+      max_output_tokens: 400,
+      store: false,
+    });
+  });
+
+  test('converte falhas HTTP da OpenAI num erro controlado', async () => {
+    process.env.OPENAI_ENABLED = 'true';
+    process.env.OPENAI_API_KEY = 'test-key';
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 429,
+    });
+
+    await expect(aiService.reply({
+      assistant: 'general',
+      message: 'Olá',
+    })).rejects.toMatchObject({ status: 503 });
+
+    // Mesmo perante uma falha HTTP, a reserva é contabilizada conservadoramente.
+    expect(aiBudget.settleBudget).toHaveBeenCalledWith(
+      'reservation-test',
+      expect.any(Number)
+    );
+    expect(aiBudget.releaseBudget).not.toHaveBeenCalled();
+  });
+
+  test('não liberta a reserva quando a OpenAI responde mas a liquidação falha', async () => {
+    process.env.OPENAI_ENABLED = 'true';
+    process.env.OPENAI_API_KEY = 'test-key';
+    process.env.OPENAI_MODEL = 'gpt-6-luna';
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        output_text: 'Resposta de teste.',
+        usage: { input_tokens: 20, output_tokens: 10, total_tokens: 30 },
+      }),
+    });
+    aiBudget.settleBudget.mockRejectedValueOnce(new Error('Base de dados indisponível'));
+
+    await expect(aiService.reply({
+      assistant: 'general',
+      message: 'Olá',
+    })).rejects.toMatchObject({ status: 503 });
+
+    expect(aiBudget.settleBudget).toHaveBeenCalledTimes(1);
+    expect(aiBudget.releaseBudget).not.toHaveBeenCalled();
+  });
+
+  test('limita e filtra o histórico a mensagens de utilizador e assistente', () => {
+    const history = aiService.normalizeHistory([
+      { role: 'system', content: 'Não deve ser aceite.' },
+      { role: 'user', content: '  Olá  ' },
+      { role: 'assistant', content: 'Bom dia.' },
+      { role: 'user', content: 'x'.repeat(5000) },
+    ]);
+
+    expect(history).toHaveLength(3);
+    expect(history[0]).toEqual({ role: 'user', content: 'Olá' });
+    expect(history[2].content).toHaveLength(aiService.MAX_MESSAGE_LENGTH);
+    expect(aiService.normalizeHistory(Array.from({ length: 12 }, (_, i) => ({
+      role: 'user',
+      content: String(i),
+    })))).toHaveLength(10);
+  });
+
+  test('estima custo com preços do modelo económico configurado', () => {
+    expect(aiBudget.getModelPricing('gpt-6-luna')).toEqual({ input: 0.10, output: 0.50 });
+    expect(aiBudget.estimateCostUsd({
+      inputChars: 3000,
+      outputTokens: 400,
+      model: 'gpt-6-luna',
+    })).toBeGreaterThan(0);
+    expect(() => aiBudget.estimateCostUsd({
+      inputChars: 100,
+      outputTokens: 100,
+      model: 'modelo-desconhecido',
+    })).toThrow();
+  });
+
+  test('rejeita mensagens vazias', async () => {
+    await expect(aiService.reply({
+      assistant: 'general',
+      message: '   ',
+    })).rejects.toMatchObject({ status: 400 });
+  });
+
+  test('rejeita mensagens demasiado longas', async () => {
+    await expect(aiService.reply({
+      assistant: 'general',
+      message: 'a'.repeat(aiService.MAX_MESSAGE_LENGTH + 1),
+    })).rejects.toMatchObject({ status: 413 });
+  });
+
+  test('rejeita assistentes desconhecidos', async () => {
+    await expect(aiService.reply({
+      assistant: 'unknown',
+      message: 'Olá',
+    })).rejects.toMatchObject({ status: 404 });
+  });
+
+  test('não activa a integração sem a variável de activação e a chave', () => {
+    delete process.env.OPENAI_ENABLED;
+    process.env.OPENAI_API_KEY = 'test-key';
+    expect(aiService.isOpenAIEnabled()).toBe(false);
+
+    process.env.OPENAI_ENABLED = 'true';
+    delete process.env.OPENAI_API_KEY;
+    expect(aiService.isOpenAIEnabled()).toBe(false);
+  });
+});
