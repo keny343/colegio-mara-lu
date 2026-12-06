@@ -50,6 +50,22 @@ describe('AI service — modo de demonstração e integração', () => {
     expect(result.reply).toContain('1PP, 1PT, 2PP, 2PT, 3PP e 3PT');
   });
 
+  test('explica as regras de avaliação implementadas sem inventar dados individuais', async () => {
+    delete process.env.OPENAI_ENABLED;
+    delete process.env.OPENAI_API_KEY;
+
+    const result = await aiService.reply({
+      assistant: 'institutional',
+      message: 'Como funciona a avaliação e a segunda chamada?',
+      userRole: 'aluno',
+    });
+
+    expect(result.mode).toBe('mock');
+    expect(result.reply).toContain('70% da média da escola');
+    expect(result.reply).toContain('2.ª chamada');
+    expect(result.reply).toContain('contacte a administração');
+  });
+
   test('não inventa indicadores no assistente BI nem chama a OpenAI', async () => {
     process.env.OPENAI_ENABLED = 'true';
     process.env.OPENAI_API_KEY = 'test-key';
