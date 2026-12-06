@@ -1,7 +1,7 @@
 const express = require('express');
 const { rateLimit } = require('express-rate-limit');
 const { authMiddleware, adminMiddleware } = require('../../middleware/auth');
-const { sendMessage } = require('./ai.controller');
+const { sendMessage, getUsage } = require('./ai.controller');
 
 const router = express.Router();
 
@@ -25,6 +25,9 @@ const assistant = (name) => (req, res, next) => {
   req.params.assistant = name;
   next();
 };
+
+// Consulta do orçamento: apenas administradores.
+router.get('/usage', adminMiddleware, getUsage);
 
 // A autenticação/autorização ocorre antes do limite de consumo.
 // O BI exige perfil admin validado no backend.
