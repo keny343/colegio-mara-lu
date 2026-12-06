@@ -154,7 +154,7 @@ async function interpretWithOpenAI(message, history, payload, userId = null) {
     const body = await response.json();
     const output = aiService.extractOutputText(body);
     if (!output) {
-      await aiBudget.settleBudget(reservationId, reservedCost);
+      await aiBudget.settleBudget(reservationId, reservedCost, { estimated: true });
       const error = new Error('O serviço de IA devolveu uma interpretação vazia.');
       error.status = 502;
       throw error;
@@ -201,7 +201,7 @@ async function interpretWithOpenAI(message, history, payload, userId = null) {
   } catch (error) {
     if (error.status) throw error;
     try {
-      await aiBudget.settleBudget(reservationId, reservedCost);
+      await aiBudget.settleBudget(reservationId, reservedCost, { estimated: true });
     } catch (_) {
       // Mantém a reserva se a liquidação falhar.
     }
