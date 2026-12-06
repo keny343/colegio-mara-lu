@@ -1,5 +1,6 @@
 const aiBudget = require('./ai.budget');
 const institutionalKnowledge = require('./ai.institutional');
+const systemGuide = require('./ai.systemGuide');
 
 const ASSISTANTS = Object.freeze({
   general: {
@@ -50,15 +51,21 @@ function isOpenAIEnabled() {
   );
 }
 
-function buildInstructions(assistant) {
+function buildInstructions(assistant, options = {}) {
   if (assistant === 'general') {
     return [
-      'És o Assistente Geral integrado no sistema do Colégio Mara e Lu.',
+      'És o Assistente Geral integrado no sistema escolar do Colégio Mara e Lu.',
       'Responde em português claro, preferencialmente português usado em Angola.',
-      'Ajuda com explicações, tecnologia, programação, escrita e organização de ideias.',
+      'A tua função é ajudar o utilizador a compreender e utilizar o sistema: navegação, inscrição, matrícula, consulta académica e módulos do seu perfil.',
+      'Usa exclusivamente o guia operacional fornecido. Não inventes ecrãs, botões ou procedimentos.',
+      'Adapta a resposta ao perfil autenticado e não reveles funcionalidades de outros perfis.',
+      'Se a pergunta estiver fora do âmbito do sistema, declara a limitação.',
       'Não afirmes que consultaste dados, documentos ou sistemas aos quais não recebeste acesso.',
       'Nunca solicites palavras-passe, tokens, chaves API ou outros segredos.',
-    ].join(' ');
+      '',
+      'GUIA OPERACIONAL DO SISTEMA:',
+      systemGuide.buildGeneralSystemGuide(options.userRole),
+    ].join('\n');
   }
 
   if (assistant === 'institutional') {
@@ -78,25 +85,19 @@ function buildInstructions(assistant) {
   if (assistant === 'bi') {
     return [
       'És o Assistente de Business Intelligence do Colégio Mara e Lu.',
-      'Neste momento não recebeste resultados de consultas analíticas nem dados da base de dados.',
-      'Não inventes métricas, totais, percentagens, rankings, tendências ou conclusões sobre alunos, notas, matrículas ou professores.',
-      'Podes explicar como calcular ou interpretar um indicador, deixando claro que se trata de uma explicação geral e não de um resultado real da escola.',
-      'Quando te pedirem um resultado real, informa que a ligação ao módulo analítico ainda não está disponível.',
+      'Só podes interpretar indicadores já calculados no backend.',
+      'Não inventes métricas, totais, percentagens, rankings, tendências ou conclusões sem dados verificados.',
     ].join(' ');
   }
 
   throw new Error('Assistente não suportado.');
 }
 
-function buildMockReply(assistant, message, institutionalContext = '') {
+function buildMockReply(assistant, message, institutionalContext = '', userRole = 'aluno') {
   const normalized = message.toLocaleLowerCase('pt-PT');
 
   if (assistant === 'general') {
-    return [
-      'Estou a funcionar em modo de demonstração, sem ligação à API da OpenAI.',
-      'Posso ajudar com explicações, organização de ideias, programação e escrita.',
-      'Quando a API estiver configurada, passarei a produzir respostas geradas pelo modelo.',
-    ].join(' ');
+    return systemGuide.buildGeneralMockReply(userRole, message);
   }
 
   if (assistant === 'institutional') {
@@ -173,9 +174,8 @@ function buildMockReply(assistant, message, institutionalContext = '') {
 
   if (assistant === 'bi') {
     return [
-      'O Assistente BI está disponível em modo de demonstração.',
-      'Ainda não está ligado às consultas analíticas da base de dados.',
-      'Por isso, não apresentarei números, percentagens, rankings ou conclusões sobre alunos, notas, matrículas ou professores sem dados verificados.',
+      'O Assistente BI está disponível, mas a ligação analítica ainda não está configurada.',
+      'Sem DB_ANALYTICS_* e a conta de leitura colegio_bi, não apresento números inventados.',
     ].join(' ');
   }
 
@@ -204,12 +204,12 @@ async function requestOpenAI(assistant, message, history, options = {}) {
   const model = process.env.OPENAI_MODEL || DEFAULT_MODEL;
   const instructions = assistant === 'institutional'
     ? [
-        buildInstructions(assistant),
+        buildInstructions(assistant, options),
         institutionalKnowledge.buildRoleGuidance(options.userRole),
         'CONTEXTO INSTITUCIONAL ACTUALIZADO:',
         options.institutionalContext || 'Não foi possível obter contexto institucional dinâmico nesta chamada.',
       ].join('\n\n')
-    : buildInstructions(assistant);
+    : buildInstructions(assistant, options);
   const response = await globalThis.fetch('https://api.openai.com/v1/responses', {
     method: 'POST',
     headers: {
@@ -277,14 +277,10 @@ async function reply({ assistant, message, history, userRole }) {
     throw error;
   }
 
-  // O BI não envia perguntas sem resultados analíticos verificados.
-  // A ligação às consultas read-only será adicionada numa fase própria.
+  // O BI usa métricas determinísticas + interpretação opcional pela OpenAI.
   if (assistant === 'bi') {
-    return {
-      assistant: ASSISTANTS[assistant],
-      mode: 'mock',
-      reply: buildMockReply(assistant, cleanMessage),
-    };
+    const aiBi = require('./ai.bi');
+    return aiBi.reply({ message: cleanMessage, history });
   }
 
   const openAIEnabled = isOpenAIEnabled();
@@ -300,7 +296,7 @@ async function reply({ assistant, message, history, userRole }) {
     return {
       assistant: ASSISTANTS[assistant],
       mode: 'mock',
-      reply: buildMockReply(assistant, cleanMessage, institutionalContext),
+      reply: buildMockReply(assistant, cleanMessage, institutionalContext, userRole),
     };
   }
 
@@ -316,11 +312,11 @@ async function reply({ assistant, message, history, userRole }) {
 
     const instructionText = assistant === 'institutional'
       ? [
-          buildInstructions(assistant),
+          buildInstructions(assistant, { userRole }),
           institutionalKnowledge.buildRoleGuidance(userRole),
           institutionalContext,
         ].join('\n')
-      : buildInstructions(assistant);
+      : buildInstructions(assistant, { userRole });
     const inputChars = instructionText.length +
       cleanMessage.length +
       cleanHistory.reduce((total, item) => total + item.content.length, 0);

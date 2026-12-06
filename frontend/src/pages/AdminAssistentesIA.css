@@ -71,3 +71,26 @@
 
 .ai-header-status{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;justify-content:flex-end}
 .ai-budget-status{font-size:.74rem;color:#6d5b4e;background:#fff;border:1px solid var(--borda,#e7ded6);border-radius:999px;padding:.5rem .75rem;white-space:nowrap}
+.ai-history-block{margin-top:1rem;padding-top:.75rem;border-top:1px solid #efe7e0}
+.ai-new-chat{display:inline-flex;align-items:center;gap:.25rem;border:1px solid #e7ded6;background:#fff;border-radius:6px;padding:.2rem .45rem;font-size:.64rem;color:#6f5c4e;cursor:pointer}
+.ai-history-list{display:flex;flex-direction:column;gap:.35rem;max-height:220px;overflow:auto;margin-top:.45rem}
+.ai-history-empty{margin:0;font-size:.68rem;color:#9a887b;line-height:1.45}
+.ai-history-item{display:flex;align-items:center;gap:.3rem}
+.ai-history-item>button:first-child{flex:1;display:flex;align-items:center;gap:.4rem;border:1px solid transparent;background:#faf7f4;border-radius:8px;padding:.45rem .55rem;text-align:left;cursor:pointer;color:#5f5045;font-size:.7rem;min-width:0}
+.ai-history-item>button:first-child span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai-history-item.active>button:first-child{border-color:#ead8c9;background:#fbf4ee}
+.ai-history-delete{border:0;background:transparent;color:#a08070;cursor:pointer;padding:.35rem;border-radius:6px}
+.ai-history-delete:hover{background:#f4eee8;color:#8a4b3a}
+.ai-visuals{margin-top:.65rem;display:flex;flex-direction:column;gap:.65rem}
+.ai-metric-meta{display:flex;flex-wrap:wrap;gap:.45rem .75rem;font-size:.68rem;color:#7a6a5d}
+.ai-metric-meta strong{color:#40352e}
+.ai-metric-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.45rem}
+.ai-metric-card{background:#fff;border:1px solid #eadfd4;border-radius:10px;padding:.65rem .7rem;display:flex;flex-direction:column;gap:.25rem}
+.ai-metric-card span{font-size:.64rem;color:#8a796c}
+.ai-metric-card strong{font-size:.95rem;color:#30251f}
+.ai-chart-block{background:#fff;border:1px solid #eadfd4;border-radius:10px;padding:.75rem}
+.ai-chart-block h4{margin:0 0 .55rem;font-size:.76rem;color:#5f5045}
+.ai-table-wrap{overflow:auto;border:1px solid #eadfd4;border-radius:10px;background:#fff}
+.ai-table-wrap table{width:100%;border-collapse:collapse;font-size:.72rem}
+.ai-table-wrap th,.ai-table-wrap td{padding:.45rem .6rem;border-bottom:1px solid #f0ebe5;text-align:left}
+.ai-table-wrap th{background:#faf7f4;color:#6f5c4e;font-weight:700}

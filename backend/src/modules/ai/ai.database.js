@@ -3,7 +3,8 @@ const analyticsDb = require('../../config/analyticsDatabase');
 const MAX_ROWS = 100;
 const QUERY_TIMEOUT_MS = 10000;
 const SENSITIVE_IDENTIFIER = /(?:password|passwd|senha|token|secret|segredo|hash|credential|credencial|api[_-]?key|jwt|private[_-]?key)/i;
-const FORBIDDEN_SQL = /\b(?:INSERT|UPDATE|DELETE|REPLACE|UPSERT|CREATE|ALTER|DROP|TRUNCATE|RENAME|GRANT|REVOKE|CALL|DO|HANDLER|LOAD_FILE|INTO|OUTFILE|DUMPFILE|SLEEP|BENCHMARK|GET_LOCK|RELEASE_LOCK|LOCK|UNLOCK|FOR\s+UPDATE|PROCEDURE)\b/i;
+const FORBIDDEN_SQL = /\b(?:INSERT|UPDATE|DELETE|REPLACE|UPSERT|CREATE|ALTER|DROP|TRUNCATE|RENAME|GRANT|REVOKE|CALL|DO|HANDLER|LOAD_FILE|INTO|OUTFILE|DUMPFILE|SLEEP|BENCHMARK|GET_LOCK|RELEASE_LOCK|LOCK|UNLOCK|FOR\s+UPDATE|PROCEDURE|UNION|INTERSECT|EXCEPT)\b/i;
+const FORBIDDEN_CTE = /\bWITH\b/i;
 
 function normalizeIdentifier(value) {
   return String(value || '')
@@ -87,7 +88,9 @@ function validateReadOnlySql(sql, schema) {
   if (/[;#]|--|\/\*|\*\//.test(statement)) {
     throw new Error('A consulta contém separadores ou comentários não permitidos.');
   }
-  if (FORBIDDEN_SQL.test(statement)) throw new Error('A consulta contém uma operação ou função não permitida.');
+  if (FORBIDDEN_SQL.test(statement) || FORBIDDEN_CTE.test(statement)) {
+    throw new Error('A consulta contém uma operação ou função não permitida.');
+  }
   if (SENSITIVE_IDENTIFIER.test(statement)) throw new Error('A consulta tentou aceder a um campo sensível.');
   if (/\b(?:INFORMATION_SCHEMA|PERFORMANCE_SCHEMA|MYSQL|SYS)\s*\./i.test(statement)) {
     throw new Error('A consulta não pode aceder a esquemas internos do MySQL.');

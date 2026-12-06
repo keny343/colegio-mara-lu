@@ -2,18 +2,33 @@ const mysql = require('mysql2/promise');
 require('dotenv').config();
 
 // Credenciais analíticas próprias; nunca reutiliza o utilizador normal da aplicação.
+const analyticsHost = process.env.DB_ANALYTICS_HOST;
+const analyticsPort = process.env.DB_ANALYTICS_PORT;
 const analyticsUser = process.env.DB_ANALYTICS_USER;
 const analyticsPassword = process.env.DB_ANALYTICS_PASSWORD;
 const analyticsCa = process.env.DB_ANALYTICS_SSL_CA
   ? process.env.DB_ANALYTICS_SSL_CA.replace(/\\n/g, '\n')
   : undefined;
 
-const isConfigured = Boolean(analyticsUser && analyticsPassword);
+const FORBIDDEN_ANALYTICS_USERS = new Set(['avnadmin', 'root']);
+
+function configurationError() {
+  if (!analyticsHost || !analyticsPort || !analyticsUser || !analyticsPassword) {
+    return 'ANALYTICS_DB_NOT_CONFIGURED';
+  }
+  if (FORBIDDEN_ANALYTICS_USERS.has(String(analyticsUser).toLocaleLowerCase('en-US'))) {
+    return 'ANALYTICS_FORBIDDEN_USER';
+  }
+  return null;
+}
+
+const configError = configurationError();
+const isConfigured = configError === null;
 
 const pool = isConfigured
   ? mysql.createPool({
-      host: process.env.DB_ANALYTICS_HOST || process.env.DB_HOST,
-      port: Number(process.env.DB_ANALYTICS_PORT || process.env.DB_PORT || 3306),
+      host: analyticsHost,
+      port: Number(analyticsPort),
       user: analyticsUser,
       password: analyticsPassword,
       database: 'defaultdb',
@@ -32,8 +47,12 @@ const pool = isConfigured
 
 async function query(sql, params = []) {
   if (!pool) {
-    const error = new Error('Credenciais da ligação analítica não configuradas.');
-    error.code = 'ANALYTICS_DB_NOT_CONFIGURED';
+    const error = new Error(
+      configError === 'ANALYTICS_FORBIDDEN_USER'
+        ? 'A conta analítica configurada não é permitida. Utilize a conta de leitura colegio_bi.'
+        : 'Credenciais da ligação analítica incompletas. Defina DB_ANALYTICS_HOST, DB_ANALYTICS_PORT, DB_ANALYTICS_USER e DB_ANALYTICS_PASSWORD.'
+    );
+    error.code = configError || 'ANALYTICS_DB_NOT_CONFIGURED';
     throw error;
   }
   return pool.query(sql, params);
@@ -43,4 +62,9 @@ async function close() {
   if (pool) await pool.end();
 }
 
-module.exports = { isConfigured: () => isConfigured, query, close };
+module.exports = {
+  isConfigured: () => isConfigured,
+  configurationError: () => configError,
+  query,
+  close,
+};

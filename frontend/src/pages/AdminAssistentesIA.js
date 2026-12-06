@@ -1,38 +1,59 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Activity, BarChart3, Bot, GraduationCap, Send, Sparkles, User, AlertCircle } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Activity, BarChart3, Bot, GraduationCap, MessageSquarePlus, Plus, Send,
+  Sparkles, User, AlertCircle, Trash2,
+} from 'lucide-react';
+import {
+  Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart,
+  ResponsiveContainer, Tooltip, XAxis, YAxis,
+} from 'recharts';
 import api from '../services/api';
 import './AdminAssistentesIA.css';
+
+const CHART_COLORS = ['#b96636', '#5275b4', '#3e8964', '#b56576', '#bc6c25', '#6a994e', '#77675c'];
 
 const ASSISTANTS = [
   {
     id: 'general',
     label: 'Geral',
     title: 'Assistente geral',
-    description: 'Ajuda com tecnologia, programação, escrita, organização e dúvidas do dia-a-dia.',
+    description: 'Ajuda a utilizar o sistema escolar: navegação, inscrição, notas e módulos do seu perfil.',
     icon: Sparkles,
     endpoint: '/assistants/general/messages',
-    placeholder: 'Escreva a sua pergunta...',
-    suggestions: ['Explica o que é uma API REST', 'Ajuda-me a estruturar um projecto', 'Revê este texto e melhora a clareza'],
+    placeholder: 'Pergunte como utilizar o sistema...',
+    suggestions: [
+      'Como faço uma inscrição?',
+      'Onde consulto as notas no portal?',
+      'O que significa o erro 403?',
+    ],
   },
   {
     id: 'institutional',
     label: 'Institucional',
     title: 'Assistente institucional',
-    description: 'Apoio sobre informação académica e procedimentos do Colégio Mara e Lu.',
+    description: 'Consulta informação académica e institucional real, com acesso de leitura para administradores.',
     icon: GraduationCap,
     endpoint: '/assistants/institutional/messages',
-    placeholder: 'Pergunte sobre o funcionamento da instituição...',
-    suggestions: ['Quais são os períodos académicos?', 'Como funciona a avaliação?', 'Que informação institucional está disponível?'],
+    placeholder: 'Pergunte sobre dados e regras da instituição...',
+    suggestions: [
+      'Quantos alunos existem actualmente?',
+      'Quais são os períodos académicos?',
+      'Como funciona a avaliação?',
+    ],
   },
   {
     id: 'bi',
     label: 'BI',
     title: 'Assistente de BI',
-    description: 'Apoio à análise e interpretação de indicadores de gestão escolar.',
+    description: 'Calcula indicadores e apresenta análises agregadas com base nos dados reais.',
     icon: BarChart3,
     endpoint: '/assistants/bi/messages',
-    placeholder: 'Pergunte sobre indicadores e análise de dados...',
-    suggestions: ['Que indicadores são úteis para a gestão escolar?', 'Como calcular a taxa de aprovação?', 'Como analisar a evolução das matrículas?'],
+    placeholder: 'Pergunte sobre indicadores e análises...',
+    suggestions: [
+      'Qual é o resumo executivo?',
+      'Como estão distribuídos os alunos por curso?',
+      'Qual é a taxa de aprovação?',
+    ],
   },
 ];
 
@@ -45,10 +66,111 @@ function makeWelcome(assistant) {
   };
 }
 
+function MessageVisuals({ visuals }) {
+  if (!visuals) return null;
+
+  return (
+    <div className="ai-visuals">
+      {visuals.metric && (
+        <div className="ai-metric-meta">
+          <strong>{visuals.metric.name}</strong>
+          <span>{visuals.metric.period}</span>
+          {visuals.generatedAt && (
+            <span>Actualizado: {new Date(visuals.generatedAt).toLocaleString('pt-PT')}</span>
+          )}
+        </div>
+      )}
+
+      {Array.isArray(visuals.cards) && visuals.cards.length > 0 && (
+        <div className="ai-metric-cards">
+          {visuals.cards.map((card) => (
+            <div className="ai-metric-card" key={`${card.label}-${card.value}`}>
+              <span>{card.label}</span>
+              <strong>{card.value}</strong>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {visuals.chart?.data?.length > 0 && (
+        <div className="ai-chart-block">
+          <h4>{visuals.chart.title}</h4>
+          <ResponsiveContainer width="100%" height={220}>
+            {visuals.chart.type === 'pie' ? (
+              <PieChart>
+                <Pie
+                  data={visuals.chart.data}
+                  dataKey={visuals.chart.dataKey || 'valor'}
+                  nameKey={visuals.chart.nameKey || 'etiqueta'}
+                  cx="50%"
+                  cy="50%"
+                  outerRadius={78}
+                  label
+                >
+                  {visuals.chart.data.map((entry, index) => (
+                    <Cell key={`${entry.etiqueta}-${index}`} fill={CHART_COLORS[index % CHART_COLORS.length]} />
+                  ))}
+                </Pie>
+                <Tooltip />
+                <Legend />
+              </PieChart>
+            ) : visuals.chart.type === 'line' ? (
+              <LineChart data={visuals.chart.data}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey={visuals.chart.nameKey || 'etiqueta'} />
+                <YAxis />
+                <Tooltip />
+                <Line type="monotone" dataKey={visuals.chart.dataKey || 'valor'} stroke="#3e8964" strokeWidth={2} />
+              </LineChart>
+            ) : (
+              <BarChart data={visuals.chart.data}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey={visuals.chart.nameKey || 'etiqueta'} />
+                <YAxis />
+                <Tooltip />
+                <Bar dataKey={visuals.chart.dataKey || 'valor'} fill="#b96636" />
+              </BarChart>
+            )}
+          </ResponsiveContainer>
+        </div>
+      )}
+
+      {visuals.table?.rows?.length > 0 && (
+        <div className="ai-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                {(visuals.table.columns || []).map((column) => (
+                  <th key={column.key}>{column.label}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {visuals.table.rows.map((row, index) => (
+                <tr key={`row-${index}`}>
+                  {(visuals.table.columns || []).map((column) => (
+                    <td key={column.key}>{row[column.key]}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function AdminAssistentesIA() {
   const [activeAssistant, setActiveAssistant] = useState('general');
   const [conversations, setConversations] = useState(() =>
     Object.fromEntries(ASSISTANTS.map((assistant) => [assistant.id, [makeWelcome(assistant)]]))
+  );
+  const [conversationIds, setConversationIds] = useState(() =>
+    Object.fromEntries(ASSISTANTS.map((assistant) => [assistant.id, null]))
+  );
+  const [historyLists, setHistoryLists] = useState(() =>
+    Object.fromEntries(ASSISTANTS.map((assistant) => [assistant.id, []]))
   );
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
@@ -59,28 +181,91 @@ export default function AdminAssistentesIA() {
 
   const assistant = ASSISTANTS.find((item) => item.id === activeAssistant) || ASSISTANTS[0];
   const conversation = conversations[activeAssistant] || [];
+  const activeConversationId = conversationIds[activeAssistant];
+  const historyList = historyLists[activeAssistant] || [];
+
+  const refreshBudget = useCallback(() => {
+    api.get('/assistants/usage')
+      .then((response) => setBudget(response.data?.data || null))
+      .catch(() => setBudget(null));
+  }, []);
+
+  const refreshHistory = useCallback((assistantId) => {
+    api.get(`/assistants/${assistantId}/conversations`)
+      .then((response) => {
+        setHistoryLists((current) => ({
+          ...current,
+          [assistantId]: response.data?.data || [],
+        }));
+      })
+      .catch(() => {
+        setHistoryLists((current) => ({ ...current, [assistantId]: [] }));
+      });
+  }, []);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [conversation, sending]);
 
   useEffect(() => {
-    let active = true;
-    api.get('/assistants/usage')
-      .then((response) => {
-        if (active) setBudget(response.data?.data || null);
-      })
-      .catch(() => {
-        if (active) setBudget(null);
-      });
-    return () => { active = false; };
-  }, []);
+    refreshBudget();
+  }, [refreshBudget]);
+
+  useEffect(() => {
+    refreshHistory(activeAssistant);
+  }, [activeAssistant, refreshHistory]);
 
   const updateConversation = (assistantId, updater) => {
     setConversations((current) => ({
       ...current,
       [assistantId]: updater(current[assistantId] || []),
     }));
+  };
+
+  const startNewConversation = () => {
+    if (sending) return;
+    setConversationIds((current) => ({ ...current, [activeAssistant]: null }));
+    setConversations((current) => ({
+      ...current,
+      [activeAssistant]: [makeWelcome(assistant)],
+    }));
+    setError('');
+  };
+
+  const loadConversation = async (conversationId) => {
+    if (sending) return;
+    try {
+      const response = await api.get(`/assistants/conversations/${conversationId}`);
+      const data = response.data?.data;
+      if (!data) throw new Error('Conversa inválida.');
+
+      const messages = (data.messages || []).map((item) => ({
+        id: item.id,
+        role: item.role,
+        content: item.content,
+        mode: item.mode || (item.role === 'assistant' ? 'unknown' : undefined),
+        visuals: item.meta?.visuals || null,
+      }));
+
+      setConversationIds((current) => ({ ...current, [activeAssistant]: data.id }));
+      setConversations((current) => ({
+        ...current,
+        [activeAssistant]: messages.length ? messages : [makeWelcome(assistant)],
+      }));
+      setError('');
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Não foi possível abrir a conversa.');
+    }
+  };
+
+  const deleteHistoryItem = async (conversationId) => {
+    try {
+      await api.delete(`/assistants/conversations/${conversationId}`);
+      if (activeConversationId === conversationId) startNewConversation();
+      refreshHistory(activeAssistant);
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Não foi possível eliminar a conversa.');
+    }
   };
 
   const sendMessage = async (event) => {
@@ -109,23 +294,32 @@ export default function AdminAssistentesIA() {
       const response = await api.post(assistant.endpoint, {
         message: cleanMessage,
         history,
+        conversationId: activeConversationId || undefined,
       });
       const data = response.data?.data;
       if (!data || typeof data.reply !== 'string') {
         throw new Error('O servidor devolveu uma resposta inválida.');
       }
 
+      if (data.conversationId) {
+        setConversationIds((current) => ({
+          ...current,
+          [activeAssistant]: data.conversationId,
+        }));
+      }
+
       updateConversation(activeAssistant, (items) => [
         ...items,
         {
-          id: `assistant-1796565463241`,
+          id: `assistant-${Date.now()}`,
           role: 'assistant',
           content: data.reply,
           mode: data.mode || 'unknown',
+          visuals: data.visuals || null,
         },
       ]);
-      const usageResponse = await api.get('/assistants/usage');
-      setBudget(usageResponse.data?.data || null);
+      refreshBudget();
+      refreshHistory(activeAssistant);
     } catch (requestError) {
       const status = requestError.response?.status;
       const messageFromServer = requestError.response?.data?.message;
@@ -142,6 +336,10 @@ export default function AdminAssistentesIA() {
           mode: 'error',
         },
       ]);
+      const recoveredId = requestError.response?.data?.conversationId;
+      if (recoveredId) {
+        setConversationIds((current) => ({ ...current, [activeAssistant]: recoveredId }));
+      }
     } finally {
       setSending(false);
       textareaRef.current?.focus();
@@ -155,18 +353,17 @@ export default function AdminAssistentesIA() {
     }
   };
 
-  const clearConversation = () => {
-    setConversations((current) => ({
-      ...current,
-      [activeAssistant]: [makeWelcome(assistant)],
-    }));
-    setError('');
-  };
-
   const chooseAssistant = (id) => {
     if (sending) return;
     setActiveAssistant(id);
     setError('');
+  };
+
+  const modeLabel = (mode) => {
+    if (mode === 'mock') return { text: 'Modo de demonstração', className: '' };
+    if (mode === 'openai') return { text: 'Resposta IA', className: 'live' };
+    if (mode === 'deterministic') return { text: 'Dados analíticos', className: 'live' };
+    return null;
   };
 
   return (
@@ -175,13 +372,13 @@ export default function AdminAssistentesIA() {
         <div>
           <div className="ai-eyebrow"><Sparkles size={15} /> INTELIGÊNCIA ARTIFICIAL</div>
           <h1>Assistentes IA</h1>
-          <p>Um único espaço para conversar com os assistentes do Colégio Mara e Lu.</p>
+          <p>Três assistentes com finalidades distintas: utilização do sistema, informação institucional e análise BI.</p>
         </div>
         <div className="ai-header-status">
           <div className="ai-status"><span /> Ambiente protegido</div>
           {budget && (
             <div className="ai-budget-status" title="Consumo registado no orçamento da IA">
-              Orçamento: US$ {budget.spentUsd.toFixed(4)} / US$ {budget.budgetUsd.toFixed(2)}
+              Orçamento: US$ {Number(budget.spentUsd || 0).toFixed(4)} / US$ {Number(budget.budgetUsd || 0).toFixed(2)}
             </div>
           )}
         </div>
@@ -215,9 +412,44 @@ export default function AdminAssistentesIA() {
               );
             })}
           </div>
+
+          <div className="ai-history-block">
+            <div className="ai-panel-heading">
+              <span>HISTÓRICO</span>
+              <button type="button" className="ai-new-chat" onClick={startNewConversation} disabled={sending}>
+                <Plus size={14} /> Nova
+              </button>
+            </div>
+            <div className="ai-history-list">
+              {historyList.length === 0 && (
+                <p className="ai-history-empty">Ainda não há conversas guardadas neste assistente.</p>
+              )}
+              {historyList.map((item) => (
+                <div
+                  key={item.id}
+                  className={`ai-history-item ${activeConversationId === item.id ? 'active' : ''}`}
+                >
+                  <button type="button" onClick={() => loadConversation(item.id)} disabled={sending}>
+                    <MessageSquarePlus size={14} />
+                    <span>{item.title}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="ai-history-delete"
+                    aria-label="Eliminar conversa"
+                    onClick={() => deleteHistoryItem(item.id)}
+                    disabled={sending}
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
           <div className="ai-panel-note">
             <AlertCircle size={16} />
-            <p>As respostas dependem das informações e dos serviços actualmente ligados a cada assistente.</p>
+            <p>As respostas dependem dos serviços ligados a cada assistente. O modo de demonstração nunca inventa dados institucionais ou indicadores.</p>
           </div>
         </aside>
 
@@ -230,25 +462,28 @@ export default function AdminAssistentesIA() {
               <h2>{assistant.title}</h2>
               <p>{assistant.description}</p>
             </div>
-            <button type="button" className="ai-clear-button" onClick={clearConversation} disabled={sending}>
-              Limpar conversa
+            <button type="button" className="ai-clear-button" onClick={startNewConversation} disabled={sending}>
+              Nova conversa
             </button>
           </div>
 
           <div className="ai-messages" aria-live="polite">
-            {conversation.map((item) => (
-              <article className={`ai-message ${item.role}`} key={item.id}>
-                <div className="ai-message-avatar">
-                  {item.role === 'user' ? <User size={16} /> : <Bot size={17} />}
-                </div>
-                <div className="ai-message-content">
-                  <div className="ai-message-author">{item.role === 'user' ? 'Administrador' : assistant.title}</div>
-                  <p>{item.content}</p>
-                  {item.mode === 'mock' && <span className="ai-mode-label">Modo de demonstração</span>}
-                  {item.mode === 'openai' && <span className="ai-mode-label live">Resposta IA</span>}
-                </div>
-              </article>
-            ))}
+            {conversation.map((item) => {
+              const label = modeLabel(item.mode);
+              return (
+                <article className={`ai-message ${item.role}`} key={item.id}>
+                  <div className="ai-message-avatar">
+                    {item.role === 'user' ? <User size={16} /> : <Bot size={17} />}
+                  </div>
+                  <div className="ai-message-content">
+                    <div className="ai-message-author">{item.role === 'user' ? 'Administrador' : assistant.title}</div>
+                    <p>{item.content}</p>
+                    <MessageVisuals visuals={item.visuals} />
+                    {label && <span className={`ai-mode-label ${label.className}`}>{label.text}</span>}
+                  </div>
+                </article>
+              );
+            })}
             {sending && (
               <article className="ai-message assistant">
                 <div className="ai-message-avatar"><Bot size={17} /></div>

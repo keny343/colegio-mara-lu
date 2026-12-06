@@ -1,0 +1,55 @@
+const aiMetrics = require('../../../src/modules/ai/ai.metrics');
+const analyticsDb = require('../../../src/config/analyticsDatabase');
+
+describe('AI metrics catalogue', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  test('identifica indicadores a partir de perguntas em linguagem natural', () => {
+    expect(aiMetrics.matchMetric('Quantos alunos existem?')?.id).toBe('total_alunos');
+    expect(aiMetrics.matchMetric('Como estão distribuídos os alunos por curso?')?.id).toBe('alunos_por_curso');
+    expect(aiMetrics.matchMetric('Qual é a taxa de aprovação?')?.id).toBe('taxa_notas_positivas');
+    expect(aiMetrics.matchMetric('Qual é o resumo executivo?')?.id).toBe('resumo_executivo');
+    expect(aiMetrics.matchMetric('Qual é a cor do céu?')).toBeNull();
+  });
+
+  test('lista definições claras para cada indicador', () => {
+    const list = aiMetrics.listMetrics();
+    expect(list.length).toBeGreaterThan(5);
+    for (const metric of list) {
+      expect(metric.name).toBeTruthy();
+      expect(metric.description).toBeTruthy();
+      expect(metric.formula).toBeTruthy();
+      expect(metric.source).toBeTruthy();
+      expect(metric.period).toBeTruthy();
+    }
+  });
+
+  test('falha de forma controlada sem ligação analítica', async () => {
+    jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(false);
+    await expect(aiMetrics.runMetric('total_alunos')).rejects.toMatchObject({
+      code: 'ANALYTICS_DB_NOT_CONFIGURED',
+      status: 503,
+    });
+  });
+
+  test('calcula total de alunos com SQL determinístico', async () => {
+    jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(true);
+    jest.spyOn(analyticsDb, 'query').mockResolvedValue([[{ total: 42 }]]);
+
+    const result = await aiMetrics.runMetric('total_alunos');
+    expect(result.metric.id).toBe('total_alunos');
+    expect(result.cards[0].value).toBe(42);
+    expect(result.generatedAt).toBeTruthy();
+  });
+
+  test('calcula taxa de notas positivas e marca dados insuficientes', async () => {
+    jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(true);
+    jest.spyOn(analyticsDb, 'query').mockResolvedValue([[{ total: 0, positivas: 0 }]]);
+
+    const result = await aiMetrics.runMetric('taxa_notas_positivas');
+    expect(result.insufficientData).toBe(true);
+    expect(result.cards.find((card) => card.label.includes('Taxa')).value).toBe('Sem dados');
+  });
+});

@@ -1,0 +1,696 @@
+/**
+ * Catálogo de indicadores BI com SQL determinístico (somente leitura).
+ * A IA interpreta resultados; não inventa valores.
+ */
+const analyticsDb = require('../../config/analyticsDatabase');
+
+const QUERY_TIMEOUT_MS = 10000;
+
+const METRICS = Object.freeze({
+  total_alunos: {
+    id: 'total_alunos',
+    name: 'Total de alunos registados',
+    description: 'Número de registos na tabela alunos (ficha de aluno).',
+    formula: 'COUNT(*) FROM alunos',
+    source: 'alunos',
+    period: 'actual (snapshot)',
+    chart: null,
+    keywords: [/total\s+de\s+alunos/, /quantos\s+alunos/, /n[uú]mero\s+de\s+alunos/, /alunos\s+existem/, /alunos\s+regist/],
+    async run() {
+      const [rows] = await analyticsDb.query({
+        sql: 'SELECT COUNT(*) AS total FROM alunos',
+        timeout: QUERY_TIMEOUT_MS,
+      });
+      return {
+        cards: [{ label: 'Alunos registados', value: Number(rows[0]?.total) || 0 }],
+        rows: rows,
+      };
+    },
+  },
+
+  alunos_ativos: {
+    id: 'alunos_ativos',
+    name: 'Alunos activos',
+    description: 'Alunos cuja conta de utilizador está activa (usuarios.ativo = 1).',
+    formula: 'COUNT(*) FROM alunos a JOIN usuarios u ON u.id = a.usuario_id WHERE u.ativo = 1',
+    source: 'alunos + usuarios',
+    period: 'actual (snapshot)',
+    chart: null,
+    keywords: [/alunos?\s+activ/, /alunos?\s+ativ/, /quantos\s+alunos\s+est[aã]o\s+activ/],
+    async run() {
+      const [rows] = await analyticsDb.query({
+        sql: `SELECT COUNT(*) AS total
+              FROM alunos a
+              INNER JOIN usuarios u ON u.id = a.usuario_id
+              WHERE u.ativo = 1`,
+        timeout: QUERY_TIMEOUT_MS,
+      });
+      return {
+        cards: [{ label: 'Alunos activos', value: Number(rows[0]?.total) || 0 }],
+        rows,
+      };
+    },
+  },
+
+  total_professores: {
+    id: 'total_professores',
+    name: 'Total de professores',
+    description: 'Utilizadores com role professor.',
+    formula: "COUNT(*) FROM usuarios WHERE role = 'professor'",
+    source: 'usuarios',
+    period: 'actual (snapshot)',
+    chart: null,
+    keywords: [/quantos\s+professores/, /total\s+de\s+professores/, /n[uú]mero\s+de\s+professores/],
+    async run() {
+      const [rows] = await analyticsDb.query({
+        sql: "SELECT COUNT(*) AS total FROM usuarios WHERE role = 'professor'",
+        timeout: QUERY_TIMEOUT_MS,
+      });
+      return {
+        cards: [{ label: 'Professores', value: Number(rows[0]?.total) || 0 }],
+        rows,
+      };
+    },
+  },
+
+  total_cursos: {
+    id: 'total_cursos',
+    name: 'Cursos disponíveis',
+    description: 'Cursos com ativo = 1.',
+    formula: 'COUNT(*) FROM cursos WHERE ativo = 1',
+    source: 'cursos',
+    period: 'actual (snapshot)',
+    chart: null,
+    keywords: [/quantos\s+cursos/, /cursos\s+dispon/, /cursos\s+existem/, /total\s+de\s+cursos/],
+    async run() {
+      const [rows] = await analyticsDb.query({
+        sql: 'SELECT id, nome FROM cursos WHERE ativo = 1 ORDER BY nome LIMIT 100',
+        timeout: QUERY_TIMEOUT_MS,
+      });
+      return {
+        cards: [{ label: 'Cursos activos', value: rows.length }],
+        table: {
+          columns: [
+            { key: 'id', label: 'ID' },
+            { key: 'nome', label: 'Curso' },
+          ],
+          rows,
+        },
+        rows,
+      };
+    },
+  },
+
+  total_disciplinas: {
+    id: 'total_disciplinas',
+    name: 'Disciplinas registadas',
+    description: 'Disciplinas com ativo = 1.',
+    formula: 'COUNT(*) FROM disciplinas WHERE ativo = 1',
+    source: 'disciplinas',
+    period: 'actual (snapshot)',
+    chart: null,
+    keywords: [/quantas\s+disciplinas/, /disciplinas\s+regist/, /total\s+de\s+disciplinas/],
+    async run() {
+      const [rows] = await analyticsDb.query({
+        sql: 'SELECT COUNT(*) AS total FROM disciplinas WHERE ativo = 1',
+        timeout: QUERY_TIMEOUT_MS,
+      });
+      return {
+        cards: [{ label: 'Disciplinas activas', value: Number(rows[0]?.total) || 0 }],
+        rows,
+      };
+    },
+  },
+
+  total_turmas: {
+    id: 'total_turmas',
+    name: 'Turmas existentes',
+    description: 'Turmas com ativo = 1.',
+    formula: 'COUNT(*) FROM turmas WHERE ativo = 1',
+    source: 'turmas',
+    period: 'actual (snapshot)',
+    chart: null,
+    keywords: [/quantas\s+turmas/, /turmas\s+existem/, /total\s+de\s+turmas/],
+    async run() {
+      const [rows] = await analyticsDb.query({
+        sql: 'SELECT COUNT(*) AS total FROM turmas WHERE ativo = 1',
+        timeout: QUERY_TIMEOUT_MS,
+      });
+      return {
+        cards: [{ label: 'Turmas activas', value: Number(rows[0]?.total) || 0 }],
+        rows,
+      };
+    },
+  },
+
+  matriculas_ativas: {
+    id: 'matriculas_ativas',
+    name: 'Matrículas activas',
+    description: "Matrículas com status = 'ativa'.",
+    formula: "COUNT(*) FROM matriculas WHERE status = 'ativa'",
+    source: 'matriculas',
+    period: 'actual (snapshot)',
+    chart: null,
+    keywords: [/matr[ií]culas?\s+activ/, /matr[ií]culas?\s+ativ/, /quantas\s+matr[ií]culas/],
+    async run() {
+      const [rows] = await analyticsDb.query({
+        sql: "SELECT COUNT(*) AS total FROM matriculas WHERE status = 'ativa'",
+        timeout: QUERY_TIMEOUT_MS,
+      });
+      return {
+        cards: [{ label: 'Matrículas activas', value: Number(rows[0]?.total) || 0 }],
+        rows,
+      };
+    },
+  },
+
+  matriculas_por_estado: {
+    id: 'matriculas_por_estado',
+    name: 'Matrículas por estado',
+    description: 'Contagem de matrículas agrupada por status.',
+    formula: 'COUNT(*) GROUP BY status FROM matriculas',
+    source: 'matriculas',
+    period: 'actual (snapshot)',
+    chart: 'pie',
+    keywords: [/matr[ií]culas?\s+por\s+estado/, /estado\s+das?\s+matr[ií]culas/, /matr[ií]culas?\s+cancelad/, /matr[ií]culas?\s+conclu/],
+    async run() {
+      const [rows] = await analyticsDb.query({
+        sql: `SELECT status AS etiqueta, COUNT(*) AS valor
+              FROM matriculas
+              GROUP BY status
+              ORDER BY valor DESC`,
+        timeout: QUERY_TIMEOUT_MS,
+      });
+      return {
+        cards: rows.map((row) => ({
+          label: `Matrículas ${row.etiqueta}`,
+          value: Number(row.valor) || 0,
+        })),
+        chart: {
+          type: 'pie',
+          title: 'Matrículas por estado',
+          dataKey: 'valor',
+          nameKey: 'etiqueta',
+          data: rows.map((row) => ({
+            etiqueta: String(row.etiqueta),
+            valor: Number(row.valor) || 0,
+          })),
+        },
+        table: {
+          columns: [
+            { key: 'etiqueta', label: 'Estado' },
+            { key: 'valor', label: 'Quantidade' },
+          ],
+          rows: rows.map((row) => ({
+            etiqueta: row.etiqueta,
+            valor: Number(row.valor) || 0,
+          })),
+        },
+        rows,
+      };
+    },
+  },
+
+  inscricoes_total: {
+    id: 'inscricoes_total',
+    name: 'Inscrições realizadas',
+    description: 'Total de registos na tabela inscricoes.',
+    formula: 'COUNT(*) FROM inscricoes',
+    source: 'inscricoes',
+    period: 'actual (snapshot)',
+    chart: null,
+    keywords: [/inscri[cç][oõ]es?\s+realiz/, /quantas\s+inscri/, /total\s+de\s+inscri/],
+    async run() {
+      const [rows] = await analyticsDb.query({
+        sql: `SELECT status AS etiqueta, COUNT(*) AS valor
+              FROM inscricoes
+              GROUP BY status
+              ORDER BY valor DESC`,
+        timeout: QUERY_TIMEOUT_MS,
+      });
+      const total = rows.reduce((sum, row) => sum + (Number(row.valor) || 0), 0);
+      return {
+        cards: [
+          { label: 'Inscrições (total)', value: total },
+          ...rows.map((row) => ({
+            label: `Inscrições ${row.etiqueta}`,
+            value: Number(row.valor) || 0,
+          })),
+        ],
+        chart: {
+          type: 'bar',
+          title: 'Inscrições por estado',
+          dataKey: 'valor',
+          nameKey: 'etiqueta',
+          data: rows.map((row) => ({
+            etiqueta: String(row.etiqueta),
+            valor: Number(row.valor) || 0,
+          })),
+        },
+        rows,
+      };
+    },
+  },
+
+  alunos_por_curso: {
+    id: 'alunos_por_curso',
+    name: 'Distribuição de alunos por curso',
+    description: 'Alunos distintos com matrícula activa, agrupados pelo curso da turma.',
+    formula: 'COUNT(DISTINCT aluno_id) JOIN turmas/cursos WHERE matricula activa',
+    source: 'matriculas + turmas + cursos',
+    period: 'actual (matrículas activas)',
+    chart: 'bar',
+    keywords: [/distribui[cç][aã]o.*curso/, /alunos?\s+por\s+curso/, /curso\s+com\s+mais\s+alunos/],
+    async run() {
+      const [rows] = await analyticsDb.query({
+        sql: `SELECT COALESCE(c.nome, 'Sem curso') AS etiqueta,
+                     COUNT(DISTINCT m.aluno_id) AS valor
+              FROM matriculas m
+              INNER JOIN turmas t ON t.id = m.turma_id
+              LEFT JOIN cursos c ON c.id = t.curso_id
+              WHERE m.status = 'ativa'
+              GROUP BY COALESCE(c.nome, 'Sem curso')
+              ORDER BY valor DESC
+              LIMIT 50`,
+        timeout: QUERY_TIMEOUT_MS,
+      });
+      return {
+        cards: rows.slice(0, 5).map((row) => ({
+          label: row.etiqueta,
+          value: Number(row.valor) || 0,
+        })),
+        chart: {
+          type: 'bar',
+          title: 'Alunos por curso (matrículas activas)',
+          dataKey: 'valor',
+          nameKey: 'etiqueta',
+          data: rows.map((row) => ({
+            etiqueta: String(row.etiqueta),
+            valor: Number(row.valor) || 0,
+          })),
+        },
+        table: {
+          columns: [
+            { key: 'etiqueta', label: 'Curso' },
+            { key: 'valor', label: 'Alunos' },
+          ],
+          rows: rows.map((row) => ({
+            etiqueta: row.etiqueta,
+            valor: Number(row.valor) || 0,
+          })),
+        },
+        rows,
+      };
+    },
+  },
+
+  alunos_por_classe: {
+    id: 'alunos_por_classe',
+    name: 'Distribuição de alunos por classe',
+    description: 'Alunos distintos com matrícula activa, agrupados por serie_classe da turma.',
+    formula: 'COUNT(DISTINCT aluno_id) GROUP BY turmas.serie_classe',
+    source: 'matriculas + turmas',
+    period: 'actual (matrículas activas)',
+    chart: 'bar',
+    keywords: [/distribui[cç][aã]o.*classe/, /alunos?\s+por\s+classe/, /por\s+s[eé]rie/],
+    async run() {
+      const [rows] = await analyticsDb.query({
+        sql: `SELECT CONCAT(t.serie_classe, 'ª classe') AS etiqueta,
+                     COUNT(DISTINCT m.aluno_id) AS valor
+              FROM matriculas m
+              INNER JOIN turmas t ON t.id = m.turma_id
+              WHERE m.status = 'ativa'
+              GROUP BY t.serie_classe
+              ORDER BY t.serie_classe
+              LIMIT 50`,
+        timeout: QUERY_TIMEOUT_MS,
+      });
+      return {
+        chart: {
+          type: 'bar',
+          title: 'Alunos por classe (matrículas activas)',
+          dataKey: 'valor',
+          nameKey: 'etiqueta',
+          data: rows.map((row) => ({
+            etiqueta: String(row.etiqueta),
+            valor: Number(row.valor) || 0,
+          })),
+        },
+        table: {
+          columns: [
+            { key: 'etiqueta', label: 'Classe' },
+            { key: 'valor', label: 'Alunos' },
+          ],
+          rows: rows.map((row) => ({
+            etiqueta: row.etiqueta,
+            valor: Number(row.valor) || 0,
+          })),
+        },
+        rows,
+      };
+    },
+  },
+
+  taxa_notas_positivas: {
+    id: 'taxa_notas_positivas',
+    name: 'Taxa de notas positivas (aproxima aprovação por lançamento)',
+    description:
+      'Percentagem de lançamentos de nota iguais ou superiores ao mínimo: ≥5 nas classes 1–6 e ≥10 nas classes 7–13. Não é a taxa final de aprovação do aluno na classe.',
+    formula:
+      'positivas / total * 100, com limiar conforme serie_classe da turma da matrícula',
+    source: 'notas + matriculas + turmas',
+    period: 'todos os lançamentos disponíveis',
+    chart: 'pie',
+    keywords: [/taxa\s+de\s+aprova/, /taxa\s+de\s+reprova/, /percentagem\s+de\s+aprova/, /notas?\s+positivas?/],
+    async run() {
+      const [rows] = await analyticsDb.query({
+        sql: `SELECT
+                COUNT(*) AS total,
+                SUM(
+                  CASE
+                    WHEN t.serie_classe BETWEEN 1 AND 6 AND n.nota >= 5 THEN 1
+                    WHEN t.serie_classe BETWEEN 7 AND 13 AND n.nota >= 10 THEN 1
+                    ELSE 0
+                  END
+                ) AS positivas
+              FROM notas n
+              INNER JOIN matriculas m ON m.id = n.matricula_id
+              INNER JOIN turmas t ON t.id = m.turma_id`,
+        timeout: QUERY_TIMEOUT_MS,
+      });
+      const total = Number(rows[0]?.total) || 0;
+      const positivas = Number(rows[0]?.positivas) || 0;
+      const negativas = Math.max(0, total - positivas);
+      const taxa = total > 0 ? Math.round((positivas / total) * 1000) / 10 : null;
+      return {
+        cards: [
+          { label: 'Lançamentos de nota', value: total },
+          { label: 'Notas positivas', value: positivas },
+          { label: 'Notas negativas', value: negativas },
+          {
+            label: 'Taxa de notas positivas (%)',
+            value: taxa == null ? 'Sem dados' : taxa,
+          },
+        ],
+        chart: total > 0
+          ? {
+              type: 'pie',
+              title: 'Notas positivas vs negativas',
+              dataKey: 'valor',
+              nameKey: 'etiqueta',
+              data: [
+                { etiqueta: 'Positivas', valor: positivas },
+                { etiqueta: 'Negativas', valor: negativas },
+              ],
+            }
+          : null,
+        rows,
+        insufficientData: total === 0,
+      };
+    },
+  },
+
+  media_por_disciplina: {
+    id: 'media_por_disciplina',
+    name: 'Média de aproveitamento por disciplina',
+    description: 'Média aritmética das notas lançadas, agrupada por disciplina.',
+    formula: 'AVG(nota) GROUP BY disciplina',
+    source: 'notas + disciplinas',
+    period: 'todos os lançamentos disponíveis',
+    chart: 'bar',
+    keywords: [/m[eé]dia.*disciplina/, /aproveitamento\s+por\s+disciplina/, /disciplinas?\s+com\s+maior\s+n[uú]mero\s+de\s+negativ/],
+    async run() {
+      const [rows] = await analyticsDb.query({
+        sql: `SELECT d.nome AS etiqueta,
+                     ROUND(AVG(n.nota), 2) AS valor,
+                     COUNT(*) AS lancamentos,
+                     SUM(
+                       CASE
+                         WHEN t.serie_classe BETWEEN 1 AND 6 AND n.nota < 5 THEN 1
+                         WHEN t.serie_classe BETWEEN 7 AND 13 AND n.nota < 10 THEN 1
+                         ELSE 0
+                       END
+                     ) AS negativas
+              FROM notas n
+              INNER JOIN disciplinas d ON d.id = n.disciplina_id
+              INNER JOIN matriculas m ON m.id = n.matricula_id
+              INNER JOIN turmas t ON t.id = m.turma_id
+              GROUP BY d.id, d.nome
+              ORDER BY valor ASC
+              LIMIT 30`,
+        timeout: QUERY_TIMEOUT_MS,
+      });
+      return {
+        chart: {
+          type: 'bar',
+          title: 'Média de notas por disciplina',
+          dataKey: 'valor',
+          nameKey: 'etiqueta',
+          data: rows.map((row) => ({
+            etiqueta: String(row.etiqueta),
+            valor: Number(row.valor) || 0,
+          })),
+        },
+        table: {
+          columns: [
+            { key: 'etiqueta', label: 'Disciplina' },
+            { key: 'valor', label: 'Média' },
+            { key: 'lancamentos', label: 'Lançamentos' },
+            { key: 'negativas', label: 'Negativas' },
+          ],
+          rows: rows.map((row) => ({
+            etiqueta: row.etiqueta,
+            valor: Number(row.valor) || 0,
+            lancamentos: Number(row.lancamentos) || 0,
+            negativas: Number(row.negativas) || 0,
+          })),
+        },
+        rows,
+        insufficientData: rows.length === 0,
+      };
+    },
+  },
+
+  faltas_distribuicao: {
+    id: 'faltas_distribuicao',
+    name: 'Distribuição de faltas',
+    description: 'Total de faltas por disciplina (agregado, sem identificação de alunos).',
+    formula: 'COUNT(*) FROM faltas GROUP BY disciplina',
+    source: 'faltas + disciplinas',
+    period: 'todos os registos disponíveis',
+    chart: 'bar',
+    keywords: [/distribui[cç][aã]o\s+das?\s+faltas/, /faltas/, /assiduidade/],
+    async run() {
+      const [rows] = await analyticsDb.query({
+        sql: `SELECT d.nome AS etiqueta, COUNT(*) AS valor
+              FROM faltas f
+              INNER JOIN disciplinas d ON d.id = f.disciplina_id
+              GROUP BY d.id, d.nome
+              ORDER BY valor DESC
+              LIMIT 30`,
+        timeout: QUERY_TIMEOUT_MS,
+      });
+      const [totalRows] = await analyticsDb.query({
+        sql: 'SELECT COUNT(*) AS total FROM faltas',
+        timeout: QUERY_TIMEOUT_MS,
+      });
+      return {
+        cards: [{ label: 'Total de faltas', value: Number(totalRows[0]?.total) || 0 }],
+        chart: {
+          type: 'bar',
+          title: 'Faltas por disciplina',
+          dataKey: 'valor',
+          nameKey: 'etiqueta',
+          data: rows.map((row) => ({
+            etiqueta: String(row.etiqueta),
+            valor: Number(row.valor) || 0,
+          })),
+        },
+        table: {
+          columns: [
+            { key: 'etiqueta', label: 'Disciplina' },
+            { key: 'valor', label: 'Faltas' },
+          ],
+          rows: rows.map((row) => ({
+            etiqueta: row.etiqueta,
+            valor: Number(row.valor) || 0,
+          })),
+        },
+        rows,
+        insufficientData: rows.length === 0,
+      };
+    },
+  },
+
+  actividade_periodos: {
+    id: 'actividade_periodos',
+    name: 'Actividade académica por período',
+    description: 'Quantidade de lançamentos de notas e média por período (1PP…3PT).',
+    formula: 'COUNT(*), AVG(nota) GROUP BY periodo FROM notas',
+    source: 'notas',
+    period: 'todos os lançamentos disponíveis',
+    chart: 'line',
+    keywords: [/per[ií]odos?\s+com\s+maior/, /evolu[cç][aã]o.*desempenho/, /actividade\s+acad[eé]mica/, /atividade\s+acad[eé]mica/, /por\s+per[ií]odo/],
+    async run() {
+      const [rows] = await analyticsDb.query({
+        sql: `SELECT periodo AS etiqueta,
+                     COUNT(*) AS valor,
+                     ROUND(AVG(nota), 2) AS media
+              FROM notas
+              GROUP BY periodo
+              ORDER BY FIELD(periodo, '1PP', '1PT', '2PP', '2PT', '3PP', '3PT')`,
+        timeout: QUERY_TIMEOUT_MS,
+      });
+      return {
+        chart: {
+          type: 'line',
+          title: 'Lançamentos de notas por período',
+          dataKey: 'valor',
+          nameKey: 'etiqueta',
+          data: rows.map((row) => ({
+            etiqueta: String(row.etiqueta),
+            valor: Number(row.valor) || 0,
+            media: Number(row.media) || 0,
+          })),
+        },
+        table: {
+          columns: [
+            { key: 'etiqueta', label: 'Período' },
+            { key: 'valor', label: 'Lançamentos' },
+            { key: 'media', label: 'Média' },
+          ],
+          rows: rows.map((row) => ({
+            etiqueta: row.etiqueta,
+            valor: Number(row.valor) || 0,
+            media: Number(row.media) || 0,
+          })),
+        },
+        rows,
+        insufficientData: rows.length === 0,
+      };
+    },
+  },
+
+  resumo_executivo: {
+    id: 'resumo_executivo',
+    name: 'Resumo executivo',
+    description: 'Conjunto de indicadores-chave para a direcção.',
+    formula: 'Agregação de contagens principais',
+    source: 'alunos, usuarios, cursos, matriculas, inscricoes, notas',
+    period: 'actual (snapshot)',
+    chart: 'bar',
+    keywords: [/resumo\s+executivo/, /indicadores?\s+[uú]teis/, /tend[eê]ncias?/, /panorama/, /vis[aã]o\s+geral/],
+    async run() {
+      const [[alunos]] = await analyticsDb.query({
+        sql: 'SELECT COUNT(*) AS total FROM alunos',
+        timeout: QUERY_TIMEOUT_MS,
+      });
+      const [[activos]] = await analyticsDb.query({
+        sql: `SELECT COUNT(*) AS total FROM alunos a
+              INNER JOIN usuarios u ON u.id = a.usuario_id WHERE u.ativo = 1`,
+        timeout: QUERY_TIMEOUT_MS,
+      });
+      const [[professores]] = await analyticsDb.query({
+        sql: "SELECT COUNT(*) AS total FROM usuarios WHERE role = 'professor'",
+        timeout: QUERY_TIMEOUT_MS,
+      });
+      const [[cursos]] = await analyticsDb.query({
+        sql: 'SELECT COUNT(*) AS total FROM cursos WHERE ativo = 1',
+        timeout: QUERY_TIMEOUT_MS,
+      });
+      const [[matriculas]] = await analyticsDb.query({
+        sql: "SELECT COUNT(*) AS total FROM matriculas WHERE status = 'ativa'",
+        timeout: QUERY_TIMEOUT_MS,
+      });
+      const [[inscricoes]] = await analyticsDb.query({
+        sql: 'SELECT COUNT(*) AS total FROM inscricoes',
+        timeout: QUERY_TIMEOUT_MS,
+      });
+      const data = [
+        { etiqueta: 'Alunos registados', valor: Number(alunos?.total) || 0 },
+        { etiqueta: 'Alunos activos', valor: Number(activos?.total) || 0 },
+        { etiqueta: 'Professores', valor: Number(professores?.total) || 0 },
+        { etiqueta: 'Cursos activos', valor: Number(cursos?.total) || 0 },
+        { etiqueta: 'Matrículas activas', valor: Number(matriculas?.total) || 0 },
+        { etiqueta: 'Inscrições', valor: Number(inscricoes?.total) || 0 },
+      ];
+      return {
+        cards: data.map((item) => ({ label: item.etiqueta, value: item.valor })),
+        chart: {
+          type: 'bar',
+          title: 'Indicadores-chave',
+          dataKey: 'valor',
+          nameKey: 'etiqueta',
+          data,
+        },
+        rows: data,
+      };
+    },
+  },
+});
+
+function listMetrics() {
+  return Object.values(METRICS).map((metric) => ({
+    id: metric.id,
+    name: metric.name,
+    description: metric.description,
+    formula: metric.formula,
+    source: metric.source,
+    period: metric.period,
+  }));
+}
+
+function matchMetric(question) {
+  const normalized = String(question || '').toLocaleLowerCase('pt-PT');
+  for (const metric of Object.values(METRICS)) {
+    if (metric.keywords.some((pattern) => pattern.test(normalized))) {
+      return metric;
+    }
+  }
+  return null;
+}
+
+async function runMetric(metricId) {
+  const metric = METRICS[metricId];
+  if (!metric) {
+    const error = new Error('Indicador não suportado.');
+    error.status = 404;
+    throw error;
+  }
+  if (!analyticsDb.isConfigured()) {
+    const error = new Error(
+      'A ligação analítica (DB_ANALYTICS_*) ainda não está configurada. Sem dados verificados não é possível calcular indicadores.'
+    );
+    error.code = 'ANALYTICS_DB_NOT_CONFIGURED';
+    error.status = 503;
+    throw error;
+  }
+
+  const started = Date.now();
+  const result = await metric.run();
+  return {
+    metric: {
+      id: metric.id,
+      name: metric.name,
+      description: metric.description,
+      formula: metric.formula,
+      source: metric.source,
+      period: metric.period,
+    },
+    generatedAt: new Date().toISOString(),
+    durationMs: Date.now() - started,
+    cards: result.cards || [],
+    chart: result.chart || null,
+    table: result.table || null,
+    insufficientData: Boolean(result.insufficientData),
+    rowCount: Array.isArray(result.rows) ? result.rows.length : 0,
+  };
+}
+
+module.exports = {
+  METRICS,
+  listMetrics,
+  matchMetric,
+  runMetric,
+  QUERY_TIMEOUT_MS,
+};

@@ -35,11 +35,26 @@ describe('AI service — modo de demonstração e integração', () => {
     const result = await aiService.reply({
       assistant: 'general',
       message: 'Explica o que é uma API',
+      userRole: 'aluno',
     });
 
     expect(result.mode).toBe('mock');
     expect(result.assistant.id).toBe('general');
-    expect(result.reply).toContain('modo de demonstração');
+    expect(result.reply).toMatch(/demonstração|perfil actual/i);
+  });
+
+  test('adapta o assistente geral ao perfil administrador', async () => {
+    delete process.env.OPENAI_ENABLED;
+    delete process.env.OPENAI_API_KEY;
+
+    const result = await aiService.reply({
+      assistant: 'general',
+      message: 'Como navego nos módulos?',
+      userRole: 'admin',
+    });
+
+    expect(result.mode).toBe('mock');
+    expect(result.reply).toMatch(/admin|Assistentes IA/i);
   });
 
   test('devolve informação institucional conhecida sobre os períodos', async () => {
@@ -90,10 +105,13 @@ describe('AI service — modo de demonstração e integração', () => {
     expect(result.reply).toContain('contacte a administração');
   });
 
-  test('não inventa indicadores no assistente BI nem chama a OpenAI', async () => {
+  test('o assistente BI não inventa indicadores sem ligação analítica', async () => {
     process.env.OPENAI_ENABLED = 'true';
     process.env.OPENAI_API_KEY = 'test-key';
     global.fetch = jest.fn();
+
+    const analyticsDb = require('../../../src/config/analyticsDatabase');
+    jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(false);
 
     const result = await aiService.reply({
       assistant: 'bi',
@@ -101,7 +119,7 @@ describe('AI service — modo de demonstração e integração', () => {
     });
 
     expect(result.mode).toBe('mock');
-    expect(result.reply).toContain('não apresentarei números');
+    expect(result.reply).toMatch(/não apresento números inventados|DB_ANALYTICS_/i);
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
