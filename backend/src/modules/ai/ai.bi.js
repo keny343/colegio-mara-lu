@@ -93,7 +93,7 @@ function buildUnmatchedReply(message) {
   ].join('\n');
 }
 
-async function interpretWithOpenAI(message, history, payload) {
+async function interpretWithOpenAI(message, history, payload, userId = null) {
   const model = process.env.OPENAI_MODEL || 'gpt-6-luna';
   const pricing = aiBudget.getModelPricing(model);
   if (!pricing) {
@@ -125,7 +125,7 @@ async function interpretWithOpenAI(message, history, payload) {
     outputTokens: MAX_OUTPUT_TOKENS,
     model,
   });
-  const reservationId = await aiBudget.reserveBudget(reservedCost);
+  const reservationId = await aiBudget.reserveBudget(reservedCost, { assistant: 'bi', userId, model });
 
   try {
     const response = await globalThis.fetch('https://api.openai.com/v1/responses', {
@@ -145,7 +145,7 @@ async function interpretWithOpenAI(message, history, payload) {
     });
 
     if (!response.ok) {
-      await aiBudget.settleBudget(reservationId, reservedCost);
+      await aiBudget.settleBudget(reservationId, reservedCost, { estimated: true });
       const error = new Error('O serviço de IA não conseguiu interpretar os indicadores.');
       error.status = response.status === 429 ? 503 : 502;
       throw error;
@@ -170,7 +170,19 @@ async function interpretWithOpenAI(message, history, payload) {
         )
       : reservedCost;
 
-    await aiBudget.settleBudget(reservationId, actualCost == null ? reservedCost : actualCost);
+    await aiBudget.settleBudget(
+      reservationId,
+      actualCost == null ? reservedCost : actualCost,
+      {
+        usage: body.usage
+          ? {
+              inputTokens: Number(body.usage.input_tokens) || 0,
+              outputTokens: Number(body.usage.output_tokens) || 0,
+            }
+          : null,
+        estimated: !body.usage,
+      }
+    );
 
     return {
       reply: output,
@@ -183,6 +195,8 @@ async function interpretWithOpenAI(message, history, payload) {
             totalTokens: Number(body.usage.total_tokens) || 0,
           }
         : null,
+      costUsd: actualCost == null ? reservedCost : actualCost,
+      reservedUsd: reservedCost,
     };
   } catch (error) {
     if (error.status) throw error;
@@ -195,7 +209,7 @@ async function interpretWithOpenAI(message, history, payload) {
   }
 }
 
-async function reply({ message, history }) {
+async function reply({ message, history, userId = null }) {
   const cleanMessage = aiService.normalizeMessage(message);
   if (!cleanMessage) {
     const error = new Error('Escreva uma mensagem.');
@@ -261,13 +275,15 @@ async function reply({ message, history }) {
 
   if (aiService.isOpenAIEnabled()) {
     try {
-      const interpreted = await interpretWithOpenAI(cleanMessage, history, payload);
+      const interpreted = await interpretWithOpenAI(cleanMessage, history, payload, userId);
       return {
         assistant: aiService.ASSISTANTS.bi,
         mode: interpreted.mode,
         reply: interpreted.reply,
         model: interpreted.model,
         usage: interpreted.usage,
+        costUsd: interpreted.costUsd,
+        reservedUsd: interpreted.reservedUsd,
         visuals,
         metric: payload.metric,
       };
