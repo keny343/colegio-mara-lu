@@ -193,4 +193,8 @@ router.get('/professor/justificacoes', professorMiddleware, listarPedidosJustifi
 router.get('/professor/justificacoes/:id/documento', professorMiddleware, baixarDocumentoJustificacao);
 router.patch('/professor/justificacoes/:id', professorMiddleware, decidirJustificacao);
 
+// ===== GATEWAY ANALÍTICO (somente administrador; ligação MySQL read-only) =====
+const analyticsRoutes = require('./analyticsRoutes');
+router.use('/admin/analytics', adminMiddleware, analyticsRoutes);
+
 module.exports = router;
