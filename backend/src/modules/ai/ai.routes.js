@@ -1,5 +1,5 @@
 const express = require('express');
-const { rateLimit } = require('express-rate-limit');
+const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const { authMiddleware, adminMiddleware } = require('../../middleware/auth');
 const { sendMessage, getUsage } = require('./ai.controller');
 
@@ -10,6 +10,7 @@ const router = express.Router();
 const aiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 20,
+  keyGenerator: (req) => req.user?.id ? `user:${req.user.id}` : ipKeyGenerator(req.ip),
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   handler: (req, res) => {
