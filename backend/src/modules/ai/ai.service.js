@@ -125,7 +125,8 @@ function buildMockReply(assistant, message) {
         '• Da 7.ª à 13.ª classe, as notas vão de 0 a 20 e a aprovação por disciplina exige pelo menos 10 valores.',
         '• Quando existe Exame Nacional ou Defesa Final, a média final é calculada com 70% da média da escola e 30% da nota do exame ou defesa.',
         '• A configuração de Exame Nacional (7.ª prova) ou Defesa Final depende da classe e, quando aplicável, do curso.',
-        '• O sistema prevê 2.ª chamada quando a média final inicial fica abaixo do mínimo de aprovação.',
+        '• Nas configurações com Exame Nacional ou Defesa Final, o sistema prevê 2.ª chamada quando a média final inicial fica abaixo do mínimo de aprovação.',
+        '• Quanto a recurso: da 1.ª à 6.ª classe não existe recurso; da 7.ª à 9.ª podem seguir até duas disciplinas negativas, excepto se forem simultaneamente Língua Portuguesa e Matemática; da 10.ª à 13.ª podem seguir até três negativas, excepto se incluírem Língua Portuguesa e uma disciplina nuclear/chave do curso.',
         'Estas são regras do funcionamento actual do sistema; para confirmação regulamentar ou de um caso concreto, contacte a administração.',
       ].join(' ');
     }
