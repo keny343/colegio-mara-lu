@@ -14,13 +14,29 @@ const ASSISTANTS = Object.freeze({
 });
 
 const MAX_MESSAGE_LENGTH = 4000;
-const DEFAULT_MODEL = 'gpt-6.2-astra';
+const DEFAULT_MODEL = 'gpt-6-luna';
 const MAX_OUTPUT_TOKENS = 400;
 const OPENAI_TIMEOUT_MS = 30000;
 
 function normalizeMessage(message) {
   if (typeof message !== 'string') return '';
   return message.trim();
+}
+
+function normalizeHistory(history) {
+  if (!Array.isArray(history)) return [];
+  return history
+    .filter((item) =>
+      item &&
+      (item.role === 'user' || item.role === 'assistant') &&
+      typeof item.content === 'string' &&
+      item.content.trim()
+    )
+    .slice(-10)
+    .map((item) => ({
+      role: item.role,
+      content: item.content.trim().slice(0, MAX_MESSAGE_LENGTH),
+    }));
 }
 
 function isOpenAIEnabled() {
@@ -118,7 +134,7 @@ function extractOutputText(payload) {
   return parts.join('\n').trim();
 }
 
-async function requestOpenAI(assistant, message) {
+async function requestOpenAI(assistant, message, history) {
   const response = await globalThis.fetch('https://api.openai.com/v1/responses', {
     method: 'POST',
     headers: {
@@ -128,7 +144,7 @@ async function requestOpenAI(assistant, message) {
     body: JSON.stringify({
       model: process.env.OPENAI_MODEL || DEFAULT_MODEL,
       instructions: buildInstructions(assistant),
-      input: message,
+      input: [...history, { role: 'user', content: message }],
       max_output_tokens: MAX_OUTPUT_TOKENS,
       store: false,
     }),
@@ -164,7 +180,7 @@ async function requestOpenAI(assistant, message) {
   };
 }
 
-async function reply({ assistant, message }) {
+async function reply({ assistant, message, history }) {
   if (!ASSISTANTS[assistant]) {
     const error = new Error('Assistente não suportado.');
     error.status = 404;
@@ -203,7 +219,7 @@ async function reply({ assistant, message }) {
   }
 
   try {
-    return await requestOpenAI(assistant, cleanMessage);
+    return await requestOpenAI(assistant, cleanMessage, normalizeHistory(history));
   } catch (cause) {
     const error = new Error(
       cause.name === 'TimeoutError' || cause.name === 'AbortError'
@@ -219,6 +235,7 @@ module.exports = {
   ASSISTANTS,
   MAX_MESSAGE_LENGTH,
   normalizeMessage,
+  normalizeHistory,
   buildMockReply,
   buildInstructions,
   isOpenAIEnabled,
