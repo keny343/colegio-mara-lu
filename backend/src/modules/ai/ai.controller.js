@@ -34,6 +34,14 @@ function validateMessage(body) {
 }
 
 async function runAssistant({ assistant, message, history, user }) {
+  if (assistant === 'institutional') {
+    return require('./ai.institutional.agent').reply({
+      message,
+      history,
+      userRole: user.role,
+      userId: user.id,
+    });
+  }
   return aiService.reply({
     assistant,
     message,
