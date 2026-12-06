@@ -3,15 +3,16 @@
 ## Objectivo
 
 Disponibilizar consultas analíticas pré-definidas ao backend do Colégio Mara e Lu.
-O gateway não aceita SQL enviado pelo cliente ou por um modelo de IA.
+O gateway analítico mantém endpoints de auditoria com consultas SELECT fixas. O Assistente Institucional tem um agente separado que pode receber um plano SQL proposto pelo modelo apenas no backend; esse plano é validado antes de ser executado pela mesma ligação MySQL read-only. O browser nunca envia SQL.
 
 ## Segurança
 
 - Todas as rotas ficam sob /api/admin/analytics e exigem sessão normal de administrador.
 - A ligação MySQL analítica usa credenciais próprias, diferentes das credenciais da aplicação.
 - A ligação força a base de dados defaultdb e exige TLS com validação do certificado.
-- O código só executa instruções SELECT fixas.
-- Não existem operações INSERT, UPDATE, DELETE, DDL ou execução de SQL arbitrário.
+- Os endpoints de auditoria executam instruções SELECT fixas.
+- O agente institucional valida as consultas SELECT propostas pelo modelo, restringindo-as às tabelas visíveis de defaultdb e bloqueando operações de escrita, campos sensíveis e esquemas internos.
+- A conta MySQL tem apenas SELECT; não pode executar INSERT, UPDATE, DELETE, DDL ou GRANT.
 - As amostras devolvem identificadores e notas, sem nomes, emails ou documentos.
 
 ## Criar o utilizador de leitura no Aiven

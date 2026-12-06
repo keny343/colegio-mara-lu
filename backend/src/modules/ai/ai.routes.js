@@ -2,6 +2,7 @@ const express = require('express');
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 const { authMiddleware, adminMiddleware } = require('../../middleware/auth');
 const { sendMessage, getUsage } = require('./ai.controller');
+const { sendInstitutionalMessage } = require('./ai.institutional.controller');
 
 const router = express.Router();
 
@@ -33,7 +34,7 @@ router.get('/usage', adminMiddleware, getUsage);
 // A autenticação/autorização ocorre antes do limite de consumo.
 // O BI exige perfil admin validado no backend.
 router.post('/general/messages', authMiddleware, aiLimiter, assistant('general'), sendMessage);
-router.post('/institutional/messages', authMiddleware, aiLimiter, assistant('institutional'), sendMessage);
+router.post('/institutional/messages', adminMiddleware, aiLimiter, sendInstitutionalMessage);
 router.post('/bi/messages', adminMiddleware, aiLimiter, assistant('bi'), sendMessage);
 
 module.exports = router;
