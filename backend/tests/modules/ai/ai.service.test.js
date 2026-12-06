@@ -1,4 +1,5 @@
 const aiService = require('../../../src/modules/ai/ai.service');
+const aiBudget = require('../../../src/modules/ai/ai.budget');
 
 describe('AI service — modo de demonstração e integração', () => {
   const originalEnabled = process.env.OPENAI_ENABLED;
@@ -131,6 +132,20 @@ describe('AI service — modo de demonstração e integração', () => {
       role: 'user',
       content: String(i),
     })))).toHaveLength(10);
+  });
+
+  test('estima custo com preços do modelo económico configurado', () => {
+    expect(aiBudget.getModelPricing('gpt-6-luna')).toEqual({ input: 0.10, output: 0.50 });
+    expect(aiBudget.estimateCostUsd({
+      inputChars: 3000,
+      outputTokens: 400,
+      model: 'gpt-6-luna',
+    })).toBeGreaterThan(0);
+    expect(() => aiBudget.estimateCostUsd({
+      inputChars: 100,
+      outputTokens: 100,
+      model: 'modelo-desconhecido',
+    })).toThrow();
   });
 
   test('rejeita mensagens vazias', async () => {
