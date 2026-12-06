@@ -1,4 +1,5 @@
 const aiBudget = require('./ai.budget');
+const institutionalKnowledge = require('./ai.institutional');
 
 const ASSISTANTS = Object.freeze({
   general: {
@@ -63,12 +64,13 @@ function buildInstructions(assistant) {
   if (assistant === 'institutional') {
     return [
       'És o Assistente Institucional do Colégio Mara e Lu.',
-      'Responde em português claro e com tom profissional.',
-      'Os únicos períodos académicos confirmados no contexto são 1PP, 1PT, 2PP, 2PT, 3PP e 3PT.',
-      'Não inventes propinas, calendários, prazos, contactos, regulamentos, notas ou procedimentos.',
-      'Não afirmes que consultaste a base de dados ou documentos institucionais.',
-      'Quando a informação não estiver confirmada no contexto, explica que deve ser validada junto da administração.',
-      'Não reveles dados pessoais nem peças credenciais ou segredos.',
+      'Responde em português claro, preferencialmente português usado em Angola, com tom profissional, cordial e objectivo.',
+      'Usa exclusivamente o contexto institucional fornecido nesta chamada para afirmações específicas sobre o colégio.',
+      'O contexto distingue regras implementadas no sistema, catálogo activo e configuração de avaliação. Não apresentes regras do código como se fossem necessariamente um regulamento legal ou documento oficial aprovado.',
+      'Não inventes propinas, calendários, prazos, contactos, documentos, regulamentos, cursos, disciplinas ou procedimentos.',
+      'Se uma secção do catálogo ou configuração estiver indisponível, declara essa limitação e não preenchas a lacuna por suposição.',
+      'Não afirmes que consultaste documentos que não foram fornecidos. Não reveles dados pessoais, notas individuais, matrículas, credenciais ou segredos.',
+      'Quando a informação não estiver confirmada no contexto, orienta o utilizador a validar junto da administração.',
     ].join(' ');
   }
 
@@ -136,8 +138,16 @@ function extractOutputText(payload) {
   return parts.join('\n').trim();
 }
 
-async function requestOpenAI(assistant, message, history) {
+async function requestOpenAI(assistant, message, history, options = {}) {
   const model = process.env.OPENAI_MODEL || DEFAULT_MODEL;
+  const instructions = assistant === 'institutional'
+    ? [
+        buildInstructions(assistant),
+        institutionalKnowledge.buildRoleGuidance(options.userRole),
+        'CONTEXTO INSTITUCIONAL ACTUALIZADO:',
+        options.institutionalContext || 'Não foi possível obter contexto institucional dinâmico nesta chamada.',
+      ].join('\\n\\n')
+    : buildInstructions(assistant);
   const response = await globalThis.fetch('https://api.openai.com/v1/responses', {
     method: 'POST',
     headers: {
@@ -146,7 +156,7 @@ async function requestOpenAI(assistant, message, history) {
     },
     body: JSON.stringify({
       model,
-      instructions: buildInstructions(assistant),
+      instructions,
       input: [...history, { role: 'user', content: message }],
       max_output_tokens: MAX_OUTPUT_TOKENS,
       store: false,
@@ -185,7 +195,7 @@ async function requestOpenAI(assistant, message, history) {
   };
 }
 
-async function reply({ assistant, message, history }) {
+async function reply({ assistant, message, history, userRole }) {
   if (!ASSISTANTS[assistant]) {
     const error = new Error('Assistente não suportado.');
     error.status = 404;
@@ -225,6 +235,11 @@ async function reply({ assistant, message, history }) {
 
   try {
     const cleanHistory = normalizeHistory(history);
+    // O contexto dinâmico é consultado apenas quando a integração real está activa.
+    // Em modo de demonstração não há chamadas adicionais à base de dados nem à OpenAI.
+    const institutionalContext = assistant === 'institutional'
+      ? await institutionalKnowledge.getInstitutionalContext()
+      : '';
     const model = process.env.OPENAI_MODEL || DEFAULT_MODEL;
     const pricing = aiBudget.getModelPricing(model);
     if (!pricing) {
@@ -233,7 +248,14 @@ async function reply({ assistant, message, history }) {
       throw error;
     }
 
-    const inputChars = buildInstructions(assistant).length +
+    const instructionText = assistant === 'institutional'
+      ? [
+          buildInstructions(assistant),
+          institutionalKnowledge.buildRoleGuidance(userRole),
+          institutionalContext,
+        ].join('\\n')
+      : buildInstructions(assistant);
+    const inputChars = instructionText.length +
       cleanMessage.length +
       cleanHistory.reduce((total, item) => total + item.content.length, 0);
     const reservedCost = aiBudget.estimateCostUsd({
@@ -245,7 +267,10 @@ async function reply({ assistant, message, history }) {
 
     let result;
     try {
-      result = await requestOpenAI(assistant, cleanMessage, cleanHistory);
+      result = await requestOpenAI(assistant, cleanMessage, cleanHistory, {
+        userRole,
+        institutionalContext,
+      });
     } catch (requestError) {
       // Um timeout ou erro de rede não prova que a OpenAI não processou o pedido.
       // Contabilizamos a reserva para evitar devolver ao saldo um custo incerto.
