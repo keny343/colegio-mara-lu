@@ -26,7 +26,7 @@ function validateMessage(body) {
     throw error;
   }
   if (message.length > aiService.MAX_MESSAGE_LENGTH) {
-    const error = new Error(\`A mensagem não pode ultrapassar \${aiService.MAX_MESSAGE_LENGTH} caracteres.\`);
+    const error = new Error(`A mensagem não pode ultrapassar ${aiService.MAX_MESSAGE_LENGTH} caracteres.`);
     error.status = 413;
     throw error;
   }
@@ -151,12 +151,12 @@ async function sendMessage(req, res) {
       assistant,
       status: 'error',
       durationMs: Date.now() - started,
-      errorCode: error.code || \`HTTP_\${status}\`,
+      errorCode: error.code || `HTTP_${status}`,
       analyticsUsed: assistant !== 'general',
     });
 
     if (status >= 500) {
-      console.error(\`[AI \${assistant}] Falha ao processar mensagem:\`, error.code || error.message);
+      console.error(`[AI ${assistant}] Falha ao processar mensagem:`, error.code || error.message);
     }
 
     return res.status(status).json({
