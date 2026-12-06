@@ -125,6 +125,27 @@ async function settleBudget(reservationId, actualCostUsd) {
   }
 }
 
+async function getBudgetStatus() {
+  await ensureBudgetTables();
+  const [rows] = await db.query(`
+    SELECT b.budget_usd, b.spent_usd,
+      COALESCE((SELECT SUM(amount_usd) FROM ai_usage_reservations WHERE expires_at > UTC_TIMESTAMP()), 0) AS reserved_usd
+    FROM ai_usage_budget b
+    WHERE b.id = 1
+  `);
+  const row = rows[0];
+  const budgetUsd = Number(row.budget_usd);
+  const spentUsd = Number(row.spent_usd);
+  const reservedUsd = Number(row.reserved_usd);
+  return {
+    budgetUsd,
+    spentUsd,
+    reservedUsd,
+    availableUsd: Math.max(0, budgetUsd - spentUsd - reservedUsd),
+    percentUsed: budgetUsd > 0 ? Math.min(100, (spentUsd / budgetUsd) * 100) : 100,
+  };
+}
+
 async function releaseBudget(reservationId) {
   await ensureBudgetTables();
   await db.query('DELETE FROM ai_usage_reservations WHERE id = ?', [reservationId]);
@@ -133,8 +154,8 @@ async function releaseBudget(reservationId) {
 function calculateActualCost(usage, model) {
   const pricing = getModelPricing(model);
   if (!pricing || !usage) return null;
-  const input = Number(usage.input_tokens) || 0;
-  const output = Number(usage.output_tokens) || 0;
+  const input = Number(usage.inputTokens) || 0;
+  const output = Number(usage.outputTokens) || 0;
   return (input * pricing.input + output * pricing.output) / 1_000_000;
 }
 
@@ -147,5 +168,6 @@ module.exports = {
   reserveBudget,
   settleBudget,
   releaseBudget,
+  getBudgetStatus,
   calculateActualCost,
 };
