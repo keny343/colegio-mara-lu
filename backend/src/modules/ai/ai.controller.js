@@ -5,6 +5,7 @@ async function sendMessage(req, res) {
     const result = await aiService.reply({
       assistant: req.params.assistant,
       message: req.body && req.body.message,
+      history: req.body && req.body.history,
     });
 
     return res.json({
