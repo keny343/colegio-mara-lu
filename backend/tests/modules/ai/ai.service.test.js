@@ -1,5 +1,6 @@
 const aiService = require('../../../src/modules/ai/ai.service');
 const aiBudget = require('../../../src/modules/ai/ai.budget');
+const db = require('../../../src/config/database');
 
 describe('AI service — modo de demonstração e integração', () => {
   const originalEnabled = process.env.OPENAI_ENABLED;
@@ -50,6 +51,45 @@ describe('AI service — modo de demonstração e integração', () => {
     expect(result.reply).toContain('1PP, 1PT, 2PP, 2PT, 3PP e 3PT');
   });
 
+  test('consulta o catálogo de cursos em modo de demonstração sem chamar a OpenAI', async () => {
+    delete process.env.OPENAI_ENABLED;
+    delete process.env.OPENAI_API_KEY;
+    global.fetch = jest.fn();
+    jest.spyOn(db, 'query')
+      .mockResolvedValueOnce([[
+        { nome: 'Informática', descricao: 'Curso técnico' },
+      ]])
+      .mockResolvedValueOnce([[]])
+      .mockResolvedValueOnce([[]]);
+
+    const result = await aiService.reply({
+      assistant: 'institutional',
+      message: 'Que cursos existem?',
+      userRole: 'aluno',
+    });
+
+    expect(result.mode).toBe('mock');
+    expect(result.reply).toContain('Informática');
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(db.query).toHaveBeenCalledTimes(3);
+  });
+
+  test('explica as regras de avaliação implementadas sem inventar dados individuais', async () => {
+    delete process.env.OPENAI_ENABLED;
+    delete process.env.OPENAI_API_KEY;
+
+    const result = await aiService.reply({
+      assistant: 'institutional',
+      message: 'Como funciona a avaliação e a segunda chamada?',
+      userRole: 'aluno',
+    });
+
+    expect(result.mode).toBe('mock');
+    expect(result.reply).toContain('70% da média da escola');
+    expect(result.reply).toContain('2.ª chamada');
+    expect(result.reply).toContain('contacte a administração');
+  });
+
   test('não inventa indicadores no assistente BI nem chama a OpenAI', async () => {
     process.env.OPENAI_ENABLED = 'true';
     process.env.OPENAI_API_KEY = 'test-key';
@@ -63,6 +103,45 @@ describe('AI service — modo de demonstração e integração', () => {
     expect(result.mode).toBe('mock');
     expect(result.reply).toContain('não apresentarei números');
     expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  test('envia contexto institucional e orientação do perfil autenticado à OpenAI', async () => {
+    process.env.OPENAI_ENABLED = 'true';
+    process.env.OPENAI_API_KEY = 'test-key';
+    process.env.OPENAI_MODEL = 'gpt-6-luna';
+    jest.spyOn(db, 'query')
+      .mockResolvedValueOnce([[
+        { nome: 'Informática', descricao: 'Curso técnico' },
+      ]])
+      .mockResolvedValueOnce([[
+        { nome: 'Programação', curso_nome: 'Informática', serie_min: 10, serie_max: 13, disciplina_chave: 1 },
+      ]])
+      .mockResolvedValueOnce([[
+        { serie_classe: 13, curso_nome: 'Informática', exame_nacional: 0, defesa_final: 1 },
+      ]]);
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        output_text: 'O curso activo é Informática.',
+        usage: { input_tokens: 30, output_tokens: 10, total_tokens: 40 },
+      }),
+    });
+
+    const result = await aiService.reply({
+      assistant: 'institutional',
+      message: 'Que cursos existem?',
+      userRole: 'aluno',
+    });
+
+    expect(result.mode).toBe('openai');
+    const [, options] = global.fetch.mock.calls[0];
+    const body = JSON.parse(options.body);
+    expect(body.instructions).toContain('perfil de aluno');
+    expect(body.instructions).toContain('Informática');
+    expect(body.instructions).toContain('Programação');
+    expect(body.instructions).toContain('Defesa Final');
+    expect(body.store).toBe(false);
+    expect(db.query).toHaveBeenCalledTimes(3);
   });
 
   test('envia pedidos ao endpoint Responses sem guardar a conversa', async () => {

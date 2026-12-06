@@ -7,6 +7,7 @@ async function sendMessage(req, res) {
       assistant: req.params.assistant,
       message: req.body && req.body.message,
       history: req.body && req.body.history,
+      userRole: req.user && req.user.role,
     });
 
     return res.json({
