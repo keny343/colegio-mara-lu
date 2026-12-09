@@ -82,10 +82,11 @@ function analyzeGrants(grantLines) {
 /**
  * Verifica os privilégios efectivos da conta autenticada (SHOW GRANTS, incluindo roles activos).
  * Qualquer falha na verificação resulta em "unverified" - nunca em "read-only".
+ * `run` permite executar as consultas numa ligação específica (usado pelo diagnóstico).
  */
-async function verifyPrivileges() {
+async function verifyPrivileges(run = (sql) => analyticsDb.query(sql)) {
   try {
-    const [[roleRow]] = await analyticsDb.query('SELECT CURRENT_ROLE() AS roles');
+    const [[roleRow]] = await run('SELECT CURRENT_ROLE() AS roles');
     const rolesRaw = roleRow && roleRow.roles ? String(roleRow.roles) : '';
     const roles = rolesRaw && rolesRaw.toUpperCase() !== 'NONE'
       ? rolesRaw.split(',').map((item) => item.trim())
@@ -99,7 +100,7 @@ async function verifyPrivileges() {
       sql += ` USING ${roles.join(', ')}`;
     }
 
-    const [rows] = await analyticsDb.query(sql);
+    const [rows] = await run(sql);
     const lines = (rows || []).map((row) => Object.values(row)[0]);
     return analyzeGrants(lines);
   } catch (error) {
