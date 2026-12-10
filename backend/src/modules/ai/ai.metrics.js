@@ -437,7 +437,7 @@ const METRICS = Object.freeze({
           turma_id: Number(item.turma_id), etiqueta: item.turma, classe: item.classe,
           resultados_completos: 0, incompletos: 0, aprovados: 0, reprovados: 0, soma_percentual: 0,
         });
-        const g = groups.get(item.turma_id);
+        const g = groups.get(groupKey);
         if (!item.completo) { g.incompletos += 1; continue; }
         g.resultados_completos += 1; g.soma_percentual += item.media_percentual;
         if (item.situacao === 'aprovado') g.aprovados += 1; else g.reprovados += 1;
@@ -459,7 +459,7 @@ const METRICS = Object.freeze({
         chart: { type: 'bar', title: 'Taxa de aprovação trimestral por turma (%)', dataKey: 'valor', nameKey: 'etiqueta',
           data: avaliaveis.map((r) => ({ etiqueta: r.etiqueta, valor: r.taxa_aprovacao })) },
         table: { columns: [
-          { key: 'etiqueta', label: 'Turma' }, { key: 'classe', label: 'Classe' },
+          { key: 'etiqueta', label: 'Turma / trimestre' }, { key: 'classe', label: 'Classe' }, { key: 'trimestre', label: 'Trimestre' },
           { key: 'resultados_completos', label: 'Resultados completos' }, { key: 'incompletos', label: 'Incompletos' },
           { key: 'media_percentual', label: 'Média trimestral (%)' }, { key: 'aprovados', label: 'Aprovados' },
           { key: 'reprovados', label: 'Reprovados' }, { key: 'taxa_aprovacao', label: 'Taxa de aprovação (%)' },
@@ -487,7 +487,7 @@ const METRICS = Object.freeze({
           professor_id: item.professor_id, etiqueta: item.professor_nome,
           resultados_completos: 0, aprovados: 0, reprovados: 0, soma_percentual: 0,
         });
-        const g = grupos.get(item.professor_id);
+        const g = grupos.get(groupKey);
         g.resultados_completos += 1; g.soma_percentual += item.media_percentual;
         if (item.situacao === 'aprovado') g.aprovados += 1; else g.reprovados += 1;
       }
@@ -504,7 +504,7 @@ const METRICS = Object.freeze({
         chart: { type: 'bar', title: 'Taxa de aprovação dos resultados atribuíveis (%)', dataKey: 'valor', nameKey: 'etiqueta',
           data: rows.map((r) => ({ etiqueta: r.etiqueta, valor: r.taxa_aprovacao })) },
         table: { columns: [
-          { key: 'etiqueta', label: 'Professor' }, { key: 'resultados_completos', label: 'Resultados completos' },
+          { key: 'etiqueta', label: 'Professor / trimestre' }, { key: 'trimestre', label: 'Trimestre' }, { key: 'resultados_completos', label: 'Resultados completos' },
           { key: 'media_percentual', label: 'Média trimestral (%)' }, { key: 'aprovados', label: 'Aprovados' },
           { key: 'reprovados', label: 'Reprovados' }, { key: 'taxa_aprovacao', label: 'Taxa de aprovação (%)' },
         ], rows },
@@ -562,7 +562,7 @@ const METRICS = Object.freeze({
           disciplina_id: Number(item.disciplina_id), etiqueta: item.disciplina,
           resultados: 0, aprovados: 0, reprovados: 0, soma_percentual: 0,
         });
-        const g = groups.get(item.disciplina_id);
+        const g = groups.get(groupKey);
         g.resultados += 1; g.soma_percentual += item.media_percentual;
         if (item.situacao === 'aprovado') g.aprovados += 1; else g.reprovados += 1;
       }
@@ -574,7 +574,7 @@ const METRICS = Object.freeze({
         chart: { type: 'bar', title: 'Média trimestral normalizada por disciplina (%)', dataKey: 'valor', nameKey: 'etiqueta',
           data: rows.map((r) => ({ etiqueta: r.etiqueta, valor: r.valor })) },
         table: { columns: [
-          { key: 'etiqueta', label: 'Disciplina' }, { key: 'valor', label: 'Média trimestral (%)' },
+          { key: 'etiqueta', label: 'Disciplina / trimestre' }, { key: 'trimestre', label: 'Trimestre' }, { key: 'valor', label: 'Média trimestral (%)' },
           { key: 'resultados', label: 'Resultados completos' }, { key: 'aprovados', label: 'Aprovados' },
           { key: 'reprovados', label: 'Reprovados' }, { key: 'taxa_aprovacao', label: 'Taxa de aprovação (%)' },
         ], rows },
