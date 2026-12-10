@@ -317,6 +317,11 @@ const apiLimiter = rateLimit({
 
   limit: 300,
 
+  // Os endpoints dos assistentes têm limitadores próprios por utilizador
+  // e por assistente, definidos em modules/ai/ai.routes.js.
+  // Evita acumular o limite global por IP com o limite específico de IA.
+  skip: (req) => req.path.startsWith('/assistants/'),
+
   standardHeaders: 'draft-8',
 
   legacyHeaders: false,
