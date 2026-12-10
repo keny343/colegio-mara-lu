@@ -109,7 +109,7 @@ function buildMockReply(assistant, message, institutionalContext = '', userRole 
       return institutionalContext.slice(start, end >= 0 ? end : undefined).trim();
     };
 
-    if (/curso|formacao|oferta formativa/.test(normalized)) {
+    if (/curso|formação|formacao|oferta formativa/.test(normalized)) {
       const section = contextSection('CATÁLOGO ACTUAL DE CURSOS:', 'CATÁLOGO ACTUAL DE DISCIPLINAS:');
       if (!section || section.includes('Indisponível nesta consulta')) {
         return 'Não consegui consultar o catálogo de cursos neste momento. Tente novamente mais tarde ou confirme a informação junto da administração.';
@@ -117,7 +117,7 @@ function buildMockReply(assistant, message, institutionalContext = '', userRole 
       return `Segundo o catálogo activo do sistema:\n${section}`;
     }
 
-    if (/disciplina|cadeira|materia/.test(normalized)) {
+    if (/disciplina|cadeira|matéria|materia/.test(normalized)) {
       const section = contextSection('CATÁLOGO ACTUAL DE DISCIPLINAS:', 'CONFIGURAÇÃO DE EXAME/DEFESA POR CLASSE E CURSO:');
       if (!section || section.includes('Indisponível nesta consulta')) {
         return 'Não consegui consultar o catálogo de disciplinas neste momento. Tente novamente mais tarde ou confirme a informação junto da administração.';
