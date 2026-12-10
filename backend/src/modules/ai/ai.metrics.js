@@ -420,6 +420,116 @@ const METRICS = Object.freeze({
     },
   },
 
+  aproveitamento_global: {
+    id: 'aproveitamento_global',
+    name: 'Aproveitamento global por turma',
+    description: 'Considera um aluno aprovado apenas quando a média do período em cada disciplina analisada atinge o mínimo da sua classe. A média de cada disciplina é calculada a partir das médias trimestrais do período pedido.',
+    formula: 'Média da disciplina no período = média das médias trimestrais seleccionadas; aluno aprovado = aprovado em todas as disciplinas; taxa = alunos aprovados em todas / alunos avaliáveis * 100.',
+    source: 'notas + matriculas + turmas + disciplinas',
+    period: 'definido pela pergunta: trimestre isolado, acumulado até ao trimestre indicado ou ano lectivo',
+    chart: 'bar',
+    keywords: [/aproveitamento\\s+global/, /aprovados?\\s+em\\s+todas?\\s+as?\\s+disciplinas/, /reprovados?\\s+em\\s+alguma\\s+disciplina/, /desempenho\\s+por\\s+turma/, /aproveitamento\\s+por\\s+turma/, /comparar\\s+turmas/, /compara[cç][aã]o\\s+(?:anual|entre\\s+turmas)/, /ranking\\s+das?\\s+turmas/, /aproveitamento\\s+anual/],
+    async run(question = '') {
+      const normalized = normalizeQuestion(question);
+      let trimestres = [1, 2, 3];
+      let periodo = 'Ano lectivo (média dos três trimestres)';
+      if (/ate\\s+(?:ao\\s+)?segundo\\s+trimestre|ate\\s+2\\s*(?:o|º|°)?\\s*trimestre/.test(normalized)) {
+        trimestres = [1, 2]; periodo = 'Até ao 2.º trimestre (média dos dois primeiros trimestres)';
+      } else if (/ate\\s+(?:ao\\s+)?terceiro\\s+trimestre|ate\\s+3\\s*(?:o|º|°)?\\s*trimestre/.test(normalized)) {
+        trimestres = [1, 2, 3]; periodo = 'Até ao 3.º trimestre (média dos três trimestres)';
+      } else {
+        const isolated = normalized.match(/(?:no|do|sobre\s+o|primeiro|segundo|terceiro)\\s*(?:1|2|3|primeiro|segundo|terceiro)?\\s*(?:º|o)?\\s*trimestre/);
+        const named = normalized.match(/\\b(primeiro|segundo|terceiro)\\s+trimestre\\b/);
+        const numeric = normalized.match(/\\b([123])\\s*(?:º|o)?\\s+trimestre\\b/);
+        const single = named ? ({ primeiro: 1, segundo: 2, terceiro: 3 })[named[1]] : (numeric ? Number(numeric[1]) : null);
+        if (single) { trimestres = [single]; periodo = `${single}.º trimestre`; }
+      }
+
+      const outcomes = await loadTrimestreOutcomes();
+      const disciplinasPorAluno = new Map();
+      for (const item of outcomes) {
+        if (!trimestres.includes(item.trimestre)) continue;
+        const key = `${item.matricula_id}:${item.disciplina_id}`;
+        if (!disciplinasPorAluno.has(key)) disciplinasPorAluno.set(key, {
+          matricula_id: Number(item.matricula_id), aluno_id: Number(item.aluno_id),
+          turma_id: Number(item.turma_id), turma: item.turma, classe: Number(item.classe),
+          disciplina_id: Number(item.disciplina_id), disciplina: item.disciplina,
+          resultados: new Map(),
+        });
+        disciplinasPorAluno.get(key).resultados.set(item.trimestre, item);
+      }
+
+      const alunos = new Map();
+      for (const subject of disciplinasPorAluno.values()) {
+        const complete = trimestres.every((term) => subject.resultados.get(term)?.completo);
+        const grades = trimestres.map((term) => subject.resultados.get(term)?.media_trimestral);
+        const media = complete ? grades.reduce((sum, value) => sum + Number(value), 0) / trimestres.length : null;
+        const escala = subject.classe <= 6 ? 10 : 20;
+        const minimo = escala === 10 ? 5 : 10;
+        const approved = complete && media >= minimo;
+        if (!alunos.has(subject.matricula_id)) alunos.set(subject.matricula_id, {
+          matricula_id: subject.matricula_id, aluno_id: subject.aluno_id,
+          turma_id: subject.turma_id, turma: subject.turma, classe: subject.classe,
+          disciplinas: 0, completas: 0, incompletas: 0, aprovadas: 0, reprovadas: 0,
+        });
+        const student = alunos.get(subject.matricula_id);
+        student.disciplinas += 1;
+        if (!complete) student.incompletas += 1;
+        else {
+          student.completas += 1;
+          if (approved) student.aprovadas += 1; else student.reprovadas += 1;
+        }
+      }
+
+      const groups = new Map();
+      for (const student of alunos.values()) {
+        const key = student.turma_id;
+        if (!groups.has(key)) groups.set(key, {
+          turma_id: key, turma: student.turma,
+          classe: student.classe, alunos_analisados: 0, aprovados_todas: 0,
+          nao_aprovados_todas: 0, incompletos: 0,
+        });
+        const group = groups.get(key);
+        if (student.incompletas > 0) { group.incompletos += 1; continue; }
+        group.alunos_analisados += 1;
+        if (student.disciplinas > 0 && student.aprovadas === student.disciplinas) group.aprovados_todas += 1;
+        else group.nao_aprovados_todas += 1;
+      }
+      const rows = [...groups.values()].map((g) => ({
+        ...g,
+        taxa_aprovacao_global: percentagem(g.aprovados_todas, g.alunos_analisados),
+        taxa_nao_aprovacao_global: percentagem(g.nao_aprovados_todas, g.alunos_analisados),
+        etiqueta: `${g.turma} — ${periodo}`,
+      })).sort((a, b) => (b.taxa_aprovacao_global ?? -1) - (a.taxa_aprovacao_global ?? -1));
+
+      const total = rows.reduce((sum, row) => sum + row.alunos_analisados, 0);
+      const passed = rows.reduce((sum, row) => sum + row.aprovados_todas, 0);
+      const notPassed = rows.reduce((sum, row) => sum + row.nao_aprovados_todas, 0);
+      const incomplete = rows.reduce((sum, row) => sum + row.incompletos, 0);
+      const evaluable = rows.filter((row) => row.alunos_analisados > 0);
+      return {
+        cards: [
+          { label: 'Período analisado', value: periodo },
+          { label: 'Alunos avaliáveis', value: total },
+          { label: 'Aprovados em todas as disciplinas', value: passed },
+          { label: 'Não aprovados em todas as disciplinas', value: notPassed },
+          { label: 'Alunos com avaliação incompleta', value: incomplete },
+          { label: 'Taxa global de aprovação (%)', value: percentagem(passed, total) ?? 'Sem dados' },
+        ],
+        chart: { type: 'bar', title: `Alunos aprovados em todas as disciplinas por turma — ${periodo}`, dataKey: 'valor', nameKey: 'etiqueta',
+          data: evaluable.map((row) => ({ etiqueta: row.turma, valor: row.taxa_aprovacao_global })) },
+        table: { columns: [
+          { key: 'turma', label: 'Turma' }, { key: 'classe', label: 'Classe' },
+          { key: 'alunos_analisados', label: 'Alunos avaliáveis' }, { key: 'aprovados_todas', label: 'Aprovados em todas' },
+          { key: 'nao_aprovados_todas', label: 'Não aprovados em todas' }, { key: 'incompletos', label: 'Incompletos' },
+          { key: 'taxa_aprovacao_global', label: 'Aprovação global (%)' },
+          { key: 'taxa_nao_aprovacao_global', label: 'Não aprovação global (%)' },
+        ], rows },
+        rows, insufficientData: total === 0,
+      };
+    },
+  },
+
   desempenho_por_turma: {
     id: 'desempenho_por_turma',
     name: 'Aproveitamento trimestral por turma',
