@@ -351,6 +351,170 @@ const METRICS = Object.freeze({
     },
   },
 
+  desempenho_por_turma: {
+    id: 'desempenho_por_turma',
+    name: 'Desempenho académico por turma',
+    description: 'Compara o aproveitamento por turma através da média percentual normalizada para a escala da classe e da proporção de notas positivas.',
+    formula: 'AVG(nota / escala_maxima * 100), notas positivas e negativas GROUP BY turma',
+    source: 'notas + matriculas + turmas',
+    period: 'todos os lançamentos disponíveis',
+    chart: 'bar',
+    keywords: [/desempenho\s+por\s+turma/, /aproveitamento\s+por\s+turma/, /turma\s+com\s+melhor\s+aproveitamento/, /turma\s+com\s+pior\s+aproveitamento/, /comparar\s+turmas/, /compara[cç][aã]o\s+entre\s+turmas/, /ranking\s+das?\s+turmas/, /qual\s+turma.*pior\s+aproveitamento/],
+    async run() {
+      const [rows] = await analyticsDb.query({
+        sql: `SELECT
+                t.id AS turma_id,
+                t.nome AS etiqueta,
+                t.serie_classe AS classe,
+                COUNT(*) AS lancamentos,
+                ROUND(AVG(n.nota / CASE WHEN t.serie_classe BETWEEN 1 AND 6 THEN 10 ELSE 20 END * 100), 2) AS aproveitamento_percentual,
+                SUM(
+                  CASE
+                    WHEN t.serie_classe BETWEEN 1 AND 6 AND n.nota >= 5 THEN 1
+                    WHEN t.serie_classe BETWEEN 7 AND 13 AND n.nota >= 10 THEN 1
+                    ELSE 0
+                  END
+                ) AS positivas,
+                SUM(
+                  CASE
+                    WHEN t.serie_classe BETWEEN 1 AND 6 AND n.nota < 5 THEN 1
+                    WHEN t.serie_classe BETWEEN 7 AND 13 AND n.nota < 10 THEN 1
+                    ELSE 0
+                  END
+                ) AS negativas
+              FROM notas n
+              INNER JOIN matriculas m ON m.id = n.matricula_id
+              INNER JOIN turmas t ON t.id = m.turma_id
+              WHERE t.serie_classe BETWEEN 1 AND 13
+              GROUP BY t.id, t.nome, t.serie_classe
+              ORDER BY aproveitamento_percentual DESC, t.nome
+              LIMIT 50`,
+        timeout: QUERY_TIMEOUT_MS,
+      });
+      const data = rows.map((row) => ({
+        etiqueta: String(row.etiqueta),
+        valor: Number(row.aproveitamento_percentual) || 0,
+      }));
+      return {
+        cards: rows.length
+          ? [
+              { label: 'Turmas analisadas', value: rows.length },
+              { label: 'Melhor turma', value: String(rows[0].etiqueta) },
+              { label: 'Melhor aproveitamento (%)', value: Number(rows[0].aproveitamento_percentual) || 0 },
+              { label: 'Menor aproveitamento (%)', value: Number(rows[rows.length - 1].aproveitamento_percentual) || 0 },
+            ]
+          : [],
+        chart: {
+          type: 'bar',
+          title: 'Aproveitamento percentual por turma',
+          dataKey: 'valor',
+          nameKey: 'etiqueta',
+          data,
+        },
+        table: {
+          columns: [
+            { key: 'etiqueta', label: 'Turma' },
+            { key: 'classe', label: 'Classe' },
+            { key: 'lancamentos', label: 'Lançamentos' },
+            { key: 'aproveitamento_percentual', label: 'Aproveitamento (%)' },
+            { key: 'positivas', label: 'Notas positivas' },
+            { key: 'negativas', label: 'Notas negativas' },
+          ],
+          rows: rows.map((row) => ({
+            etiqueta: row.etiqueta,
+            classe: Number(row.classe),
+            lancamentos: Number(row.lancamentos) || 0,
+            aproveitamento_percentual: Number(row.aproveitamento_percentual) || 0,
+            positivas: Number(row.positivas) || 0,
+            negativas: Number(row.negativas) || 0,
+          })),
+        },
+        rows,
+        insufficientData: rows.length === 0,
+      };
+    },
+  },
+
+  desempenho_por_professor: {
+    id: 'desempenho_por_professor',
+    name: 'Desempenho agregado por professor',
+    description: 'Compara médias percentuais e notas positivas dos lançamentos associados a cada professor. Não mede causalidade nem qualidade pedagógica individual.',
+    formula: 'AVG(nota / escala_maxima * 100), notas positivas e negativas GROUP BY notas.professor_id',
+    source: 'notas + usuarios + matriculas + turmas',
+    period: 'lançamentos com professor_id associado',
+    chart: 'bar',
+    keywords: [/desempenho\s+por\s+professor/, /aproveitamento\s+por\s+professor/, /professor\s+com\s+melhor\s+aproveitamento/, /professor\s+com\s+pior\s+aproveitamento/, /comparar\s+professores/, /compara[cç][aã]o\s+entre\s+professores/, /ranking\s+dos?\s+professores/, /resultados?\s+dos?\s+professores/, /qual\s+professor.*melhor\s+aproveitamento/],
+    async run() {
+      const [rows] = await analyticsDb.query({
+        sql: `SELECT
+                u.id AS professor_id,
+                u.nome AS etiqueta,
+                COUNT(*) AS lancamentos,
+                ROUND(AVG(n.nota / CASE WHEN t.serie_classe BETWEEN 1 AND 6 THEN 10 ELSE 20 END * 100), 2) AS aproveitamento_percentual,
+                SUM(
+                  CASE
+                    WHEN t.serie_classe BETWEEN 1 AND 6 AND n.nota >= 5 THEN 1
+                    WHEN t.serie_classe BETWEEN 7 AND 13 AND n.nota >= 10 THEN 1
+                    ELSE 0
+                  END
+                ) AS positivas,
+                SUM(
+                  CASE
+                    WHEN t.serie_classe BETWEEN 1 AND 6 AND n.nota < 5 THEN 1
+                    WHEN t.serie_classe BETWEEN 7 AND 13 AND n.nota < 10 THEN 1
+                    ELSE 0
+                  END
+                ) AS negativas
+              FROM notas n
+              INNER JOIN usuarios u ON u.id = n.professor_id
+              INNER JOIN matriculas m ON m.id = n.matricula_id
+              INNER JOIN turmas t ON t.id = m.turma_id
+              WHERE u.role = 'professor' AND t.serie_classe BETWEEN 1 AND 13
+              GROUP BY u.id, u.nome
+              ORDER BY aproveitamento_percentual DESC, u.nome
+              LIMIT 50`,
+        timeout: QUERY_TIMEOUT_MS,
+      });
+      return {
+        cards: rows.length
+          ? [
+              { label: 'Professores analisados', value: rows.length },
+              { label: 'Maior aproveitamento (%)', value: Number(rows[0].aproveitamento_percentual) || 0 },
+              { label: 'Menor aproveitamento (%)', value: Number(rows[rows.length - 1].aproveitamento_percentual) || 0 },
+            ]
+          : [],
+        chart: {
+          type: 'bar',
+          title: 'Aproveitamento percentual por professor',
+          dataKey: 'valor',
+          nameKey: 'etiqueta',
+          data: rows.map((row) => ({
+            etiqueta: String(row.etiqueta),
+            valor: Number(row.aproveitamento_percentual) || 0,
+          })),
+        },
+        table: {
+          columns: [
+            { key: 'etiqueta', label: 'Professor' },
+            { key: 'lancamentos', label: 'Lançamentos atribuídos' },
+            { key: 'aproveitamento_percentual', label: 'Aproveitamento (%)' },
+            { key: 'positivas', label: 'Notas positivas' },
+            { key: 'negativas', label: 'Notas negativas' },
+          ],
+          rows: rows.map((row) => ({
+            etiqueta: row.etiqueta,
+            lancamentos: Number(row.lancamentos) || 0,
+            aproveitamento_percentual: Number(row.aproveitamento_percentual) || 0,
+            positivas: Number(row.positivas) || 0,
+            negativas: Number(row.negativas) || 0,
+          })),
+        },
+        rows,
+        insufficientData: rows.length === 0,
+      };
+    },
+  },
+
   taxa_notas_positivas: {
     id: 'taxa_notas_positivas',
     name: 'Taxa de notas positivas (aproxima aprovação por lançamento)',
@@ -525,44 +689,54 @@ const METRICS = Object.freeze({
   actividade_periodos: {
     id: 'actividade_periodos',
     name: 'Actividade académica por período',
-    description: 'Quantidade de lançamentos de notas e média por período (1PP…3PT).',
-    formula: 'COUNT(*), AVG(nota) GROUP BY periodo FROM notas',
-    source: 'notas',
+    description: 'Quantidade de lançamentos e média percentual normalizada por período (1PP…3PT), considerando a escala de cada classe.',
+    formula: 'COUNT(*), AVG(nota / escala_maxima * 100) GROUP BY periodo FROM notas JOIN matriculas/turmas',
+    source: 'notas + matriculas + turmas',
     period: 'todos os lançamentos disponíveis',
     chart: 'line',
     keywords: [/per[ií]odos?\s+com\s+maior/, /evolu[cç][aã]o.*desempenho/, /actividade\s+acad[eé]mica/, /atividade\s+acad[eé]mica/, /por\s+per[ií]odo/, /evolu[cç][aã]o\s+das?\s+notas/, /desempenho\s+ao\s+longo\s+do\s+ano/],
     async run() {
       const [rows] = await analyticsDb.query({
-        sql: `SELECT periodo AS etiqueta,
+        sql: `SELECT n.periodo AS etiqueta,
                      COUNT(*) AS valor,
-                     ROUND(AVG(nota), 2) AS media
-              FROM notas
-              GROUP BY periodo
-              ORDER BY FIELD(periodo, '1PP', '1PT', '2PP', '2PT', '3PP', '3PT')`,
+                     ROUND(AVG(n.nota / CASE WHEN t.serie_classe BETWEEN 1 AND 6 THEN 10 ELSE 20 END * 100), 2) AS media_percentual
+              FROM notas n
+              INNER JOIN matriculas m ON m.id = n.matricula_id
+              INNER JOIN turmas t ON t.id = m.turma_id
+              WHERE t.serie_classe BETWEEN 1 AND 13
+              GROUP BY n.periodo
+              ORDER BY FIELD(n.periodo, '1PP', '1PT', '2PP', '2PT', '3PP', '3PT')`,
         timeout: QUERY_TIMEOUT_MS,
       });
       return {
+        cards: rows.length
+          ? [
+              { label: 'Períodos com registos', value: rows.length },
+              { label: 'Melhor média percentual', value: Math.max(...rows.map((row) => Number(row.media_percentual) || 0)) },
+              { label: 'Menor média percentual', value: Math.min(...rows.map((row) => Number(row.media_percentual) || 0)) },
+            ]
+          : [],
         chart: {
           type: 'line',
-          title: 'Lançamentos de notas por período',
-          dataKey: 'valor',
+          title: 'Aproveitamento médio por período (%)',
+          dataKey: 'media_percentual',
           nameKey: 'etiqueta',
           data: rows.map((row) => ({
             etiqueta: String(row.etiqueta),
             valor: Number(row.valor) || 0,
-            media: Number(row.media) || 0,
+            media_percentual: Number(row.media_percentual) || 0,
           })),
         },
         table: {
           columns: [
             { key: 'etiqueta', label: 'Período' },
             { key: 'valor', label: 'Lançamentos' },
-            { key: 'media', label: 'Média' },
+            { key: 'media_percentual', label: 'Média (%)' },
           ],
           rows: rows.map((row) => ({
             etiqueta: row.etiqueta,
             valor: Number(row.valor) || 0,
-            media: Number(row.media) || 0,
+            media_percentual: Number(row.media_percentual) || 0,
           })),
         },
         rows,
