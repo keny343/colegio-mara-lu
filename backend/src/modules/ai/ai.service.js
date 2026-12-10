@@ -109,7 +109,7 @@ function buildMockReply(assistant, message, institutionalContext = '', userRole 
       return institutionalContext.slice(start, end >= 0 ? end : undefined).trim();
     };
 
-    if (normalized.includes('curso')) {
+    if (/curso|formacao|oferta formativa/.test(normalized)) {
       const section = contextSection('CATÁLOGO ACTUAL DE CURSOS:', 'CATÁLOGO ACTUAL DE DISCIPLINAS:');
       if (!section || section.includes('Indisponível nesta consulta')) {
         return 'Não consegui consultar o catálogo de cursos neste momento. Tente novamente mais tarde ou confirme a informação junto da administração.';
@@ -117,7 +117,7 @@ function buildMockReply(assistant, message, institutionalContext = '', userRole 
       return `Segundo o catálogo activo do sistema:\n${section}`;
     }
 
-    if (normalized.includes('disciplina')) {
+    if (/disciplina|cadeira|materia/.test(normalized)) {
       const section = contextSection('CATÁLOGO ACTUAL DE DISCIPLINAS:', 'CONFIGURAÇÃO DE EXAME/DEFESA POR CLASSE E CURSO:');
       if (!section || section.includes('Indisponível nesta consulta')) {
         return 'Não consegui consultar o catálogo de disciplinas neste momento. Tente novamente mais tarde ou confirme a informação junto da administração.';
@@ -132,7 +132,7 @@ function buildMockReply(assistant, message, institutionalContext = '', userRole 
       }
     }
 
-    if (normalized.includes('período') || normalized.includes('periodo') || normalized.includes('trimestre')) {
+    if (/per[ií]odo|trimestre|parcial|trimestral|1pp|1pt|2pp|2pt|3pp|3pt/.test(normalized)) {
       return [
         'No sistema académico do Colégio Mara e Lu existem três trimestres, cada um com uma avaliação parcial e uma trimestral:',
         '1.º trimestre: 1PP (1.ª Parcial) e 1PT (1.ª Trimestral);',
@@ -141,6 +141,32 @@ function buildMockReply(assistant, message, institutionalContext = '', userRole 
         'Estas são as siglas actualmente implementadas no sistema.',
         'Em sequência, os códigos são: 1PP, 1PT, 2PP, 2PT, 3PP e 3PT.',
       ].join(' ');
+    }
+
+    // Perguntas institucionais frequentes sem informação oficial carregada.
+    // O assistente reconhece o tema, mas não inventa prazos, valores ou procedimentos.
+    if (/matr[ií]cula|inscri[cç][aã]o|candidatura|vaga/.test(normalized)) {
+      return 'Posso explicar as regras académicas e consultar os catálogos disponíveis no sistema, mas os requisitos, documentos, prazos e procedimentos oficiais de inscrição ou matrícula não estão confirmados no contexto desta consulta. Consulte o portal do colégio ou a administração para obter a informação actualizada.';
+    }
+
+    if (/propina|mensalidade|pagamento|emolumento|taxa de inscri/.test(normalized)) {
+      return 'Não tenho uma tabela oficial de propinas, mensalidades ou emolumentos disponível nesta consulta. Para evitar indicar valores incorrectos, confirme os montantes e as modalidades de pagamento directamente junto da administração do Colégio Mara e Lu.';
+    }
+
+    if (/hor[aá]rio|calend[aá]rio|in[ií]cio das aulas|fim das aulas|f[eé]rias|ano lectivo|ano letivo/.test(normalized)) {
+      return 'O calendário escolar e os horários actualizados não estão disponíveis no contexto institucional desta consulta. Confirme essas datas e horários junto da administração ou no portal do colégio.';
+    }
+
+    if (/documento|documenta[cç][aã]o|certificado|declara[cç][aã]o|hist[oó]rico escolar|boletim/.test(normalized)) {
+      return 'Posso orientar sobre as regras académicas registadas no sistema, mas não tenho uma lista oficial dos documentos necessários nem os prazos de emissão de certificados, declarações ou históricos escolares. Confirme esses requisitos junto da secretaria.';
+    }
+
+    if (/falta|faltas|aus[eê]ncia|assiduidade|justifica[cç][aã]o/.test(normalized)) {
+      return 'A gestão de faltas e justificações depende dos registos académicos e das regras internas aplicáveis. Esta consulta não disponibiliza o regulamento oficial nem dados individuais de assiduidade. Para um caso concreto, consulte o portal ou a coordenação.';
+    }
+
+    if (/contacto|telefone|telem[oó]vel|endere[cç]o|localiza[cç][aã]o|morada/.test(normalized)) {
+      return 'Os contactos e a morada oficiais do colégio não estão carregados no contexto desta consulta. Para evitar fornecer dados desactualizados, confirme-os nos canais oficiais do Colégio Mara e Lu.';
     }
 
     if (
@@ -286,7 +312,7 @@ async function reply({ assistant, message, history, userRole, userId = null }) {
   const openAIEnabled = isOpenAIEnabled();
   // Mesmo sem OpenAI, o modo de demonstração pode consultar os catálogos
   // institucionais para responder a perguntas sobre cursos e disciplinas.
-  const needsCatalogContext = /curso|disciplina|exame|defesa|configura/i.test(cleanMessage);
+  const needsCatalogContext = /curso|formação|formacao|disciplina|cadeira|exame|defesa|configura|classe|série|serie/i.test(cleanMessage);
   const institutionalContext = assistant === 'institutional' &&
     (openAIEnabled || needsCatalogContext)
       ? await institutionalKnowledge.getInstitutionalContext()
