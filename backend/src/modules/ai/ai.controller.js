@@ -3,6 +3,7 @@ const aiBudget = require('./ai.budget');
 const aiAudit = require('./ai.audit');
 const aiConversations = require('./ai.conversations');
 const aiAccess = require('./ai.access');
+const analyticsDb = require('../../config/analyticsDatabase');
 
 const GENERIC_ERROR = {
   general: 'Não foi possível processar a mensagem.',
@@ -169,6 +170,104 @@ async function sendMessage(req, res) {
   }
 }
 
+
+// Diagnóstico seguro da ligação analítica. Nunca devolve credenciais,
+// endereço do servidor ou dados pessoais; apenas estado e metadados técnicos.
+async function getBiDiagnostics(req, res) {
+  const checkedAt = new Date().toISOString();
+  const checks = {
+    configuration: { status: 'error', code: null, message: null },
+    connection: { status: 'skipped' },
+    database: { status: 'skipped' },
+    readPermissions: { status: 'skipped', tables: [] },
+  };
+
+  const configError = analyticsDb.configurationError();
+  if (configError) {
+    checks.configuration.code = configError;
+    checks.configuration.message = configError === 'ANALYTICS_DB_NOT_CONFIGURED'
+      ? 'Faltam variáveis DB_ANALYTICS_* obrigatórias.'
+      : configError === 'ANALYTICS_TLS_CA_REQUIRED'
+        ? 'Falta o certificado CA do Aiven em DB_ANALYTICS_SSL_CA.'
+        : configError === 'ANALYTICS_FORBIDDEN_USER'
+          ? 'A conta configurada não é colegio_bi.'
+          : 'A configuração da ligação analítica é inválida.';
+    return res.status(503).json({
+      success: true,
+      data: { status: 'degraded', checkedAt, databaseExpected: 'defaultdb', userExpected: 'colegio_bi', checks },
+    });
+  }
+
+  checks.configuration = { status: 'ok', userExpected: 'colegio_bi' };
+
+  try {
+    const [[connection]] = await analyticsDb.query({ sql: 'SELECT 1 AS connected', timeout: 10000 });
+    checks.connection = { status: Number(connection?.connected) === 1 ? 'ok' : 'error' };
+
+    const [[database]] = await analyticsDb.query({ sql: 'SELECT DATABASE() AS databaseName, CURRENT_USER() AS databaseUser', timeout: 10000 });
+    checks.database = {
+      status: database?.databaseName === 'defaultdb' ? 'ok' : 'error',
+      name: database?.databaseName || null,
+      account: String(database?.databaseUser || '').split('@')[0],
+    };
+
+    if (database?.databaseName !== 'defaultdb') {
+      throw Object.assign(new Error('Base de dados inesperada.'), { code: 'ANALYTICS_WRONG_DATABASE' });
+    }
+
+    const requiredTables = ['alunos', 'usuarios', 'cursos', 'disciplinas', 'turmas', 'matriculas', 'inscricoes', 'notas', 'faltas'];
+    const [rows] = await analyticsDb.query({
+      sql: 'SELECT TABLE_NAME AS tableName FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE()',
+      timeout: 10000,
+    });
+    const available = new Set(rows.map((row) => String(row.tableName)));
+    const tableResults = [];
+    for (const table of requiredTables) {
+      if (!available.has(table)) {
+        tableResults.push({ table, status: 'missing' });
+        continue;
+      }
+      try {
+        await analyticsDb.query({ sql: 'SELECT 1 FROM `' + table + '` LIMIT 0', timeout: 10000 });
+        tableResults.push({ table, status: 'readable' });
+      } catch (error) {
+        tableResults.push({ table, status: 'denied', code: error.code || 'QUERY_FAILED' });
+      }
+    }
+    const allReadable = tableResults.every((item) => item.status === 'readable');
+    checks.readPermissions = { status: allReadable ? 'ok' : 'warning', tables: tableResults };
+    const healthy = checks.connection.status === 'ok' && checks.database.status === 'ok' && allReadable;
+    return res.status(healthy ? 200 : 503).json({
+      success: true,
+      data: {
+        status: healthy ? 'ok' : 'degraded',
+        checkedAt,
+        databaseExpected: 'defaultdb',
+        userExpected: 'colegio_bi',
+        checks,
+      },
+    });
+  } catch (error) {
+    const code = error.code || 'ANALYTICS_CONNECTION_FAILED';
+    if (checks.connection.status === 'skipped') {
+      checks.connection = { status: 'error', code };
+    } else {
+      checks.connection = { ...checks.connection, status: checks.connection.status === 'ok' ? 'ok' : 'error' };
+    }
+    return res.status(503).json({
+      success: true,
+      data: {
+        status: 'degraded',
+        checkedAt,
+        databaseExpected: 'defaultdb',
+        userExpected: 'colegio_bi',
+        checks,
+        error: { code },
+      },
+    });
+  }
+}
+
 async function getUsage(req, res) {
   try {
     const usage = await aiBudget.getBudgetStatus();
@@ -258,6 +357,7 @@ const deleteConversation = conversationHandler(
 module.exports = {
   sendMessage,
   getUsage,
+  getBiDiagnostics,
   listConversations,
   getConversation,
   createConversation,
