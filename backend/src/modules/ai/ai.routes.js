@@ -14,25 +14,52 @@ const {
 
 const router = express.Router();
 
-// Limite dedicado para conter abuso e consumo inesperado da API de IA.
-// O limitador global da API continua também activo.
-const aiLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 20,
-  keyGenerator: (req) => req.user?.id ? `user:${req.user.id}` : ipKeyGenerator(req.ip),
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  handler: (req, res) => {
-    return res.status(429).json({
+// Limites independentes por utilizador e por assistente.
+// Assim, utilizar o Assistente Geral não consome o orçamento do BI ou Institucional.
+const userAssistantKey = (req) => req.user?.id
+  ? `user:${req.user.id}:assistant:${req.params.assistant || 'conversation'}`
+  : ipKeyGenerator(req.ip);
+
+const createAssistantLimiter = ({ limit, message, keyGenerator = userAssistantKey }) =>
+  rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit,
+    keyGenerator,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    handler: (req, res) => res.status(429).json({
       success: false,
-      message: 'Atingiu o limite de mensagens aos assistentes. Tente novamente mais tarde.',
+      message,
       requestId: req.requestId || null,
-    });
-  },
+    }),
+  });
+
+// Até 20 mensagens por utilizador, por assistente, a cada 15 minutos.
+const assistantMessageLimiter = createAssistantLimiter({
+  limit: 20,
+  message: 'Atingiu o limite de mensagens deste assistente. Tente novamente mais tarde.',
+});
+
+// Operações de histórico/conversas não consomem o limite de mensagens.
+const assistantConversationLimiter = createAssistantLimiter({
+  limit: 120,
+  message: 'Atingiu o limite de operações de conversação. Tente novamente mais tarde.',
+  keyGenerator: (req) => req.user?.id
+    ? `user:${req.user.id}:assistant-conversations`
+    : ipKeyGenerator(req.ip),
+});
+
+// Diagnóstico tem um limite próprio e não consome mensagens do BI.
+const assistantDiagnosticsLimiter = createAssistantLimiter({
+  limit: 10,
+  message: 'Demasiados pedidos de diagnóstico. Tente novamente mais tarde.',
+  keyGenerator: (req) => req.user?.id
+    ? `user:${req.user.id}:assistant-diagnostics`
+    : ipKeyGenerator(req.ip),
 });
 
 // Diagnóstico da ligação analítica BI: apenas administradores.
-router.get('/bi/diagnostics', requireAssistant('bi'), aiLimiter, getBiDiagnostics);
+router.get('/bi/diagnostics', requireAssistant('bi'), assistantDiagnosticsLimiter, getBiDiagnostics);
 
 // Consulta do orçamento: apenas administradores.
 router.get('/usage', adminMiddleware, getUsage);
@@ -40,16 +67,16 @@ router.get('/usage', adminMiddleware, getUsage);
 // Permissões (ver ai.access.js): Geral para qualquer perfil autenticado;
 // Institucional e BI apenas para administradores. A autenticação/autorização
 // ocorre antes do limite de consumo.
-router.get('/:assistant/conversations', requireAssistant(), aiLimiter, listConversations);
-router.post('/:assistant/conversations', requireAssistant(), aiLimiter, createConversation);
+router.get('/:assistant/conversations', requireAssistant(), assistantConversationLimiter, listConversations);
+router.post('/:assistant/conversations', requireAssistant(), assistantConversationLimiter, createConversation);
 
 // Estas rotas identificam a conversa pelo id: a autorização por assistente é
 // aplicada no controlador, depois de saber a que assistente a conversa pertence.
-router.get('/conversations/:conversationId', authMiddleware, aiLimiter, getConversation);
-router.delete('/conversations/:conversationId', authMiddleware, aiLimiter, deleteConversation);
+router.get('/conversations/:conversationId', authMiddleware, assistantConversationLimiter, getConversation);
+router.delete('/conversations/:conversationId', authMiddleware, assistantConversationLimiter, deleteConversation);
 
-router.post('/general/messages', requireAssistant('general'), aiLimiter, sendMessage);
-router.post('/institutional/messages', requireAssistant('institutional'), aiLimiter, sendMessage);
-router.post('/bi/messages', requireAssistant('bi'), aiLimiter, sendMessage);
+router.post('/general/messages', requireAssistant('general'), assistantMessageLimiter, sendMessage);
+router.post('/institutional/messages', requireAssistant('institutional'), assistantMessageLimiter, sendMessage);
+router.post('/bi/messages', requireAssistant('bi'), assistantMessageLimiter, sendMessage);
 
 module.exports = router;
