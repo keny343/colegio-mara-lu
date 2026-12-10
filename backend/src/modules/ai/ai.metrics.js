@@ -428,19 +428,19 @@ const METRICS = Object.freeze({
     source: 'notas + matriculas + turmas + disciplinas',
     period: 'definido pela pergunta: trimestre isolado, acumulado até ao trimestre indicado ou ano lectivo',
     chart: 'bar',
-    keywords: [/aproveitamento\\s+global/, /aprovados?\\s+em\\s+todas?\\s+as?\\s+disciplinas/, /reprovados?\\s+em\\s+alguma\\s+disciplina/, /desempenho\\s+por\\s+turma/, /aproveitamento\\s+por\\s+turma/, /comparar\\s+turmas/, /compara[cç][aã]o\\s+(?:anual|entre\\s+turmas)/, /ranking\\s+das?\\s+turmas/, /aproveitamento\\s+anual/],
+    keywords: [/aproveitamento\s+global/, /aprovados?\s+em\s+todas?\s+as?\s+disciplinas/, /reprovados?\s+em\s+alguma\s+disciplina/, /desempenho\s+por\s+turma/, /aproveitamento\s+por\s+turma/, /comparar\s+turmas/, /compara[cç][aã]o\s+(?:anual|entre\s+turmas)/, /ranking\s+das?\s+turmas/, /aproveitamento\s+anual/],
     async run(question = '') {
       const normalized = normalizeQuestion(question);
       let trimestres = [1, 2, 3];
       let periodo = 'Ano lectivo (média dos três trimestres)';
-      if (/ate\\s+(?:ao\\s+)?segundo\\s+trimestre|ate\\s+2\\s*(?:o|º|°)?\\s*trimestre/.test(normalized)) {
+      if (/ate\s+(?:ao\s+)?segundo\s+trimestre|ate\s+2\s*(?:o|º|°)?\s*trimestre/.test(normalized)) {
         trimestres = [1, 2]; periodo = 'Até ao 2.º trimestre (média dos dois primeiros trimestres)';
-      } else if (/ate\\s+(?:ao\\s+)?terceiro\\s+trimestre|ate\\s+3\\s*(?:o|º|°)?\\s*trimestre/.test(normalized)) {
+      } else if (/ate\s+(?:ao\s+)?terceiro\s+trimestre|ate\s+3\s*(?:o|º|°)?\s*trimestre/.test(normalized)) {
         trimestres = [1, 2, 3]; periodo = 'Até ao 3.º trimestre (média dos três trimestres)';
       } else {
-        const isolated = normalized.match(/(?:no|do|sobre\s+o|primeiro|segundo|terceiro)\\s*(?:1|2|3|primeiro|segundo|terceiro)?\\s*(?:º|o)?\\s*trimestre/);
-        const named = normalized.match(/\\b(primeiro|segundo|terceiro)\\s+trimestre\\b/);
-        const numeric = normalized.match(/\\b([123])\\s*(?:º|o)?\\s+trimestre\\b/);
+        // A selecção do trimestre é feita pelas expressões explícitas abaixo.
+        const named = normalized.match(/\b(primeiro|segundo|terceiro)\s+trimestre\b/);
+        const numeric = normalized.match(/\b([123])\s*(?:º|o)?\s+trimestre\b/);
         const single = named ? ({ primeiro: 1, segundo: 2, terceiro: 3 })[named[1]] : (numeric ? Number(numeric[1]) : null);
         if (single) { trimestres = [single]; periodo = `${single}.º trimestre`; }
       }
@@ -525,7 +525,7 @@ const METRICS = Object.freeze({
           { key: 'taxa_aprovacao_global', label: 'Aprovação global (%)' },
           { key: 'taxa_nao_aprovacao_global', label: 'Não aprovação global (%)' },
         ], rows },
-        rows, insufficientData: total === 0,
+        rows, period: periodo, insufficientData: total === 0,
       };
     },
   },
@@ -905,7 +905,7 @@ async function runMetric(metricId) {
   }
 
   const started = Date.now();
-  const result = await metric.run();
+  const result = await metric.run(question);
   return {
     metric: {
       id: metric.id,
@@ -913,7 +913,7 @@ async function runMetric(metricId) {
       description: metric.description,
       formula: metric.formula,
       source: metric.source,
-      period: metric.period,
+      period: result.period || metric.period,
     },
     generatedAt: new Date().toISOString(),
     durationMs: Date.now() - started,
