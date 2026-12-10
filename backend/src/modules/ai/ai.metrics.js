@@ -689,44 +689,47 @@ const METRICS = Object.freeze({
   actividade_periodos: {
     id: 'actividade_periodos',
     name: 'Actividade académica por período',
-    description: 'Quantidade de lançamentos de notas e média por período (1PP…3PT).',
-    formula: 'COUNT(*), AVG(nota) GROUP BY periodo FROM notas',
+    description: 'Quantidade de lançamentos e média percentual normalizada por período (1PP…3PT), considerando a escala de cada classe.',
+    formula: 'COUNT(*), AVG(nota / escala_maxima * 100) GROUP BY periodo FROM notas JOIN matriculas/turmas',
     source: 'notas',
     period: 'todos os lançamentos disponíveis',
     chart: 'line',
     keywords: [/per[ií]odos?\s+com\s+maior/, /evolu[cç][aã]o.*desempenho/, /actividade\s+acad[eé]mica/, /atividade\s+acad[eé]mica/, /por\s+per[ií]odo/, /evolu[cç][aã]o\s+das?\s+notas/, /desempenho\s+ao\s+longo\s+do\s+ano/],
     async run() {
       const [rows] = await analyticsDb.query({
-        sql: `SELECT periodo AS etiqueta,
+        sql: `SELECT n.periodo AS etiqueta,
                      COUNT(*) AS valor,
-                     ROUND(AVG(nota), 2) AS media
-              FROM notas
-              GROUP BY periodo
-              ORDER BY FIELD(periodo, '1PP', '1PT', '2PP', '2PT', '3PP', '3PT')`,
+                     ROUND(AVG(n.nota / CASE WHEN t.serie_classe BETWEEN 1 AND 6 THEN 10 ELSE 20 END * 100), 2) AS media_percentual
+              FROM notas n
+              INNER JOIN matriculas m ON m.id = n.matricula_id
+              INNER JOIN turmas t ON t.id = m.turma_id
+              WHERE t.serie_classe BETWEEN 1 AND 13
+              GROUP BY n.periodo
+              ORDER BY FIELD(n.periodo, '1PP', '1PT', '2PP', '2PT', '3PP', '3PT')`,
         timeout: QUERY_TIMEOUT_MS,
       });
       return {
         chart: {
           type: 'line',
           title: 'Lançamentos de notas por período',
-          dataKey: 'valor',
+          dataKey: 'media_percentual',
           nameKey: 'etiqueta',
           data: rows.map((row) => ({
             etiqueta: String(row.etiqueta),
             valor: Number(row.valor) || 0,
-            media: Number(row.media) || 0,
+            media_percentual: Number(row.media_percentual) || 0,
           })),
         },
         table: {
           columns: [
             { key: 'etiqueta', label: 'Período' },
             { key: 'valor', label: 'Lançamentos' },
-            { key: 'media', label: 'Média' },
+            { key: 'media_percentual', label: 'Média (%)' },
           ],
           rows: rows.map((row) => ({
             etiqueta: row.etiqueta,
             valor: Number(row.valor) || 0,
-            media: Number(row.media) || 0,
+            media_percentual: Number(row.media_percentual) || 0,
           })),
         },
         rows,
