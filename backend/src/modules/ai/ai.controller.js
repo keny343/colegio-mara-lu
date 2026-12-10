@@ -216,26 +216,28 @@ async function getBiDiagnostics(req, res) {
     }
 
     const requiredTables = ['alunos', 'usuarios', 'cursos', 'disciplinas', 'turmas', 'matriculas', 'inscricoes', 'notas', 'faltas'];
-    const [rows] = await analyticsDb.query({
-      sql: 'SELECT TABLE_NAME AS tableName FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE()',
-      timeout: 10000,
-    });
-    const available = new Set(rows.map((row) => String(row.tableName)));
     const tableResults = [];
     for (const table of requiredTables) {
-      if (!available.has(table)) {
-        tableResults.push({ table, status: 'missing' });
-        continue;
-      }
       try {
-        await analyticsDb.query({ sql: 'SELECT 1 FROM `' + table + '` LIMIT 0', timeout: 10000 });
+        // Consulta directa: INFORMATION_SCHEMA pode ocultar tabelas sem privilégios
+        // SELECT, o que confundiria falta de permissão com tabela inexistente.
+        await analyticsDb.query({ sql: 'SELECT 1 FROM \`' + table + '\` LIMIT 0', timeout: 10000 });
         tableResults.push({ table, status: 'readable' });
       } catch (error) {
-        tableResults.push({ table, status: 'denied', code: error.code || 'QUERY_FAILED' });
+        const denied = error.errno === 1142 || error.errno === 1143 || error.code === 'ER_TABLEACCESS_DENIED_ERROR';
+        const missing = error.errno === 1146 || error.code === 'ER_NO_SUCH_TABLE';
+        tableResults.push({
+          table,
+          status: denied ? 'denied' : missing ? 'missing' : 'error',
+          code: error.code || 'QUERY_FAILED',
+        });
       }
     }
     const allReadable = tableResults.every((item) => item.status === 'readable');
-    checks.readPermissions = { status: allReadable ? 'ok' : 'warning', tables: tableResults };
+    checks.readPermissions = {
+      status: allReadable ? 'ok' : 'warning',
+      tables: tableResults,
+    };
     const healthy = checks.connection.status === 'ok' && checks.database.status === 'ok' && allReadable;
     return res.status(healthy ? 200 : 503).json({
       success: true,
