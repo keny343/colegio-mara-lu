@@ -56,6 +56,59 @@ describe('AI metrics catalogue', () => {
     expect(analyticsDb.query).toHaveBeenCalledTimes(9);
   });
 
+  test('calcula e apresenta desempenho comparativo por turma', async () => {
+    jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(true);
+    jest.spyOn(analyticsDb, 'query').mockResolvedValue([[
+      {
+        turma_id: 1,
+        etiqueta: '10.ª A',
+        classe: 10,
+        lancamentos: 20,
+        aproveitamento_percentual: 76.5,
+        positivas: 15,
+        negativas: 5,
+      },
+    ]]);
+
+    const result = await aiMetrics.runMetric('desempenho_por_turma');
+    expect(result.cards.find((card) => card.label === 'Melhor turma').value).toBe('10.ª A');
+    expect(result.chart.data[0].valor).toBe(76.5);
+    expect(result.table.rows[0].positivas).toBe(15);
+    expect(result.insufficientData).toBe(false);
+  });
+
+  test('calcula desempenho agregado por professor sem expor alunos', async () => {
+    jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(true);
+    jest.spyOn(analyticsDb, 'query').mockResolvedValue([[
+      {
+        professor_id: 7,
+        etiqueta: 'Professor de Matemática',
+        lancamentos: 18,
+        aproveitamento_percentual: 68.25,
+        positivas: 12,
+        negativas: 6,
+      },
+    ]]);
+
+    const result = await aiMetrics.runMetric('desempenho_por_professor');
+    expect(result.cards.find((card) => card.label === 'Professores analisados').value).toBe(1);
+    expect(result.table.rows[0].aproveitamento_percentual).toBe(68.25);
+    expect(result.table.rows[0]).not.toHaveProperty('aluno_id');
+  });
+
+  test('compara médias percentuais normalizadas entre períodos', async () => {
+    jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(true);
+    jest.spyOn(analyticsDb, 'query').mockResolvedValue([[
+      { etiqueta: '1PP', valor: 120, media_percentual: 61.5 },
+      { etiqueta: '1PT', valor: 110, media_percentual: 67.25 },
+    ]]);
+
+    const result = await aiMetrics.runMetric('actividade_periodos');
+    expect(result.chart.dataKey).toBe('media_percentual');
+    expect(result.chart.data[1].media_percentual).toBe(67.25);
+    expect(result.cards.find((card) => card.label === 'Melhor média percentual').value).toBe(67.25);
+  });
+
   test('falha de forma controlada sem ligação analítica', async () => {
     jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(false);
     await expect(aiMetrics.runMetric('total_alunos')).rejects.toMatchObject({
