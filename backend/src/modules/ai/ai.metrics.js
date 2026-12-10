@@ -691,7 +691,7 @@ const METRICS = Object.freeze({
     name: 'Actividade académica por período',
     description: 'Quantidade de lançamentos e média percentual normalizada por período (1PP…3PT), considerando a escala de cada classe.',
     formula: 'COUNT(*), AVG(nota / escala_maxima * 100) GROUP BY periodo FROM notas JOIN matriculas/turmas',
-    source: 'notas',
+    source: 'notas + matriculas + turmas',
     period: 'todos os lançamentos disponíveis',
     chart: 'line',
     keywords: [/per[ií]odos?\s+com\s+maior/, /evolu[cç][aã]o.*desempenho/, /actividade\s+acad[eé]mica/, /atividade\s+acad[eé]mica/, /por\s+per[ií]odo/, /evolu[cç][aã]o\s+das?\s+notas/, /desempenho\s+ao\s+longo\s+do\s+ano/],
@@ -709,9 +709,16 @@ const METRICS = Object.freeze({
         timeout: QUERY_TIMEOUT_MS,
       });
       return {
+        cards: rows.length
+          ? [
+              { label: 'Períodos com registos', value: rows.length },
+              { label: 'Melhor média percentual', value: Math.max(...rows.map((row) => Number(row.media_percentual) || 0)) },
+              { label: 'Menor média percentual', value: Math.min(...rows.map((row) => Number(row.media_percentual) || 0)) },
+            ]
+          : [],
         chart: {
           type: 'line',
-          title: 'Lançamentos de notas por período',
+          title: 'Aproveitamento médio por período (%)',
           dataKey: 'media_percentual',
           nameKey: 'etiqueta',
           data: rows.map((row) => ({
