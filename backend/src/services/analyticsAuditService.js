@@ -2,10 +2,12 @@ const analyticsDb = require('../config/analyticsDatabase');
 
 const ANALYTICS_DATABASE = 'defaultdb';
 const ALLOWED_PRIVILEGES = new Set(['SELECT', 'USAGE']);
-const ROLE_PATTERN = /^`[^`]+`@`[^`]+`$/;
+// O Aiven usa sql_mode ANSI: SHOW GRANTS devolve identificadores com aspas duplas.
+const ROLE_PATTERN = /^(?:`[^`]+`|"[^"]+")@(?:`[^`]+`|"[^"]+")$/;
+const ROLE_GRANT_PATTERN = /^GRANT\s+[`"][^`"]+[`"](?:@[`"][^`"]*[`"])?(?:\s*,\s*[`"][^`"]+[`"](?:@[`"][^`"]*[`"])?)*\s+TO\s+/i;
 
 function stripQuotes(value) {
-  return String(value || '').replace(/`/g, '').trim();
+  return String(value || '').replace(/[`"]/g, '').trim();
 }
 
 // Divide a lista de privilégios de um GRANT respeitando parênteses (privilégios por coluna).
@@ -38,9 +40,11 @@ function analyzeGrants(grantLines) {
 
   for (const line of grantLines) {
     const text = String(line || '').trim();
+    // Revogações parciais (REVOKE ... ON esquema.*) só retiram privilégios: não alargam o acesso.
+    if (/^REVOKE\s/i.test(text)) continue;
     const match = text.match(/^GRANT\s+([\s\S]+?)\s+ON\s+([\s\S]+?)\s+TO\s+/i);
     if (!match) {
-      if (/^GRANT\s+`[^`]+`(?:@`[^`]*`)?(?:\s*,\s*`[^`]+`(?:@`[^`]*`)?)*\s+TO\s+/i.test(text)) {
+      if (ROLE_GRANT_PATTERN.test(text)) {
         violations.push('ROLE_GRANT_NOT_EXPANDED');
       } else {
         violations.push('UNPARSEABLE_GRANT');
@@ -52,7 +56,7 @@ function analyzeGrants(grantLines) {
       item.replace(/\s*\([^)]*\)/g, '').trim().toUpperCase()
     );
     const scope = match[2].trim();
-    const scopeClean = scope.replace(/`/g, '');
+    const scopeClean = stripQuotes(scope);
     grants.push({ privileges, scope: scopeClean });
 
     if (/\bWITH\s+GRANT\s+OPTION\b/i.test(text)) violations.push('GRANT_OPTION');
