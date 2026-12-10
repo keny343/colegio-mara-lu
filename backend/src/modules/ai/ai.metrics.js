@@ -359,7 +359,7 @@ const METRICS = Object.freeze({
     source: 'notas + matriculas + turmas',
     period: 'todos os lançamentos disponíveis',
     chart: 'bar',
-    keywords: [/desempenho\\s+por\\s+turma/, /aproveitamento\\s+por\\s+turma/, /turma\\s+com\\s+melhor\\s+aproveitamento/, /turma\\s+com\\s+pior\\s+aproveitamento/, /comparar\\s+turmas/, /compara[cç][aã]o\\s+entre\\s+turmas/, /ranking\\s+das?\\s+turmas/],
+    keywords: [/desempenho\s+por\s+turma/, /aproveitamento\s+por\s+turma/, /turma\s+com\s+melhor\s+aproveitamento/, /turma\s+com\s+pior\s+aproveitamento/, /comparar\s+turmas/, /compara[cç][aã]o\s+entre\s+turmas/, /ranking\s+das?\s+turmas/],
     async run() {
       const [rows] = await analyticsDb.query({
         sql: `SELECT
@@ -435,7 +435,7 @@ const METRICS = Object.freeze({
     source: 'notas + usuarios + matriculas + turmas',
     period: 'lançamentos com professor_id associado',
     chart: 'bar',
-    keywords: [/desempenho\\s+por\\s+professor/, /aproveitamento\\s+por\\s+professor/, /professor\\s+com\\s+melhor\\s+aproveitamento/, /professor\\s+com\\s+pior\\s+aproveitamento/, /comparar\\s+professores/, /compara[cç][aã]o\\s+entre\\s+professores/, /ranking\\s+dos?\\s+professores/, /resultados?\\s+dos?\\s+professores/],
+    keywords: [/desempenho\s+por\s+professor/, /aproveitamento\s+por\s+professor/, /professor\s+com\s+melhor\s+aproveitamento/, /professor\s+com\s+pior\s+aproveitamento/, /comparar\s+professores/, /compara[cç][aã]o\s+entre\s+professores/, /ranking\s+dos?\s+professores/, /resultados?\s+dos?\s+professores/],
     async run() {
       const [rows] = await analyticsDb.query({
         sql: `SELECT
