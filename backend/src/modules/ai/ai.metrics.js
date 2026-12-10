@@ -479,7 +479,7 @@ const METRICS = Object.freeze({
     source: 'notas + usuarios + matriculas + turmas + disciplinas',
     period: 'resultados completos atribuíveis ao mesmo professor',
     chart: 'bar',
-    keywords: [/desempenho\\s+por\\s+professor/, /aproveitamento\\s+por\\s+professor/, /professor\\s+com\\s+melhor\\s+aproveitamento/, /professor\\s+com\\s+pior\\s+aproveitamento/, /comparar\\s+professores/, /compara[cç][aã]o\\s+entre\\s+professores/, /ranking\\s+dos?\\s+professores/, /resultados?\\s+dos?\\s+professores/, /qual\\s+professor.*melhor\\s+aproveitamento/],
+    keywords: [/desempenho\s+por\s+professor/, /aproveitamento\s+por\s+professor/, /professor\s+com\s+melhor\s+aproveitamento/, /professor\s+com\s+pior\s+aproveitamento/, /comparar\s+professores/, /comparação\s+entre\s+professores/, /ranking\s+dos?\s+professores/, /resultados?\s+dos?\s+professores/, /qual\s+professor.*melhor\s+aproveitamento/],
     async run() {
       const outcomes = await loadTrimestreOutcomes();
       const atribuiveis = outcomes.filter((i) => i.completo && i.professor_id != null && i.professor_nome);
@@ -503,7 +503,7 @@ const METRICS = Object.freeze({
         cards: [
           { label: 'Professores analisados', value: rows.length },
           { label: 'Resultados atribuíveis', value: atribuiveis.length },
-          { label: 'Resultados não atribuíveis', value: outcomes.filter((i) => i.completo && i.professor_id == null).length },
+          { label: 'Resultados não atribuíveis', value: outcomes.filter((i) => i.completo && (!i.professor_id || !i.professor_nome)).length },
         ],
         chart: { type: 'bar', title: 'Taxa de aprovação dos resultados atribuíveis (%)', dataKey: 'valor', nameKey: 'etiqueta',
           data: rows.map((r) => ({ etiqueta: r.etiqueta, valor: r.taxa_aprovacao })) },
