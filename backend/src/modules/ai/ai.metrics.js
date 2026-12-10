@@ -12,7 +12,7 @@ const QUERY_TIMEOUT_MS = 10000;
  */
 async function loadTrimestreOutcomes() {
   const [rows] = await analyticsDb.query({
-    sql: \`SELECT
+    sql: `SELECT
             m.id AS matricula_id, m.aluno_id,
             t.id AS turma_id, t.nome AS turma, t.serie_classe AS classe,
             d.id AS disciplina_id, d.nome AS disciplina,
@@ -42,7 +42,7 @@ async function loadTrimestreOutcomes() {
                      WHEN n.periodo IN ('2PP', '2PT') THEN 2
                      WHEN n.periodo IN ('3PP', '3PT') THEN 3
                    END
-          ORDER BY t.serie_classe, t.nome, d.nome, trimestre\`,
+          ORDER BY t.serie_classe, t.nome, d.nome, trimestre`,
     timeout: QUERY_TIMEOUT_MS,
   });
   return rows.map((row) => {
@@ -384,7 +384,7 @@ const METRICS = Object.freeze({
     keywords: [/distribui[cç][aã]o.*classe/, /alunos?\s+por\s+classe/, /por\s+s[eé]rie/, /quantos\s+alunos\s+por\s+classe/, /matriculados?\s+por\s+classe/],
     async run() {
       const [rows] = await analyticsDb.query({
-        sql: `SELECT CONCAT(t.serie_classe, 'ª classe') AS etiqueta,
+        sql: `SELECT CASE WHEN t.serie_classe = 0 THEN 'Pré-escolar' ELSE CONCAT(t.serie_classe, 'ª classe') END AS etiqueta,
                      COUNT(DISTINCT m.aluno_id) AS valor
               FROM matriculas m
               INNER JOIN turmas t ON t.id = m.turma_id
