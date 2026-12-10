@@ -428,7 +428,7 @@ const METRICS = Object.freeze({
     source: 'notas + matriculas + turmas + disciplinas',
     period: 'definido pela pergunta: trimestre isolado, acumulado até ao trimestre indicado ou ano lectivo',
     chart: 'bar',
-    keywords: [/aproveitamento\s+global/, /aprovados?\s+em\s+todas?\s+as?\s+disciplinas/, /reprovados?\s+em\s+alguma\s+disciplina/, /taxa\s+de\s+aprova/, /percentagem\s+de\s+aprova/, /desempenho\s+por\s+turma/, /aproveitamento\s+por\s+turma/, /comparar\s+turmas/, /compara[cç][aã]o\s+(?:anual|entre\s+turmas)/, /ranking\s+das?\s+turmas/, /aproveitamento\s+anual/, /turmas?.*alunos.*aprovad/, /melhor.*aproveitamento/, /qual\\s+turma.*(?:melhor|pior).*aproveitamento/, /turma.*(?:melhor|pior).*aproveitamento/],
+    keywords: [/aproveitamento\s+global/, /aprovados?\s+em\s+todas?\s+as?\s+disciplinas/, /reprovados?\s+em\s+alguma\s+disciplina/, /taxa\s+de\s+aprova/, /percentagem\s+de\s+aprova/, /desempenho\s+por\s+turma/, /aproveitamento\s+por\s+turma/, /comparar\s+turmas/, /compara[cç][aã]o\s+(?:anual|entre\s+turmas)/, /ranking\s+das?\s+turmas/, /aproveitamento\s+anual/, /turmas?.*alunos.*aprovad/, /melhor.*aproveitamento/, /qual\s+turma.*(?:melhor|pior).*aproveitamento/, /turma.*(?:melhor|pior).*aproveitamento/],
     async run(question = '') {
       const normalized = normalizeQuestion(question);
       let trimestres = [1, 2, 3];
