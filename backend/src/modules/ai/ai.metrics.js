@@ -581,16 +581,19 @@ const METRICS = Object.freeze({
     chart: 'bar',
     keywords: [/resumo\s+executivo/, /indicadores?\s+[uú]teis/, /tend[eê]ncias?/, /panorama/, /vis[aã]o\s+geral/, /vis[aã]o\s+global/, /situa[cç][aã]o\s+geral/, /estado\s+geral\s+do\s+col[eé]gio/, /como\s+est[aá]\s+o\s+col[eé]gio/, /relat[oó]rio\s+de\s+gest[aã]o/, /indicadores\s+da\s+escola/, /balan[cç]o\s+da\s+institui[cç][aã]o/, /faz\s+um\s+resumo\s+da\s+escola/],
     async run() {
+      // mysql2 devolve [rows, fields]. Extraímos a primeira linha
+      // de cada consulta; sem o segundo nível, recebíamos um array e
+      // todos os indicadores eram convertidos incorrectamente em zero.
       const [
-        [alunos],
-        [activos],
-        [professores],
-        [cursos],
-        [turmas],
-        [disciplinas],
-        [matriculas],
-        [inscricoes],
-        [notas],
+        [[alunos]],
+        [[activos]],
+        [[professores]],
+        [[cursos]],
+        [[turmas]],
+        [[disciplinas]],
+        [[matriculas]],
+        [[inscricoes]],
+        [[notas]],
       ] = await Promise.all([
         analyticsDb.query({ sql: 'SELECT COUNT(*) AS total FROM alunos', timeout: QUERY_TIMEOUT_MS }),
         analyticsDb.query({
