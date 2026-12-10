@@ -15,7 +15,7 @@ const METRICS = Object.freeze({
     source: 'alunos',
     period: 'actual (snapshot)',
     chart: null,
-    keywords: [/total\s+de\s+alunos/, /quantos\s+alunos/, /n[uú]mero\s+de\s+alunos/, /alunos\s+existem/, /alunos\s+regist/],
+    keywords: [/total\s+de\s+alunos/, /quantos\s+alunos/, /n[uú]mero\s+de\s+alunos/, /alunos\s+existem/, /alunos\s+regist/, /quantidade\s+de\s+estudantes/, /total\s+de\s+estudantes/, /contagem\s+de\s+alunos/, /universo\s+de\s+alunos/],
     async run() {
       const [rows] = await analyticsDb.query({
         sql: 'SELECT COUNT(*) AS total FROM alunos',
@@ -36,7 +36,7 @@ const METRICS = Object.freeze({
     source: 'alunos + usuarios',
     period: 'actual (snapshot)',
     chart: null,
-    keywords: [/alunos?\s+activ/, /alunos?\s+ativ/, /quantos\s+alunos\s+est[aã]o\s+activ/],
+    keywords: [/alunos?\s+activ/, /alunos?\s+ativ/, /quantos\s+alunos\s+est[aã]o\s+activ/, /estudantes?\s+activ/, /estudantes?\s+ativ/, /contas?\s+activas?\s+dos?\s+alunos/],
     async run() {
       const [rows] = await analyticsDb.query({
         sql: `SELECT COUNT(*) AS total
@@ -60,7 +60,7 @@ const METRICS = Object.freeze({
     source: 'usuarios',
     period: 'actual (snapshot)',
     chart: null,
-    keywords: [/quantos\s+professores/, /total\s+de\s+professores/, /n[uú]mero\s+de\s+professores/],
+    keywords: [/quantos\s+professores/, /total\s+de\s+professores/, /n[uú]mero\s+de\s+professores/, /quantos\s+docentes/, /total\s+de\s+docentes/, /corpo\s+docente/],
     async run() {
       const [rows] = await analyticsDb.query({
         sql: "SELECT COUNT(*) AS total FROM usuarios WHERE role = 'professor'",
@@ -81,7 +81,7 @@ const METRICS = Object.freeze({
     source: 'cursos',
     period: 'actual (snapshot)',
     chart: null,
-    keywords: [/quantos\s+cursos/, /cursos\s+dispon/, /cursos\s+existem/, /total\s+de\s+cursos/],
+    keywords: [/quantos\s+cursos/, /cursos\s+dispon/, /cursos\s+existem/, /total\s+de\s+cursos/, /oferta\s+formativa/, /cursos\s+activos/, /cursos\s+ativos/],
     async run() {
       const [rows] = await analyticsDb.query({
         sql: 'SELECT id, nome FROM cursos WHERE ativo = 1 ORDER BY nome LIMIT 100',
@@ -109,7 +109,7 @@ const METRICS = Object.freeze({
     source: 'disciplinas',
     period: 'actual (snapshot)',
     chart: null,
-    keywords: [/quantas\s+disciplinas/, /disciplinas\s+regist/, /total\s+de\s+disciplinas/],
+    keywords: [/quantas\s+disciplinas/, /disciplinas\s+regist/, /total\s+de\s+disciplinas/, /cadeiras\s+existem/, /total\s+de\s+cadeiras/],
     async run() {
       const [rows] = await analyticsDb.query({
         sql: 'SELECT COUNT(*) AS total FROM disciplinas WHERE ativo = 1',
@@ -130,7 +130,7 @@ const METRICS = Object.freeze({
     source: 'turmas',
     period: 'actual (snapshot)',
     chart: null,
-    keywords: [/quantas\s+turmas/, /turmas\s+existem/, /total\s+de\s+turmas/],
+    keywords: [/quantas\s+turmas/, /turmas\s+existem/, /total\s+de\s+turmas/, /turmas\s+activas/, /turmas\s+ativas/, /quantidade\s+de\s+turmas/],
     async run() {
       const [rows] = await analyticsDb.query({
         sql: 'SELECT COUNT(*) AS total FROM turmas WHERE ativo = 1',
@@ -151,7 +151,7 @@ const METRICS = Object.freeze({
     source: 'matriculas',
     period: 'actual (snapshot)',
     chart: null,
-    keywords: [/matr[ií]culas?\s+activ/, /matr[ií]culas?\s+ativ/, /quantas\s+matr[ií]culas/],
+    keywords: [/matr[ií]culas?\s+activ/, /matr[ií]culas?\s+ativ/, /quantas\s+matr[ií]culas/, /n[uú]mero\s+de\s+matr[ií]culas\s+activas?/, /matriculados?\s+activos?/, /matriculados?\s+ativos?/],
     async run() {
       const [rows] = await analyticsDb.query({
         sql: "SELECT COUNT(*) AS total FROM matriculas WHERE status = 'ativa'",
@@ -172,7 +172,7 @@ const METRICS = Object.freeze({
     source: 'matriculas',
     period: 'actual (snapshot)',
     chart: 'pie',
-    keywords: [/matr[ií]culas?\s+por\s+estado/, /estado\s+das?\s+matr[ií]culas/, /matr[ií]culas?\s+cancelad/, /matr[ií]culas?\s+conclu/],
+    keywords: [/matr[ií]culas?\s+por\s+estado/, /estado\s+das?\s+matr[ií]culas/, /matr[ií]culas?\s+cancelad/, /matr[ií]culas?\s+conclu/, /situa[cç][aã]o\s+das?\s+matr[ií]culas/, /distribui[cç][aã]o\s+das?\s+matr[ií]culas/],
     async run() {
       const [rows] = await analyticsDb.query({
         sql: `SELECT status AS etiqueta, COUNT(*) AS valor
@@ -219,7 +219,7 @@ const METRICS = Object.freeze({
     source: 'inscricoes',
     period: 'actual (snapshot)',
     chart: null,
-    keywords: [/inscri[cç][oõ]es?\s+realiz/, /quantas\s+inscri/, /total\s+de\s+inscri/],
+    keywords: [/inscri[cç][oõ]es?\s+realiz/, /quantas\s+inscri/, /total\s+de\s+inscri/, /n[uú]mero\s+de\s+candidaturas/, /candidaturas?\s+recebid/, /inscri[cç][oõ]es?\s+por\s+estado/],
     async run() {
       const [rows] = await analyticsDb.query({
         sql: `SELECT status AS etiqueta, COUNT(*) AS valor
@@ -260,7 +260,7 @@ const METRICS = Object.freeze({
     source: 'matriculas + turmas + cursos',
     period: 'actual (matrículas activas)',
     chart: 'bar',
-    keywords: [/distribui[cç][aã]o.*curso/, /alunos?\s+por\s+curso/, /curso\s+com\s+mais\s+alunos/],
+    keywords: [/distribui[cç][aã]o.*curso/, /alunos?\s+por\s+curso/, /curso\s+com\s+mais\s+alunos/, /quantos\s+alunos\s+tem\s+cada\s+curso/, /cursos?\s+com\s+mais\s+matriculados?/],
     async run() {
       const [rows] = await analyticsDb.query({
         sql: `SELECT COALESCE(c.nome, 'Sem curso') AS etiqueta,
@@ -312,7 +312,7 @@ const METRICS = Object.freeze({
     source: 'matriculas + turmas',
     period: 'actual (matrículas activas)',
     chart: 'bar',
-    keywords: [/distribui[cç][aã]o.*classe/, /alunos?\s+por\s+classe/, /por\s+s[eé]rie/],
+    keywords: [/distribui[cç][aã]o.*classe/, /alunos?\s+por\s+classe/, /por\s+s[eé]rie/, /quantos\s+alunos\s+por\s+classe/, /matriculados?\s+por\s+classe/],
     async run() {
       const [rows] = await analyticsDb.query({
         sql: `SELECT CONCAT(t.serie_classe, 'ª classe') AS etiqueta,
@@ -361,7 +361,7 @@ const METRICS = Object.freeze({
     source: 'notas + matriculas + turmas',
     period: 'todos os lançamentos disponíveis',
     chart: 'pie',
-    keywords: [/taxa\s+de\s+aprova/, /taxa\s+de\s+reprova/, /percentagem\s+de\s+aprova/, /notas?\s+positivas?/],
+    keywords: [/taxa\s+de\s+aprova/, /taxa\s+de\s+reprova/, /percentagem\s+de\s+aprova/, /notas?\s+positivas?/, /aproveitamento\s+global/, /percentual\s+de\s+notas\s+positivas/, /quantas\s+notas\s+negativas/],
     async run() {
       const [rows] = await analyticsDb.query({
         sql: `SELECT
@@ -418,7 +418,7 @@ const METRICS = Object.freeze({
     source: 'notas + disciplinas',
     period: 'todos os lançamentos disponíveis',
     chart: 'bar',
-    keywords: [/m[eé]dia.*disciplina/, /aproveitamento\s+por\s+disciplina/, /disciplinas?\s+com\s+maior\s+n[uú]mero\s+de\s+negativ/],
+    keywords: [/m[eé]dia.*disciplina/, /aproveitamento\s+por\s+disciplina/, /disciplinas?\s+com\s+maior\s+n[uú]mero\s+de\s+negativ/, /melhor\s+disciplina/, /pior\s+disciplina/, /disciplina\s+com\s+menor\s+m[eé]dia/, /disciplina\s+com\s+maior\s+m[eé]dia/],
     async run() {
       const [rows] = await analyticsDb.query({
         sql: `SELECT d.nome AS etiqueta,
@@ -479,7 +479,7 @@ const METRICS = Object.freeze({
     source: 'faltas + disciplinas',
     period: 'todos os registos disponíveis',
     chart: 'bar',
-    keywords: [/distribui[cç][aã]o\s+das?\s+faltas/, /faltas/, /assiduidade/],
+    keywords: [/distribui[cç][aã]o\s+das?\s+faltas/, /faltas/, /assiduidade/, /disciplina\s+com\s+mais\s+faltas/, /maior\s+absentismo/, /aus[eê]ncias/],
     async run() {
       const [rows] = await analyticsDb.query({
         sql: `SELECT d.nome AS etiqueta, COUNT(*) AS valor
@@ -530,7 +530,7 @@ const METRICS = Object.freeze({
     source: 'notas',
     period: 'todos os lançamentos disponíveis',
     chart: 'line',
-    keywords: [/per[ií]odos?\s+com\s+maior/, /evolu[cç][aã]o.*desempenho/, /actividade\s+acad[eé]mica/, /atividade\s+acad[eé]mica/, /por\s+per[ií]odo/],
+    keywords: [/per[ií]odos?\s+com\s+maior/, /evolu[cç][aã]o.*desempenho/, /actividade\s+acad[eé]mica/, /atividade\s+acad[eé]mica/, /por\s+per[ií]odo/, /evolu[cç][aã]o\s+das?\s+notas/, /desempenho\s+ao\s+longo\s+do\s+ano/],
     async run() {
       const [rows] = await analyticsDb.query({
         sql: `SELECT periodo AS etiqueta,
@@ -579,7 +579,7 @@ const METRICS = Object.freeze({
     source: 'alunos, usuarios, cursos, matriculas, inscricoes, notas',
     period: 'actual (snapshot)',
     chart: 'bar',
-    keywords: [/resumo\s+executivo/, /indicadores?\s+[uú]teis/, /tend[eê]ncias?/, /panorama/, /vis[aã]o\s+geral/],
+    keywords: [/resumo\s+executivo/, /indicadores?\s+[uú]teis/, /tend[eê]ncias?/, /panorama/, /vis[aã]o\s+geral/, /vis[aã]o\s+global/, /situa[cç][aã]o\s+geral/, /estado\s+geral\s+do\s+col[eé]gio/, /como\s+est[aá]\s+o\s+col[eé]gio/, /relat[oó]rio\s+de\s+gest[aã]o/, /indicadores\s+da\s+escola/, /balan[cç]o\s+da\s+institui[cç][aã]o/, /faz\s+um\s+resumo\s+da\s+escola/],
     async run() {
       const [[alunos]] = await analyticsDb.query({
         sql: 'SELECT COUNT(*) AS total FROM alunos',
@@ -640,12 +640,30 @@ function listMetrics() {
   }));
 }
 
+function normalizeQuestion(question) {
+  return String(question || '')
+    .normalize('NFD')
+    .replace(/[\\u0300-\\u036f]/g, '')
+    .toLocaleLowerCase('pt-PT')
+    .replace(/[^a-z0-9\\s]/g, ' ')
+    .replace(/\\s+/g, ' ')
+    .trim();
+}
+
 function matchMetric(question) {
-  const normalized = String(question || '').toLocaleLowerCase('pt-PT');
+  const normalized = normalizeQuestion(question);
+  if (!normalized) return null;
+
   for (const metric of Object.values(METRICS)) {
-    if (metric.keywords.some((pattern) => pattern.test(normalized))) {
-      return metric;
-    }
+    const matched = metric.keywords.some((pattern) => {
+      const normalizedPattern = new RegExp(
+        pattern.source.normalize('NFD').replace(/[\\u0300-\\u036f]/g, ''),
+        pattern.flags.replace('g', '')
+      );
+      return pattern.test(String(question || '').toLocaleLowerCase('pt-PT')) ||
+        normalizedPattern.test(normalized);
+    });
+    if (matched) return metric;
   }
   return null;
 }
