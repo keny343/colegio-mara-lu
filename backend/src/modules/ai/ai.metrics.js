@@ -15,7 +15,7 @@ const METRICS = Object.freeze({
     source: 'alunos',
     period: 'actual (snapshot)',
     chart: null,
-    keywords: [/total\s+de\s+alunos/, /quantos\s+alunos/, /n[uú]mero\s+de\s+alunos/, /alunos\s+existem/, /alunos\s+regist/, /quantidade\s+de\s+estudantes/, /total\s+de\s+estudantes/, /contagem\s+de\s+alunos/, /universo\s+de\s+alunos/],
+    keywords: [/total\s+de\s+alunos/, /quantos\s+alunos/, /n[uú]mero\s+de\s+alunos/, /alunos\s+existem/, /alunos\s+regist/, /quantidade\s+de\s+estudantes/, /total\s+de\s+estudantes/, /quantos\s+estudantes/, /quantas\s+pessoas\s+estudam/, /contagem\s+de\s+alunos/, /universo\s+de\s+alunos/],
     async run() {
       const [rows] = await analyticsDb.query({
         sql: 'SELECT COUNT(*) AS total FROM alunos',
@@ -418,7 +418,7 @@ const METRICS = Object.freeze({
     source: 'notas + disciplinas',
     period: 'todos os lançamentos disponíveis',
     chart: 'bar',
-    keywords: [/m[eé]dia.*disciplina/, /aproveitamento\s+por\s+disciplina/, /disciplinas?\s+com\s+maior\s+n[uú]mero\s+de\s+negativ/, /melhor\s+disciplina/, /pior\s+disciplina/, /disciplina\s+com\s+menor\s+m[eé]dia/, /disciplina\s+com\s+maior\s+m[eé]dia/],
+    keywords: [/m[eé]dia.*disciplina/, /aproveitamento\s+por\s+disciplina/, /disciplinas?\s+com\s+maior\s+n[uú]mero\s+de\s+negativ/, /melhor\s+disciplina/, /pior\s+disciplina/, /disciplina\s+com\s+menor\s+m[eé]dia/, /disciplina\s+com\s+maior\s+m[eé]dia/, /m[eé]dia.*cadeira/, /cadeira.*m[eé]dia/, /cadeira.*mais\s+baixa/, /cadeira.*pior/],
     async run() {
       const [rows] = await analyticsDb.query({
         sql: `SELECT d.nome AS etiqueta,
