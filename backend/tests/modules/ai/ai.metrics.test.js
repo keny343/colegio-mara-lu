@@ -12,6 +12,11 @@ describe('AI metrics catalogue', () => {
     expect(aiMetrics.matchMetric('Qual é a taxa de aprovação?')?.id).toBe('taxa_notas_positivas');
     expect(aiMetrics.matchMetric('Qual é o resumo executivo?')?.id).toBe('resumo_executivo');
     expect(aiMetrics.matchMetric('Qual é a cor do céu?')).toBeNull();
+    expect(aiMetrics.matchMetric('Faz um panorama geral da escola')?.id).toBe('resumo_executivo');
+    expect(aiMetrics.matchMetric('Como está o colegio?')?.id).toBe('resumo_executivo');
+    expect(aiMetrics.matchMetric('Quantos estudantes temos?')?.id).toBe('total_alunos');
+    expect(aiMetrics.matchMetric('Qual cadeira tem a média mais baixa?')?.id).toBe('media_por_disciplina');
+    expect(aiMetrics.matchMetric('Qual a situacao das matriculas?')?.id).toBe('matriculas_por_estado');
   });
 
   test('lista definições claras para cada indicador', () => {
