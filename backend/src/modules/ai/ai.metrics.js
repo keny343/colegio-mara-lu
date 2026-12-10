@@ -396,6 +396,14 @@ const METRICS = Object.freeze({
         valor: Number(row.aproveitamento_percentual) || 0,
       }));
       return {
+        cards: rows.length
+          ? [
+              { label: 'Turmas analisadas', value: rows.length },
+              { label: 'Melhor turma', value: String(rows[0].etiqueta) },
+              { label: 'Melhor aproveitamento (%)', value: Number(rows[0].aproveitamento_percentual) || 0 },
+              { label: 'Menor aproveitamento (%)', value: Number(rows[rows.length - 1].aproveitamento_percentual) || 0 },
+            ]
+          : [],
         chart: {
           type: 'bar',
           title: 'Aproveitamento percentual por turma',
@@ -468,6 +476,13 @@ const METRICS = Object.freeze({
         timeout: QUERY_TIMEOUT_MS,
       });
       return {
+        cards: rows.length
+          ? [
+              { label: 'Professores analisados', value: rows.length },
+              { label: 'Maior aproveitamento (%)', value: Number(rows[0].aproveitamento_percentual) || 0 },
+              { label: 'Menor aproveitamento (%)', value: Number(rows[rows.length - 1].aproveitamento_percentual) || 0 },
+            ]
+          : [],
         chart: {
           type: 'bar',
           title: 'Aproveitamento percentual por professor',
