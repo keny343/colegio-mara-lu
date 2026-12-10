@@ -266,7 +266,7 @@ async function reply({ message, history, userId = null }) {
 
   let payload;
   try {
-    payload = await aiMetrics.runMetric(matched.id);
+    payload = await aiMetrics.runMetric(matched.id, cleanMessage);
   } catch (error) {
     console.error('[AI bi] Erro técnico na consulta analítica:', {
       metricId: matched.id,
