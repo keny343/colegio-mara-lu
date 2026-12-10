@@ -888,7 +888,7 @@ function matchMetric(question) {
   return null;
 }
 
-async function runMetric(metricId) {
+async function runMetric(metricId, question = '') {
   const metric = METRICS[metricId];
   if (!metric) {
     const error = new Error('Indicador não suportado.');
