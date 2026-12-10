@@ -579,7 +579,7 @@ const METRICS = Object.freeze({
     source: 'alunos, usuarios, cursos, turmas, disciplinas, matriculas, inscricoes, notas',
     period: 'actual (snapshot) e todos os lançamentos de notas disponíveis',
     chart: 'bar',
-    keywords: [/resumo\\s+executivo/, /indicadores?\\s+[uú]teis/, /tend[eê]ncias?/, /panorama/, /vis[aã]o\\s+geral/, /vis[aã]o\\s+global/, /situa[cç][aã]o\\s+geral/, /estado\\s+geral\\s+do\\s+col[eé]gio/, /como\\s+est[aá]\\s+o\\s+col[eé]gio/, /relat[oó]rio\\s+de\\s+gest[aã]o/, /indicadores\\s+da\\s+escola/, /balan[cç]o\\s+da\\s+institui[cç][aã]o/, /faz\\s+um\\s+resumo\\s+da\\s+escola/],
+    keywords: [/resumo\s+executivo/, /indicadores?\s+[uú]teis/, /tend[eê]ncias?/, /panorama/, /vis[aã]o\s+geral/, /vis[aã]o\s+global/, /situa[cç][aã]o\s+geral/, /estado\s+geral\s+do\s+col[eé]gio/, /como\s+est[aá]\s+o\s+col[eé]gio/, /relat[oó]rio\s+de\s+gest[aã]o/, /indicadores\s+da\s+escola/, /balan[cç]o\s+da\s+institui[cç][aã]o/, /faz\s+um\s+resumo\s+da\s+escola/],
     async run() {
       const [
         [alunos],
@@ -675,10 +675,10 @@ function listMetrics() {
 function normalizeQuestion(question) {
   return String(question || '')
     .normalize('NFD')
-    .replace(/[\\u0300-\\u036f]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLocaleLowerCase('pt-PT')
-    .replace(/[^a-z0-9\\s]/g, ' ')
-    .replace(/\\s+/g, ' ')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
@@ -689,7 +689,7 @@ function matchMetric(question) {
   for (const metric of Object.values(METRICS)) {
     const matched = metric.keywords.some((pattern) => {
       const normalizedPattern = new RegExp(
-        pattern.source.normalize('NFD').replace(/[\\u0300-\\u036f]/g, ''),
+        pattern.source.normalize('NFD').replace(/[\u0300-\u036f]/g, ''),
         pattern.flags.replace('g', '')
       );
       return pattern.test(String(question || '').toLocaleLowerCase('pt-PT')) ||
