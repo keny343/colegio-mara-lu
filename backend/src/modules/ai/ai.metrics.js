@@ -655,7 +655,7 @@ const METRICS = Object.freeze({
           data,
         },
         rows: data,
-        insufficientData: totalNotas === 0,
+        insufficientData: false,
       };
     },
   }
