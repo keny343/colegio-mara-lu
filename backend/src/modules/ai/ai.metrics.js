@@ -574,59 +574,91 @@ const METRICS = Object.freeze({
   resumo_executivo: {
     id: 'resumo_executivo',
     name: 'Resumo executivo',
-    description: 'Conjunto de indicadores-chave para a direcção.',
-    formula: 'Agregação de contagens principais',
-    source: 'alunos, usuarios, cursos, matriculas, inscricoes, notas',
-    period: 'actual (snapshot)',
+    description: 'Indicadores-chave da instituição, incluindo estrutura escolar, matrículas e aproveitamento dos lançamentos de notas.',
+    formula: 'Contagens de alunos, professores, cursos, turmas, disciplinas, matrículas e inscrições; notas positivas / total de lançamentos',
+    source: 'alunos, usuarios, cursos, turmas, disciplinas, matriculas, inscricoes, notas',
+    period: 'actual (snapshot) e todos os lançamentos de notas disponíveis',
     chart: 'bar',
-    keywords: [/resumo\s+executivo/, /indicadores?\s+[uú]teis/, /tend[eê]ncias?/, /panorama/, /vis[aã]o\s+geral/, /vis[aã]o\s+global/, /situa[cç][aã]o\s+geral/, /estado\s+geral\s+do\s+col[eé]gio/, /como\s+est[aá]\s+o\s+col[eé]gio/, /relat[oó]rio\s+de\s+gest[aã]o/, /indicadores\s+da\s+escola/, /balan[cç]o\s+da\s+institui[cç][aã]o/, /faz\s+um\s+resumo\s+da\s+escola/],
+    keywords: [/resumo\\s+executivo/, /indicadores?\\s+[uú]teis/, /tend[eê]ncias?/, /panorama/, /vis[aã]o\\s+geral/, /vis[aã]o\\s+global/, /situa[cç][aã]o\\s+geral/, /estado\\s+geral\\s+do\\s+col[eé]gio/, /como\\s+est[aá]\\s+o\\s+col[eé]gio/, /relat[oó]rio\\s+de\\s+gest[aã]o/, /indicadores\\s+da\\s+escola/, /balan[cç]o\\s+da\\s+institui[cç][aã]o/, /faz\\s+um\\s+resumo\\s+da\\s+escola/],
     async run() {
-      const [[alunos]] = await analyticsDb.query({
-        sql: 'SELECT COUNT(*) AS total FROM alunos',
-        timeout: QUERY_TIMEOUT_MS,
-      });
-      const [[activos]] = await analyticsDb.query({
-        sql: `SELECT COUNT(*) AS total FROM alunos a
-              INNER JOIN usuarios u ON u.id = a.usuario_id WHERE u.ativo = 1`,
-        timeout: QUERY_TIMEOUT_MS,
-      });
-      const [[professores]] = await analyticsDb.query({
-        sql: "SELECT COUNT(*) AS total FROM usuarios WHERE role = 'professor'",
-        timeout: QUERY_TIMEOUT_MS,
-      });
-      const [[cursos]] = await analyticsDb.query({
-        sql: 'SELECT COUNT(*) AS total FROM cursos WHERE ativo = 1',
-        timeout: QUERY_TIMEOUT_MS,
-      });
-      const [[matriculas]] = await analyticsDb.query({
-        sql: "SELECT COUNT(*) AS total FROM matriculas WHERE status = 'ativa'",
-        timeout: QUERY_TIMEOUT_MS,
-      });
-      const [[inscricoes]] = await analyticsDb.query({
-        sql: 'SELECT COUNT(*) AS total FROM inscricoes',
-        timeout: QUERY_TIMEOUT_MS,
-      });
+      const [
+        [alunos],
+        [activos],
+        [professores],
+        [cursos],
+        [turmas],
+        [disciplinas],
+        [matriculas],
+        [inscricoes],
+        [notas],
+      ] = await Promise.all([
+        analyticsDb.query({ sql: 'SELECT COUNT(*) AS total FROM alunos', timeout: QUERY_TIMEOUT_MS }),
+        analyticsDb.query({
+          sql: `SELECT COUNT(*) AS total FROM alunos a
+                INNER JOIN usuarios u ON u.id = a.usuario_id WHERE u.ativo = 1`,
+          timeout: QUERY_TIMEOUT_MS,
+        }),
+        analyticsDb.query({ sql: "SELECT COUNT(*) AS total FROM usuarios WHERE role = 'professor'", timeout: QUERY_TIMEOUT_MS }),
+        analyticsDb.query({ sql: 'SELECT COUNT(*) AS total FROM cursos WHERE ativo = 1', timeout: QUERY_TIMEOUT_MS }),
+        analyticsDb.query({ sql: 'SELECT COUNT(*) AS total FROM turmas WHERE ativo = 1', timeout: QUERY_TIMEOUT_MS }),
+        analyticsDb.query({ sql: 'SELECT COUNT(*) AS total FROM disciplinas WHERE ativo = 1', timeout: QUERY_TIMEOUT_MS }),
+        analyticsDb.query({ sql: "SELECT COUNT(*) AS total FROM matriculas WHERE status = 'ativa'", timeout: QUERY_TIMEOUT_MS }),
+        analyticsDb.query({ sql: 'SELECT COUNT(*) AS total FROM inscricoes', timeout: QUERY_TIMEOUT_MS }),
+        analyticsDb.query({
+          sql: `SELECT COUNT(*) AS total,
+                       SUM(
+                         CASE
+                           WHEN t.serie_classe BETWEEN 1 AND 6 AND n.nota >= 5 THEN 1
+                           WHEN t.serie_classe BETWEEN 7 AND 13 AND n.nota >= 10 THEN 1
+                           ELSE 0
+                         END
+                       ) AS positivas
+                FROM notas n
+                INNER JOIN matriculas m ON m.id = n.matricula_id
+                INNER JOIN turmas t ON t.id = m.turma_id`,
+          timeout: QUERY_TIMEOUT_MS,
+        }),
+      ]);
+
+      const totalNotas = Number(notas?.total) || 0;
+      const notasPositivas = Number(notas?.positivas) || 0;
+      const taxaNotasPositivas = totalNotas > 0
+        ? Math.round((notasPositivas / totalNotas) * 1000) / 10
+        : null;
+
       const data = [
         { etiqueta: 'Alunos registados', valor: Number(alunos?.total) || 0 },
         { etiqueta: 'Alunos activos', valor: Number(activos?.total) || 0 },
         { etiqueta: 'Professores', valor: Number(professores?.total) || 0 },
         { etiqueta: 'Cursos activos', valor: Number(cursos?.total) || 0 },
+        { etiqueta: 'Turmas activas', valor: Number(turmas?.total) || 0 },
+        { etiqueta: 'Disciplinas activas', valor: Number(disciplinas?.total) || 0 },
         { etiqueta: 'Matrículas activas', valor: Number(matriculas?.total) || 0 },
         { etiqueta: 'Inscrições', valor: Number(inscricoes?.total) || 0 },
       ];
+
       return {
-        cards: data.map((item) => ({ label: item.etiqueta, value: item.valor })),
+        cards: [
+          ...data.map((item) => ({ label: item.etiqueta, value: item.valor })),
+          { label: 'Lançamentos de notas', value: totalNotas },
+          { label: 'Notas positivas', value: notasPositivas },
+          {
+            label: 'Taxa de notas positivas (%)',
+            value: taxaNotasPositivas == null ? 'Sem dados' : taxaNotasPositivas,
+          },
+        ],
         chart: {
           type: 'bar',
-          title: 'Indicadores-chave',
+          title: 'Indicadores estruturais da instituição',
           dataKey: 'valor',
           nameKey: 'etiqueta',
           data,
         },
         rows: data,
+        insufficientData: totalNotas === 0,
       };
     },
-  },
+  }
 });
 
 function listMetrics() {
