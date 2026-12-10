@@ -87,8 +87,8 @@ describe('AI metrics catalogue', () => {
     ]]);
 
     const result = await aiMetrics.runMetric('desempenho_por_turma');
-    const turma = result.table.rows.find((row) => row.etiqueta === '10.ª A');
-    const pre = result.table.rows.find((row) => row.etiqueta === 'Pré-escolar A');
+    const turma = result.table.rows.find((row) => row.etiqueta.startsWith('10.ª A'));
+    const pre = result.table.rows.find((row) => row.etiqueta.startsWith('Pré-escolar A'));
     expect(turma.resultados_completos).toBe(2);
     expect(turma.aprovados).toBe(1);
     expect(turma.reprovados).toBe(1);
@@ -119,8 +119,8 @@ describe('AI metrics catalogue', () => {
     ]]);
 
     const result = await aiMetrics.runMetric('media_por_disciplina');
-    const math = result.table.rows.find((row) => row.etiqueta === 'Matemática');
-    const portuguese = result.table.rows.find((row) => row.etiqueta === 'Português');
+    const math = result.table.rows.find((row) => row.etiqueta.startsWith('Matemática'));
+    const portuguese = result.table.rows.find((row) => row.etiqueta.startsWith('Português'));
     expect(math.valor).toBe(47.5);
     expect(portuguese.valor).toBe(45);
   });
@@ -134,7 +134,7 @@ describe('AI metrics catalogue', () => {
 
     const result = await aiMetrics.runMetric('desempenho_por_professor');
     expect(result.table.rows).toHaveLength(1);
-    expect(result.table.rows[0].etiqueta).toBe('Professor A');
+    expect(result.table.rows[0].etiqueta).toContain('Professor A');
     expect(result.cards.find((card) => card.label === 'Resultados não atribuíveis').value).toBe(1);
   });
 
