@@ -31,6 +31,28 @@ describe('AI metrics catalogue', () => {
     }
   });
 
+  test('inclui estrutura escolar e aproveitamento no resumo executivo', async () => {
+    jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(true);
+    jest.spyOn(analyticsDb, 'query')
+      .mockResolvedValueOnce([[{ total: 3003 }]])
+      .mockResolvedValueOnce([[{ total: 2900 }]])
+      .mockResolvedValueOnce([[{ total: 20 }]])
+      .mockResolvedValueOnce([[{ total: 3 }]])
+      .mockResolvedValueOnce([[{ total: 10 }]])
+      .mockResolvedValueOnce([[{ total: 29 }]])
+      .mockResolvedValueOnce([[{ total: 2800 }]])
+      .mockResolvedValueOnce([[{ total: 3003 }]])
+      .mockResolvedValueOnce([[{ total: 1000, positivas: 720 }]]);
+
+    const result = await aiMetrics.runMetric('resumo_executivo');
+
+    expect(result.cards.find((card) => card.label === 'Turmas activas').value).toBe(10);
+    expect(result.cards.find((card) => card.label === 'Taxa de notas positivas (%)').value).toBe(72);
+    expect(result.cards.find((card) => card.label === 'Lançamentos de notas').value).toBe(1000);
+    expect(result.chart.data).toHaveLength(8);
+    expect(analyticsDb.query).toHaveBeenCalledTimes(9);
+  });
+
   test('falha de forma controlada sem ligação analítica', async () => {
     jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(false);
     await expect(aiMetrics.runMetric('total_alunos')).rejects.toMatchObject({
