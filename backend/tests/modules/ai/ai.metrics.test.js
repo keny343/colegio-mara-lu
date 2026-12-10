@@ -26,7 +26,7 @@ describe('AI metrics catalogue', () => {
   test('identifica indicadores a partir de perguntas em linguagem natural', () => {
     expect(aiMetrics.matchMetric('Quantos alunos existem?')?.id).toBe('total_alunos');
     expect(aiMetrics.matchMetric('Como estão distribuídos os alunos por curso?')?.id).toBe('alunos_por_curso');
-    expect(aiMetrics.matchMetric('Qual é a taxa de aprovação?')?.id).toBe('taxa_notas_positivas');
+    expect(aiMetrics.matchMetric('Qual é a taxa de aprovação?')?.id).toBe('aproveitamento_global');
     expect(aiMetrics.matchMetric('Qual é o resumo executivo?')?.id).toBe('resumo_executivo');
     expect(aiMetrics.matchMetric('Qual é a cor do céu?')).toBeNull();
     expect(aiMetrics.matchMetric('Faz um panorama geral da escola')?.id).toBe('resumo_executivo');
