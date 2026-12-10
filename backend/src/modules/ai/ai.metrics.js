@@ -433,8 +433,10 @@ const METRICS = Object.freeze({
       const outcomes = await loadTrimestreOutcomes();
       const groups = new Map();
       for (const item of outcomes) {
-        if (!groups.has(item.turma_id)) groups.set(item.turma_id, {
-          turma_id: Number(item.turma_id), etiqueta: item.turma, classe: item.classe,
+        const groupKey = `${item.turma_id}:${item.trimestre}`;
+        if (!groups.has(groupKey)) groups.set(groupKey, {
+          turma_id: Number(item.turma_id), trimestre: item.trimestre,
+          etiqueta: `${item.turma} — ${item.trimestre}.º trimestre`, classe: item.classe,
           resultados_completos: 0, incompletos: 0, aprovados: 0, reprovados: 0, soma_percentual: 0,
         });
         const g = groups.get(groupKey);
@@ -477,14 +479,16 @@ const METRICS = Object.freeze({
     source: 'notas + usuarios + matriculas + turmas + disciplinas',
     period: 'resultados completos atribuíveis ao mesmo professor',
     chart: 'bar',
-    keywords: [/desempenho\s+por\s+professor/, /aproveitamento\s+por\s+professor/, /professor\s+com\s+melhor\s+aproveitamento/, /professor\s+com\s+pior\s+aproveitamento/, /comparar\s+professores/, /comparação\s+entre\s+professores/, /ranking\s+dos?\\s+professores/, /resultados?\s+dos?\s+professores/, /qual\s+professor.*melhor\s+aproveitamento/],
+    keywords: [/desempenho\\s+por\\s+professor/, /aproveitamento\\s+por\\s+professor/, /professor\\s+com\\s+melhor\\s+aproveitamento/, /professor\\s+com\\s+pior\\s+aproveitamento/, /comparar\\s+professores/, /compara[cç][aã]o\\s+entre\\s+professores/, /ranking\\s+dos?\\s+professores/, /resultados?\\s+dos?\\s+professores/, /qual\\s+professor.*melhor\\s+aproveitamento/],
     async run() {
       const outcomes = await loadTrimestreOutcomes();
       const atribuiveis = outcomes.filter((i) => i.completo && i.professor_id != null && i.professor_nome);
       const grupos = new Map();
       for (const item of atribuiveis) {
-        if (!grupos.has(item.professor_id)) grupos.set(item.professor_id, {
-          professor_id: item.professor_id, etiqueta: item.professor_nome,
+        const groupKey = `${item.professor_id}:${item.trimestre}`;
+        if (!grupos.has(groupKey)) grupos.set(groupKey, {
+          professor_id: item.professor_id, trimestre: item.trimestre,
+          etiqueta: `${item.professor_nome} — ${item.trimestre}.º trimestre`,
           resultados_completos: 0, aprovados: 0, reprovados: 0, soma_percentual: 0,
         });
         const g = grupos.get(groupKey);
@@ -558,8 +562,10 @@ const METRICS = Object.freeze({
       const outcomes = (await loadTrimestreOutcomes()).filter((i) => i.completo);
       const groups = new Map();
       for (const item of outcomes) {
-        if (!groups.has(item.disciplina_id)) groups.set(item.disciplina_id, {
-          disciplina_id: Number(item.disciplina_id), etiqueta: item.disciplina,
+        const groupKey = `${item.disciplina_id}:${item.trimestre}`;
+        if (!groups.has(groupKey)) groups.set(groupKey, {
+          disciplina_id: Number(item.disciplina_id), trimestre: item.trimestre,
+          etiqueta: `${item.disciplina} — ${item.trimestre}.º trimestre`,
           resultados: 0, aprovados: 0, reprovados: 0, soma_percentual: 0,
         });
         const g = groups.get(groupKey);
