@@ -9,6 +9,7 @@ const {
   getConversation,
   createConversation,
   deleteConversation,
+  getBiDiagnostics,
 } = require('./ai.controller');
 
 const router = express.Router();
@@ -29,6 +30,9 @@ const aiLimiter = rateLimit({
     });
   },
 });
+
+// Diagnóstico da ligação analítica BI: apenas administradores.
+router.get('/bi/diagnostics', requireAssistant('bi'), aiLimiter, getBiDiagnostics);
 
 // Consulta do orçamento: apenas administradores.
 router.get('/usage', adminMiddleware, getUsage);
