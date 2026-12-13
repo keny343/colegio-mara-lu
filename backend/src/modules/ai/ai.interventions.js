@@ -57,9 +57,9 @@ function stableSnapshotPayload(trimestre, excludedTurmas, groups) {
 async function assertSchemaReady(executor) {
   const placeholders = REQUIRED_TABLES.map(() => '?').join(', ');
   const [rows] = await executor.query(
-    \`SELECT TABLE_NAME AS tableName
+    `SELECT TABLE_NAME AS tableName
      FROM information_schema.TABLES
-     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (\${placeholders})\`,
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (${placeholders})`,
     REQUIRED_TABLES
   );
   const present = new Set(rows.map((row) => row.tableName));
@@ -78,7 +78,7 @@ async function buildSnapshot(executor, quarterValue) {
   const codes = QUARTER_CODES[trimestre];
 
   const [rows] = await executor.query(
-    \`SELECT
+    `SELECT
        t.id AS turma_id,
        t.nome AS turma,
        t.serie_classe AS classe,
@@ -122,12 +122,12 @@ async function buildSnapshot(executor, quarterValue) {
        AND t.curso_id IS NOT NULL
      GROUP BY t.id, t.nome, t.serie_classe, c.nome, d.id, d.nome,
               pa.professor_count, pa.professor_id, pa.professor_nome
-     ORDER BY t.serie_classe, t.nome, d.nome\`,
+     ORDER BY t.serie_classe, t.nome, d.nome`,
     [codes.partial, codes.term, codes.partial, codes.term]
   );
 
   const [excludedRows] = await executor.query(
-    \`SELECT COUNT(DISTINCT t.id) AS total
+    `SELECT COUNT(DISTINCT t.id) AS total
      FROM turmas t
      INNER JOIN matriculas m ON m.turma_id = t.id
        AND m.status = 'ativa' AND m.ano_letivo = t.ano_letivo
@@ -141,7 +141,7 @@ async function buildSnapshot(executor, quarterValue) {
              AND t.serie_classe BETWEEN COALESCE(d.serie_min, 0) AND COALESCE(d.serie_max, 13)
              AND (d.curso_id = t.curso_id OR d.curso_id IS NULL)
          )
-       )\`
+       )`
   );
 
   const groups = [];
@@ -156,7 +156,7 @@ async function buildSnapshot(executor, quarterValue) {
       turma_id: Number(row.turma_id),
       turma: row.turma,
       classe: Number(row.classe),
-      classe_label: Number(row.classe) === 0 ? 'Pré-escolar' : \`\${Number(row.classe)}.ª classe\`,
+      classe_label: Number(row.classe) === 0 ? 'Pré-escolar' : `${Number(row.classe)}.ª classe`,
       curso: row.curso || null,
       disciplina_id: Number(row.disciplina_id),
       disciplina: row.disciplina,
@@ -198,7 +198,7 @@ async function buildSnapshot(executor, quarterValue) {
 
   if (groups.length > MAX_TASKS_PER_PLAN) {
     throw createError(
-      \`O plano excede o limite de segurança de \${MAX_TASKS_PER_PLAN} tarefas. Restrinja a análise ou divida-a por trimestre.\`,
+      `O plano excede o limite de segurança de ${MAX_TASKS_PER_PLAN} tarefas. Restrinja a análise ou divida-a por trimestre.`,
       422,
       'AI_INTERVENTION_TOO_MANY_TASKS'
     );
@@ -273,19 +273,19 @@ function createService({ db = database, uuid = crypto.randomUUID } = {}) {
 
   async function writeAudit(executor, { planId, actorId, action, details, requestId }) {
     await executor.query(
-      \`INSERT INTO ai_intervention_audit
+      `INSERT INTO ai_intervention_audit
        (plan_id, actor_id, action, details_json, request_id)
-       VALUES (?, ?, ?, ?, ?)\`,
+       VALUES (?, ?, ?, ?, ?)`,
       [planId, actorId, action, JSON.stringify(details || {}), requestId || null]
     );
   }
 
   async function readPlan(executor, planId, lock = false) {
     const [rows] = await executor.query(
-      \`SELECT id, type, status, trimestre, created_by, approved_by,
+      `SELECT id, type, status, trimestre, created_by, approved_by,
               snapshot_hash, snapshot_json, preview_json, summary_json,
               verification_json, created_at, approved_at, executed_at, verified_at
-       FROM ai_intervention_plans WHERE id = ? LIMIT 1\${lock ? ' FOR UPDATE' : ''}\`,
+       FROM ai_intervention_plans WHERE id = ? LIMIT 1${lock ? ' FOR UPDATE' : ''}`,
       [planId]
     );
     if (!rows[0]) throw createError('Plano de intervenção não encontrado.', 404, 'AI_INTERVENTION_NOT_FOUND');
@@ -296,7 +296,7 @@ function createService({ db = database, uuid = crypto.randomUUID } = {}) {
     await assertSchemaReady(db);
     const plan = await readPlan(db, planId);
     const [tasks] = await db.query(
-      \`SELECT task.id, task.turma_id, t.nome AS turma, t.serie_classe AS classe,
+      `SELECT task.id, task.turma_id, t.nome AS turma, t.serie_classe AS classe,
               task.disciplina_id, d.nome AS disciplina, task.trimestre,
               task.periodo_code, task.professor_id, u.nome AS professor,
               task.professor_count, task.initial_pending_students,
@@ -307,12 +307,12 @@ function createService({ db = database, uuid = crypto.randomUUID } = {}) {
        LEFT JOIN disciplinas d ON d.id = task.disciplina_id
        LEFT JOIN usuarios u ON u.id = task.professor_id
        WHERE task.plan_id = ?
-       ORDER BY task.turma_id, task.disciplina_id, task.periodo_code\`,
+       ORDER BY task.turma_id, task.disciplina_id, task.periodo_code`,
       [planId]
     );
     const [audit] = await db.query(
-      \`SELECT id, actor_id, action, details_json, request_id, created_at
-       FROM ai_intervention_audit WHERE plan_id = ? ORDER BY created_at, id\`,
+      `SELECT id, actor_id, action, details_json, request_id, created_at
+       FROM ai_intervention_audit WHERE plan_id = ? ORDER BY created_at, id`,
       [planId]
     );
     return {
@@ -341,10 +341,10 @@ function createService({ db = database, uuid = crypto.randomUUID } = {}) {
     await assertSchemaReady(db);
     const limit = Math.min(50, Math.max(1, Number.parseInt(limitValue, 10) || 20));
     const [rows] = await db.query(
-      \`SELECT id, type, status, trimestre, created_by, approved_by,
+      `SELECT id, type, status, trimestre, created_by, approved_by,
               snapshot_hash, snapshot_json, preview_json, summary_json,
               verification_json, created_at, approved_at, executed_at, verified_at
-       FROM ai_intervention_plans ORDER BY created_at DESC LIMIT ?\`,
+       FROM ai_intervention_plans ORDER BY created_at DESC LIMIT ?`,
       [limit]
     );
     return rows.map((row) => publicPlan(row, false));
@@ -360,10 +360,10 @@ function createService({ db = database, uuid = crypto.randomUUID } = {}) {
     const planId = uuid();
     await withTransaction(async (connection) => {
       await connection.query(
-        \`INSERT INTO ai_intervention_plans
+        `INSERT INTO ai_intervention_plans
          (id, type, status, trimestre, created_by, snapshot_hash,
           snapshot_json, preview_json, summary_json, request_id)
-         VALUES (?, 'missing_assessments', 'pending_approval', ?, ?, ?, ?, ?, ?, ?)\`,
+         VALUES (?, 'missing_assessments', 'pending_approval', ?, ?, ?, ?, ?, ?, ?)`,
         [
           planId,
           snapshot.trimestre,
@@ -398,9 +398,9 @@ function createService({ db = database, uuid = crypto.randomUUID } = {}) {
         throw createError('Este plano já não está pendente de autorização.', 409, 'AI_INTERVENTION_INVALID_STATE');
       }
       await connection.query(
-        \`UPDATE ai_intervention_plans
+        `UPDATE ai_intervention_plans
          SET status = 'approved', approved_by = ?, approved_at = CURRENT_TIMESTAMP
-         WHERE id = ? AND status = 'pending_approval'\`,
+         WHERE id = ? AND status = 'pending_approval'`,
         [actorId, planId]
       );
       await writeAudit(connection, {
@@ -425,9 +425,9 @@ function createService({ db = database, uuid = crypto.randomUUID } = {}) {
         throw createError('Só é possível rejeitar planos ainda pendentes de autorização.', 409, 'AI_INTERVENTION_INVALID_STATE');
       }
       await connection.query(
-        \`UPDATE ai_intervention_plans
+        `UPDATE ai_intervention_plans
          SET status = 'rejected'
-         WHERE id = ? AND status = 'pending_approval'\`,
+         WHERE id = ? AND status = 'pending_approval'`,
         [planId]
       );
       await writeAudit(connection, {
@@ -455,7 +455,7 @@ function createService({ db = database, uuid = crypto.randomUUID } = {}) {
       const snapshot = await buildSnapshot(connection, plan.trimestre);
       if (snapshot.snapshotHash !== plan.snapshot_hash) {
         await connection.query(
-          \`UPDATE ai_intervention_plans SET status = 'stale' WHERE id = ? AND status = 'approved'\`,
+          `UPDATE ai_intervention_plans SET status = 'stale' WHERE id = ? AND status = 'approved'`,
           [planId]
         );
         await writeAudit(connection, {
@@ -485,20 +485,20 @@ function createService({ db = database, uuid = crypto.randomUUID } = {}) {
       for (const [teacherId, teacherGroups] of tasksByTeacher.entries()) {
         const pendingCount = teacherGroups.reduce((sum, group) => sum + Number(group.pending_students || 0), 0);
         const lines = teacherGroups.slice(0, 20).map((group) =>
-          \`• \${group.turma} / \${group.disciplina}: \${group.periodo_code} (\${group.pending_students} registos)\`
+          `• ${group.turma} / ${group.disciplina}: ${group.periodo_code} (${group.pending_students} registos)`
         );
-        if (teacherGroups.length > 20) lines.push(\`• Mais \${teacherGroups.length - 20} grupos no painel administrativo.\`);
+        if (teacherGroups.length > 20) lines.push(`• Mais ${teacherGroups.length - 20} grupos no painel administrativo.`);
         const message = [
-          \`Foi preparada uma tarefa de regularização das avaliações do \${plan.trimestre}.º trimestre.\`,
-          \`\${pendingCount} registos de avaliação estão em falta nas turmas e disciplinas atribuídas a si.\`,
+          `Foi preparada uma tarefa de regularização das avaliações do ${plan.trimestre}.º trimestre.`,
+          `${pendingCount} registos de avaliação estão em falta nas turmas e disciplinas atribuídas a si.`,
           ...lines,
           'Consulte as pautas e registe apenas avaliações efectivamente realizadas. A IA não preenche nem altera notas.',
         ].join('\n');
 
         const [notification] = await connection.query(
-          \`INSERT INTO notificacoes (usuario_id, remetente_id, titulo, mensagem, tipo)
-           VALUES (?, ?, ?, ?, 'ai_intervention')\`,
-          [teacherId, actorId, \`Regularização de avaliações — \${plan.trimestre}.º trimestre\`, message]
+          `INSERT INTO notificacoes (usuario_id, remetente_id, titulo, mensagem, tipo)
+           VALUES (?, ?, ?, ?, 'ai_intervention')`,
+          [teacherId, actorId, `Regularização de avaliações — ${plan.trimestre}.º trimestre`, message]
         );
         notificationByTeacher.set(teacherId, Number(notification.insertId));
       }
@@ -521,19 +521,19 @@ function createService({ db = database, uuid = crypto.randomUUID } = {}) {
       });
       if (values.length) {
         await connection.query(
-          \`INSERT INTO ai_intervention_tasks
+          `INSERT INTO ai_intervention_tasks
            (plan_id, turma_id, disciplina_id, trimestre, periodo_code, professor_id,
             professor_count, initial_pending_students, pending_students, status, notification_id)
-           VALUES ?\`,
+           VALUES ?`,
           [values]
         );
       }
 
       const notificationCount = notificationByTeacher.size;
       await connection.query(
-        \`UPDATE ai_intervention_plans
+        `UPDATE ai_intervention_plans
          SET status = 'executed', executed_at = CURRENT_TIMESTAMP
-         WHERE id = ? AND status = 'approved'\`,
+         WHERE id = ? AND status = 'approved'`,
         [planId]
       );
       await writeAudit(connection, {
@@ -569,9 +569,9 @@ function createService({ db = database, uuid = crypto.randomUUID } = {}) {
         throw createError('Só é possível verificar planos já executados.', 409, 'AI_INTERVENTION_INVALID_STATE');
       }
       const [tasks] = await connection.query(
-        \`SELECT id, turma_id, disciplina_id, periodo_code,
+        `SELECT id, turma_id, disciplina_id, periodo_code,
                 initial_pending_students, status
-         FROM ai_intervention_tasks WHERE plan_id = ? FOR UPDATE\`,
+         FROM ai_intervention_tasks WHERE plan_id = ? FOR UPDATE`,
         [planId]
       );
       const current = await buildSnapshot(connection, plan.trimestre);
@@ -591,9 +591,9 @@ function createService({ db = database, uuid = crypto.randomUUID } = {}) {
         const nextStatus = remaining === 0 ? 'completed' : task.status === 'requires_review' ? 'requires_review' : 'open';
         if (nextStatus === 'completed') completedTasks += 1;
         await connection.query(
-          \`UPDATE ai_intervention_tasks
+          `UPDATE ai_intervention_tasks
            SET pending_students = ?, status = ?
-           WHERE id = ?\`,
+           WHERE id = ?`,
           [remaining, nextStatus, task.id]
         );
       }
@@ -611,9 +611,9 @@ function createService({ db = database, uuid = crypto.randomUUID } = {}) {
         note: 'A redução é líquida por grupo turma/disciplina/período; não identifica individualmente cada aluno nem prova causalidade.',
       };
       await connection.query(
-        \`UPDATE ai_intervention_plans
+        `UPDATE ai_intervention_plans
          SET verification_json = ?, verified_at = CURRENT_TIMESTAMP
-         WHERE id = ?\`,
+         WHERE id = ?`,
         [JSON.stringify(verification), planId]
       );
       await writeAudit(connection, {

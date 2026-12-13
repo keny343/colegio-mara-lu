@@ -187,7 +187,7 @@ function InterventionPlansPanel() {
     setPlans(entries);
     const selectedId = preferredId || plan?.id || entries[0]?.id;
     if (selectedId) {
-      const detail = await api.get(\`/assistants/bi/interventions/\${selectedId}\`);
+      const detail = await api.get(`/assistants/bi/interventions/${selectedId}`);
       setPlan(detail.data?.data || null);
     } else {
       setPlan(null);
@@ -234,7 +234,7 @@ function InterventionPlansPanel() {
     setFeedback('');
     try {
       const response = await api.post(
-        \`/assistants/bi/interventions/\${plan.id}/\${action}\`,
+        `/assistants/bi/interventions/${plan.id}/${action}`,
         confirmation ? { confirmation } : {}
       );
       const updated = response.data?.data;
@@ -263,7 +263,7 @@ function InterventionPlansPanel() {
     setPanelError('');
     setFeedback('');
     try {
-      const response = await api.post(\`/assistants/bi/interventions/\${plan.id}/verify\`);
+      const response = await api.post(`/assistants/bi/interventions/${plan.id}/verify`);
       setPlan(response.data?.data || null);
       await refreshPlans(plan.id);
       setFeedback('Verificação concluída. Consulte a redução líquida das pendências e as tarefas ainda abertas.');
@@ -279,7 +279,7 @@ function InterventionPlansPanel() {
     setBusy('load');
     setPanelError('');
     try {
-      const response = await api.get(\`/assistants/bi/interventions/\${id}\`);
+      const response = await api.get(`/assistants/bi/interventions/${id}`);
       setPlan(response.data?.data || null);
       setEmptyPreview(null);
     } catch (requestError) {
@@ -356,7 +356,7 @@ function InterventionPlansPanel() {
               <strong>Plano de regularização — {plan.trimestre}.º trimestre</strong>
               <span>Criado em {plan.createdAt ? new Date(plan.createdAt).toLocaleString('pt-PT') : '—'}</span>
             </div>
-            <span className={\`ai-intervention-status \${plan.status}\`}>{status}</span>
+            <span className={`ai-intervention-status ${plan.status}`}>{status}</span>
           </div>
 
           <div className="ai-intervention-summary">
@@ -385,7 +385,7 @@ function InterventionPlansPanel() {
               </thead>
               <tbody>
                 {taskRows.map((task, index) => (
-                  <tr key={task.id || \`\${task.turma_id}-\${task.disciplina_id}-\${task.periodo_code}-\${index}\`}>
+                  <tr key={task.id || `${task.turma_id}-${task.disciplina_id}-${task.periodo_code}-${index}`}>
                     <td>{task.turma || task.classe_label || task.turma_id}</td>
                     <td>{task.disciplina}</td>
                     <td>{task.periodo_code}</td>
