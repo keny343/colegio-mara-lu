@@ -18,7 +18,11 @@ function handler(action, successStatus = 200) {
         ? 409
         : data && data.plan === null && successStatus === 201 ? 200 : successStatus;
       return res.status(status).json({
-        success: true,
+        success: status !== 409,
+        ...(status === 409 ? {
+          message: 'Os dados académicos ou as atribuições docentes mudaram. Crie uma nova pré-visualização antes de executar.',
+          code: 'AI_INTERVENTION_STALE',
+        } : {}),
         data,
         requestId: req.requestId || null,
       });

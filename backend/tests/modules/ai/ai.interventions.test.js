@@ -40,10 +40,16 @@ function snapshotExecutor(rows = snapshotRows(), excluded = 1) {
 describe('AI intervention plans', () => {
   test('aceita apenas trimestres 1, 2 e 3', () => {
     expect(normalizeQuarter('2')).toBe(2);
-    expect(() => normalizeQuarter(0)).toThrow(expect.objectContaining({
+    let invalidQuarterError;
+    try {
+      normalizeQuarter(0);
+    } catch (error) {
+      invalidQuarterError = error;
+    }
+    expect(invalidQuarterError).toMatchObject({
       status: 400,
       code: 'AI_INTERVENTION_INVALID_QUARTER',
-    }));
+    });
   });
 
   test('constrói tarefas por avaliação em falta e sinaliza atribuições ambíguas', async () => {

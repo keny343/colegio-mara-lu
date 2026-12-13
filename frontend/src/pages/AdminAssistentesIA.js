@@ -247,6 +247,10 @@ function InterventionPlansPanel() {
       };
       setFeedback(messages[action] || 'Operação concluída.');
     } catch (requestError) {
+      if (requestError.response?.data?.data?.status === 'stale') {
+        setPlan(requestError.response.data.data);
+        refreshPlans(plan.id).catch(() => {});
+      }
       setPanelError(requestError.response?.data?.message || 'Não foi possível executar a operação.');
     } finally {
       setBusy('');

@@ -493,7 +493,7 @@ function createService({ db = database, uuid = crypto.randomUUID } = {}) {
           \`\${pendingCount} registos de avaliação estão em falta nas turmas e disciplinas atribuídas a si.\`,
           ...lines,
           'Consulte as pautas e registe apenas avaliações efectivamente realizadas. A IA não preenche nem altera notas.',
-        ].join('\\n');
+        ].join('\n');
 
         const [notification] = await connection.query(
           \`INSERT INTO notificacoes (usuario_id, remetente_id, titulo, mensagem, tipo)
