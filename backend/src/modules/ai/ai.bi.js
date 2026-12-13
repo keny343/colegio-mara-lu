@@ -84,7 +84,9 @@ function buildDeterministicReply(payload) {
 
   parts.push(
     `Fórmula: ${payload.metric.formula}. Fonte: ${payload.metric.source}. Período de referência: ${payload.metric.period}.`,
-    `Dados obtidos em ${payload.generatedAt}. Estes valores são agregados e não incluem identificação individual de alunos.`
+    payload.individualData
+      ? `Dados obtidos em ${payload.generatedAt}. A tabela apresenta apenas nome, turma, média final e situação académica dos alunos.`
+      : `Dados obtidos em ${payload.generatedAt}. Estes valores são agregados e não incluem identificação individual de alunos.`
   );
 
   return parts.join(' ');
@@ -129,7 +131,9 @@ async function interpretWithOpenAI(message, history, payload, userId = null) {
     'Explica de forma clara, em português de Angola, o significado dos números para a direcção.',
     'Menciona sempre a definição, a fonte e o período do indicador.',
     'Se os dados forem insuficientes, declara-o explicitamente.',
-    'Não reveles dados pessoais individuais.',
+    payload.individualData
+      ? 'Esta resposta contém uma listagem académica solicitada pelo administrador. Podes apresentar apenas nome do aluno, turma, média final e situação académica; não exponhas contactos nem outros dados pessoais.'
+      : 'Não reveles dados pessoais individuais.',
     '',
     'RESULTADOS ANALÍTICOS VERIFICADOS:',
     formatMetricContext(payload),
