@@ -11,6 +11,15 @@ const {
   deleteConversation,
   getBiDiagnostics,
 } = require('./ai.controller');
+const {
+  listPlans,
+  previewMissingAssessments,
+  getPlan,
+  approvePlan,
+  rejectPlan,
+  executePlan,
+  verifyPlan,
+} = require('./ai.interventions.controller');
 
 const router = express.Router();
 
@@ -60,6 +69,28 @@ const assistantDiagnosticsLimiter = createAssistantLimiter({
 
 // Diagnóstico da ligação analítica BI: apenas administradores.
 router.get('/bi/diagnostics', requireAssistant('bi'), assistantDiagnosticsLimiter, getBiDiagnostics);
+
+// Planos de intervenção: apenas administradores, com limite próprio.
+const assistantInterventionLimiter = createAssistantLimiter({
+  limit: 12,
+  message: 'Atingiu o limite de operações de intervenção. Tente novamente mais tarde.',
+  keyGenerator: (req) => req.user?.id
+    ? `user:${req.user.id}:assistant-interventions`
+    : ipKeyGenerator(req.ip),
+});
+
+router.get('/bi/interventions', requireAssistant('bi'), assistantInterventionLimiter, listPlans);
+router.post(
+  '/bi/interventions/missing-assessments/preview',
+  requireAssistant('bi'),
+  assistantInterventionLimiter,
+  previewMissingAssessments
+);
+router.get('/bi/interventions/:planId', requireAssistant('bi'), assistantInterventionLimiter, getPlan);
+router.post('/bi/interventions/:planId/approve', requireAssistant('bi'), assistantInterventionLimiter, approvePlan);
+router.post('/bi/interventions/:planId/reject', requireAssistant('bi'), assistantInterventionLimiter, rejectPlan);
+router.post('/bi/interventions/:planId/execute', requireAssistant('bi'), assistantInterventionLimiter, executePlan);
+router.post('/bi/interventions/:planId/verify', requireAssistant('bi'), assistantInterventionLimiter, verifyPlan);
 
 // Consulta do orçamento: apenas administradores.
 router.get('/usage', adminMiddleware, getUsage);

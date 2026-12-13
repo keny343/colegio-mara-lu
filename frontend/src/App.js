@@ -42,6 +42,7 @@ const AssistenteGeral = lazy(() => import('./pages/AssistenteGeral'));
 const CoordenadorNotas = lazy(() => import('./pages/CoordenadorNotas'));
 const ProfessorDashboard = lazy(() => import('./pages/ProfessorDashboard'));
 const ProfessorMateriais = lazy(() => import('./pages/ProfessorMateriais'));
+const ProfessorIntervencoes = lazy(() => import('./pages/ProfessorIntervencoes'));
 
 function PageLoader() {
   return <AppLoader />;
@@ -147,6 +148,7 @@ function AppRoutes() {
 
         <Route path="/professor" element={<PrivateRoute professorOnly><ProfessorLayout><ProfessorDashboard /></ProfessorLayout></PrivateRoute>} />
         <Route path="/professor/notas" element={<PrivateRoute professorOnly><ProfessorLayout><CoordenadorNotas modoProfessor /></ProfessorLayout></PrivateRoute>} />
+        <Route path="/professor/intervencoes" element={<PrivateRoute professorOnly><ProfessorLayout><ProfessorIntervencoes /></ProfessorLayout></PrivateRoute>} />
         <Route path="/professor/materiais" element={<PrivateRoute professorOnly><ProfessorLayout><ProfessorMateriais /></ProfessorLayout></PrivateRoute>} />
         <Route path="/professor/perfil" element={<PrivateRoute professorOnly><ProfessorLayout><Perfil /></ProfessorLayout></PrivateRoute>} />
         <Route path="/professor/justificacoes" element={<PrivateRoute professorOnly><ProfessorLayout><ProfessorJustificacoes /></ProfessorLayout></PrivateRoute>} />

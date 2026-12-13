@@ -86,6 +86,32 @@ describe('AI read-only database gateway', () => {
     expect(result.sql).toContain('LIMIT 100');
   });
 
+  test('recognises professor synonyms and filters users by professor role', async () => {
+    const schemaWithUsers = {
+      ...schema,
+      tables: [
+        ...schema.tables,
+        { name: 'usuarios', fields: [
+          { name: 'id', type: 'int', key: 'PRI' },
+          { name: 'role', type: 'varchar(30)', key: null },
+        ] },
+      ],
+    };
+    analyticsDb.query
+      .mockResolvedValueOnce([[]])
+      .mockResolvedValueOnce([[{ total: 12 }]]);
+
+    const result = await database.countTableFromQuestion('Quantos professores temos?', schemaWithUsers);
+
+    expect(result).toEqual({ table: 'usuarios', total: 12 });
+    expect(analyticsDb.query).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        sql: expect.stringContaining("EXPLAIN SELECT COUNT(*) AS total FROM `usuarios` WHERE `role` = 'professor'")
+      })
+    );
+  });
+
   test('maps a natural-language count question to a table discovered in the schema', async () => {
     analyticsDb.query
       .mockResolvedValueOnce([[]])
@@ -98,5 +124,26 @@ describe('AI read-only database gateway', () => {
       1,
       expect.objectContaining({ sql: expect.stringMatching(/^EXPLAIN SELECT COUNT/) })
     );
+  });
+
+  test('recusa pedidos de contagem de várias entidades em vez de devolver um total parcial', async () => {
+    const schemaWithUsers = {
+      ...schema,
+      tables: [
+        ...schema.tables,
+        { name: 'usuarios', fields: [
+          { name: 'id', type: 'int', key: 'PRI' },
+          { name: 'role', type: 'varchar(30)', key: null },
+        ] },
+      ],
+    };
+
+    const result = await database.countTableFromQuestion(
+      'Quantos alunos temos e quantos professores existem?',
+      schemaWithUsers
+    );
+
+    expect(result).toBeNull();
+    expect(analyticsDb.query).not.toHaveBeenCalled();
   });
 });

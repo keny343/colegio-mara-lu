@@ -1,0 +1,285 @@
+function numeric(value) {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value !== 'string' || !/^-?\d+(?:[.,]\d+)?$/.test(value.trim())) return null;
+  const parsed = Number(value.trim().replace(',', '.'));
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function cardValue(payload, label) {
+  const card = (payload.cards || []).find((item) => item && item.label === label);
+  return card ? numeric(card.value) : null;
+}
+
+function percent(value) {
+  return Number(value.toFixed(1)).toLocaleString('pt-PT') + '%';
+}
+
+function buildInsights(payload = {}) {
+  const metricId = payload.metric && payload.metric.id;
+  const rows = Array.isArray(payload.rows)
+    ? payload.rows
+    : (Array.isArray(payload.table && payload.table.rows) ? payload.table.rows : []);
+  const insights = [];
+
+  const add = (type, title, detail) => {
+    if (!detail || insights.length >= 8) return;
+    insights.push({ type, title, detail });
+  };
+
+  if (payload.insufficientData) {
+    add('warning', 'Dados insuficientes',
+      'O indicador não tem registos completos suficientes para sustentar uma conclusão. Não interprete a ausência de dados como aprovação ou reprovação.');
+  }
+
+  if (metricId === 'resumo_executivo') {
+    const registered = cardValue(payload, 'Alunos registados');
+    const active = cardValue(payload, 'Alunos activos');
+    if (registered > 0 && active != null) {
+      add('finding', 'Registos de alunos activos',
+        active.toLocaleString('pt-PT') + ' de ' + registered.toLocaleString('pt-PT') +
+        ' alunos registados (' + percent((active / registered) * 100) +
+        '). Neste indicador, activo significa que o utilizador associado ao aluno tem o campo ativo = 1.');
+    }
+
+    const complete = cardValue(payload, 'Resultados trimestrais completos');
+    const incomplete = cardValue(payload, 'Resultados incompletos');
+    if (complete != null && incomplete != null && complete + incomplete > 0) {
+      const total = complete + incomplete;
+      add('finding', 'Completude das avaliações',
+        complete.toLocaleString('pt-PT') + ' de ' + total.toLocaleString('pt-PT') +
+        ' registos aluno-disciplina-trimestre estão completos (' + percent((complete / total) * 100) +
+        '); ' + incomplete.toLocaleString('pt-PT') + ' estão incompletos.');
+      if (incomplete > 0) {
+        add('recommendation', 'Completar os lançamentos',
+          'Verifique as avaliações parciais e trimestrais em falta antes de comparar o aproveitamento entre períodos.');
+      }
+    }
+
+    add('caution', 'Como interpretar a taxa',
+      'A taxa de aprovação deste resumo é calculada sobre resultados completos aluno-disciplina-trimestre. Não representa a percentagem de alunos aprovados globalmente em todas as disciplinas.');
+  }
+
+  if (metricId === 'diagnostico_integrado') {
+    const complete = cardValue(payload, 'Resultados académicos completos') || 0;
+    const incomplete = cardValue(payload, 'Resultados académicos incompletos') || 0;
+    const passed = cardValue(payload, 'Aprovados por disciplina/trimestre') || 0;
+    const rate = cardValue(payload, 'Taxa de aprovação dos resultados (%)');
+    const sample = payload.insightData || {};
+
+    if (complete > 0 && rate != null) {
+      add('finding', 'Aproveitamento dos resultados completos',
+        passed.toLocaleString('pt-PT') + ' de ' + complete.toLocaleString('pt-PT') +
+        ' resultados aluno-disciplina-trimestre são positivos (' + percent(rate) + ').');
+    }
+
+    if (sample.best && sample.worst && sample.comparableGroups > 0) {
+      add('finding', 'Maior taxa observada em grupo comparável',
+        sample.best.etiqueta + ': ' + percent(numeric(sample.best.taxa_aprovacao)) +
+        ', com ' + sample.best.resultados_completos.toLocaleString('pt-PT') + ' resultados completos.');
+      add('finding', 'Menor taxa observada em grupo comparável',
+        sample.worst.etiqueta + ': ' + percent(numeric(sample.worst.taxa_aprovacao)) +
+        ', com ' + sample.worst.resultados_completos.toLocaleString('pt-PT') + ' resultados completos.');
+    } else {
+      add('caution', 'Comparação ainda limitada',
+        'Não existem pelo menos dois grupos com cinco ou mais resultados completos que permitam uma comparação mais estável.');
+    }
+
+    if (sample.belowThresholdGroups > 0) {
+      add('caution', 'Amostras pequenas',
+        sample.belowThresholdGroups.toLocaleString('pt-PT') +
+        ' grupos têm entre um e quatro resultados completos e não foram usados para destacar maiores ou menores taxas. O limite de cinco é apenas uma regra prudencial de análise, não uma regra escolar.');
+    }
+
+    if (incomplete > 0) {
+      add('warning', 'Lançamentos incompletos',
+        incomplete.toLocaleString('pt-PT') +
+        ' resultados sem as duas avaliações necessárias foram excluídos das taxas. Confirme os lançamentos antes de tirar conclusões.');
+    }
+
+    add('caution', 'Limite da cobertura académica',
+      'O cruzamento utiliza os resultados existentes na tabela de notas. Não identifica, por si só, alunos sem qualquer lançamento nem confirma que o currículo de cada turma esteja completo.');
+
+    add('caution', 'Causas ainda não demonstradas',
+      'Uma taxa baixa identifica um ponto a investigar, mas não prova a sua causa nem mede a qualidade de um professor. Valide contexto da turma, assiduidade, currículo e lançamentos antes de atribuir responsabilidades.');
+
+    if (sample.worst) {
+      add('recommendation', 'Priorizar a revisão dos grupos sinalizados',
+        'Comece por validar as pautas e os lançamentos do grupo com menor taxa observada; compare depois contexto, assiduidade e cobertura curricular antes de decidir qualquer intervenção.');
+    }
+  }
+
+  if (metricId === 'aproveitamento_global') {
+    const evaluable = cardValue(payload, 'Alunos avaliáveis');
+    const positive = cardValue(payload, 'Alunos com resultado positivo');
+    const negative = cardValue(payload, 'Alunos com resultado negativo');
+    const incomplete = cardValue(payload, 'Alunos com avaliações em falta');
+    const withoutCurriculum = cardValue(payload, 'Alunos em turmas sem currículo confirmado');
+    const rate = cardValue(payload, 'Taxa global de aprovação (%)');
+
+    if (evaluable != null && positive != null && rate != null) {
+      add('finding', 'Resultado global dos alunos avaliáveis',
+        positive.toLocaleString('pt-PT') + ' de ' + evaluable.toLocaleString('pt-PT') +
+        ' alunos avaliáveis têm resultado positivo em todas as disciplinas consideradas (' + percent(rate) + ').' +
+        (negative != null ? ' ' + negative.toLocaleString('pt-PT') + ' têm resultado negativo.' : ''));
+    }
+    if (incomplete > 0) {
+      add('warning', 'Avaliações em falta',
+        incomplete.toLocaleString('pt-PT') +
+        ' alunos com currículo verificável não têm todas as avaliações exigidas no período e foram excluídos do denominador. Não são classificados como reprovados.');
+      add('recommendation', 'Rever avaliações pendentes',
+        'Confirme os lançamentos parciais e trimestrais em falta e volte a executar o indicador depois da actualização.');
+    }
+    if (withoutCurriculum > 0) {
+      add('warning', 'Currículo por confirmar',
+        withoutCurriculum.toLocaleString('pt-PT') +
+        ' alunos pertencem a turmas cujo currículo não pôde ser confirmado; esses alunos não entram na taxa global.');
+      add('recommendation', 'Validar o currículo das turmas',
+        'Confirme a associação da turma ao curso e a configuração das disciplinas por classe antes de comparar os resultados.');
+    }
+  }
+
+  if (metricId === 'desempenho_por_turma') {
+    const comparable = rows.map((row) => ({
+      label: row.etiqueta || row.turma || 'Turma sem designação',
+      rate: numeric(row.taxa_aprovacao),
+      denominator: numeric(row.resultados_completos),
+      incomplete: numeric(row.incompletos) || 0,
+    })).filter((row) => row.rate != null && row.denominator > 0);
+
+    if (comparable.length >= 2) {
+      const highest = comparable.reduce((best, row) => row.rate > best.rate ? row : best);
+      const lowest = comparable.reduce((worst, row) => row.rate < worst.rate ? row : worst);
+      if (highest.rate === lowest.rate) {
+        add('finding', 'Comparação entre turmas',
+          'As ' + comparable.length + ' turmas com resultados completos apresentam a mesma taxa de aprovação (' + percent(highest.rate) + ').');
+      } else {
+        add('finding', 'Maior taxa observada',
+          highest.label + ': ' + percent(highest.rate) + ', com base em ' + highest.denominator.toLocaleString('pt-PT') + ' resultados completos.');
+        add('finding', 'Menor taxa observada',
+          lowest.label + ': ' + percent(lowest.rate) + ', com base em ' + lowest.denominator.toLocaleString('pt-PT') + ' resultados completos.');
+      }
+    } else if (comparable.length === 1) {
+      add('caution', 'Comparação limitada',
+        'Só existe uma turma com resultados completos; este conjunto não permite comparar turmas.');
+    }
+
+    const incompleteTotal = comparable.reduce((sum, row) => sum + row.incomplete, 0);
+    if (incompleteTotal > 0) {
+      add('warning', 'Resultados incompletos',
+        incompleteTotal.toLocaleString('pt-PT') + ' resultados incompletos foram excluídos das taxas de aprovação.');
+    }
+  }
+
+  if (metricId === 'desempenho_por_professor') {
+    const comparable = rows.map((row) => ({
+      label: row.etiqueta || 'Professor sem designação',
+      rate: numeric(row.taxa_aprovacao),
+      denominator: numeric(row.resultados_completos),
+    })).filter((row) => row.rate != null && row.denominator > 0);
+
+    if (comparable.length >= 2) {
+      const highest = comparable.reduce((best, row) => row.rate > best.rate ? row : best);
+      const lowest = comparable.reduce((worst, row) => row.rate < worst.rate ? row : worst);
+      add('finding', 'Resultados atribuíveis',
+        'Entre os grupos de resultados atribuíveis, a maior taxa observada é de ' + highest.label +
+        ' (' + percent(highest.rate) + '; ' + highest.denominator + ' resultados completos) e a menor é de ' +
+        lowest.label + ' (' + percent(lowest.rate) + '; ' + lowest.denominator + ' resultados completos).');
+    }
+
+    const notAttributable = cardValue(payload, 'Resultados não atribuíveis');
+    if (notAttributable > 0) {
+      add('warning', 'Lançamentos sem atribuição consistente',
+        notAttributable.toLocaleString('pt-PT') +
+        ' resultados completos não puderam ser atribuídos a um único professor, porque os dois lançamentos não identificam o mesmo docente.');
+      add('recommendation', 'Completar a atribuição dos lançamentos',
+        'Verifique o registo do professor responsável pela avaliação parcial e pela trimestral.');
+    }
+    add('caution', 'Limite desta análise',
+      'A taxa descreve resultados académicos associados aos lançamentos do professor; não mede causalidade, qualidade pedagógica nem desempenho individual do docente.');
+  }
+
+  if (metricId === 'media_por_disciplina') {
+    const comparable = rows.map((row) => ({
+      label: row.etiqueta || row.disciplina || 'Disciplina sem designação',
+      value: numeric(row.valor),
+    })).filter((row) => row.value != null);
+
+    if (comparable.length >= 2) {
+      const highest = comparable.reduce((best, row) => row.value > best.value ? row : best);
+      const lowest = comparable.reduce((worst, row) => row.value < worst.value ? row : worst);
+      add('finding', 'Maior média normalizada', highest.label + ': ' + percent(highest.value) + '.');
+      add('finding', 'Menor média normalizada', lowest.label + ': ' + percent(lowest.value) + '.');
+    }
+    add('caution', 'Escalas comparáveis',
+      'As médias são normalizadas para percentagem para permitir comparar classes com escalas 0–10 e 0–20; não são valores brutos da pauta.');
+  }
+
+  if (metricId === 'actividade_periodos') {
+    const periods = rows.map((row) => ({
+      label: row.etiqueta || (row.trimestre + '.º trimestre'),
+      period: numeric(row.trimestre),
+      average: numeric(row.media_percentual),
+      count: numeric(row.resultados_completos) || 0,
+      incomplete: numeric(row.incompletos) || 0,
+    })).filter((row) => row.average != null && row.count > 0)
+      .sort((a, b) => (a.period || 0) - (b.period || 0));
+
+    if (periods.length >= 2) {
+      const first = periods[0];
+      const last = periods[periods.length - 1];
+      const change = Number((last.average - first.average).toFixed(1));
+      const movement = change > 0 ? 'subiu' : change < 0 ? 'desceu' : 'manteve-se';
+      add('finding', 'Variação entre períodos',
+        'A média normalizada ' + movement + ' ' +
+        Math.abs(change).toLocaleString('pt-PT', { maximumFractionDigits: 1 }) +
+        ' pontos percentuais entre ' + first.label + ' (' + percent(first.average) +
+        ') e ' + last.label + ' (' + percent(last.average) + ').');
+    } else {
+      add('caution', 'Tendência não calculável',
+        'São necessários pelo menos dois trimestres com resultados completos para descrever uma evolução.');
+    }
+
+    const incompleteTotal = periods.reduce((sum, row) => sum + row.incomplete, 0);
+    if (incompleteTotal > 0) {
+      add('warning', 'Avaliações incompletas',
+        incompleteTotal.toLocaleString('pt-PT') + ' resultados incompletos foram excluídos das médias e taxas.');
+    }
+  }
+
+  if (metricId === 'faltas_distribuicao') {
+    const total = cardValue(payload, 'Total de faltas');
+    const highest = rows.map((row) => ({
+      label: row.etiqueta || row.disciplina || 'Disciplina',
+      count: numeric(row.valor),
+    })).filter((row) => row.count != null)
+      .sort((a, b) => b.count - a.count)[0];
+
+    if (highest && total > 0) {
+      add('finding', 'Disciplina com mais faltas',
+        highest.label + ': ' + highest.count.toLocaleString('pt-PT') + ' de ' +
+        total.toLocaleString('pt-PT') + ' faltas registadas (' +
+        percent((highest.count / total) * 100) + ').');
+    }
+  }
+
+  if (metricId === 'taxa_notas_positivas') {
+    const complete = cardValue(payload, 'Resultados completos');
+    const incomplete = cardValue(payload, 'Resultados incompletos');
+    const passed = cardValue(payload, 'Aprovados');
+    const rate = cardValue(payload, 'Taxa de aprovação trimestral (%)');
+    if (complete != null && passed != null && rate != null) {
+      add('finding', 'Taxa sobre resultados completos',
+        passed.toLocaleString('pt-PT') + ' de ' + complete.toLocaleString('pt-PT') +
+        ' resultados completos são positivos (' + percent(rate) +
+        '). A unidade de contagem é o resultado aluno-disciplina-trimestre, não o aluno.');
+    }
+    if (incomplete > 0) {
+      add('warning', 'Resultados excluídos',
+        incomplete.toLocaleString('pt-PT') + ' resultados incompletos não entram no denominador.');
+    }
+  }
+
+  return insights.slice(0, 8);
+}
+
+module.exports = { buildInsights };

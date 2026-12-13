@@ -43,6 +43,21 @@ describe('AI service — modo de demonstração e integração', () => {
     expect(result.reply).toMatch(/demonstração|perfil actual/i);
   });
 
+  test('mantém o contexto de inscrição em perguntas de seguimento no modo sem OpenAI', async () => {
+    delete process.env.OPENAI_ENABLED;
+    delete process.env.OPENAI_API_KEY;
+
+    const result = await aiService.reply({
+      assistant: 'general',
+      message: 'E onde acompanho?',
+      history: [{ role: 'user', content: 'Como faço uma inscrição?' }],
+      userRole: 'aluno',
+    });
+
+    expect(result.mode).toBe('mock');
+    expect(result.reply).toContain('/portal/inscricoes');
+  });
+
   test('adapta o assistente geral ao perfil administrador', async () => {
     delete process.env.OPENAI_ENABLED;
     delete process.env.OPENAI_API_KEY;

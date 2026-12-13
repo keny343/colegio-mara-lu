@@ -68,6 +68,27 @@ describe('Institutional database agent', () => {
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
+  test('uses previous topic for an offline follow-up count question', async () => {
+    aiDatabase.getDatabaseSchema.mockResolvedValue({
+      database: 'defaultdb',
+      tables: [{ name: 'alunos', fields: [{ name: 'id', type: 'int' }] }],
+      relations: [],
+    });
+    aiDatabase.countTableFromQuestion.mockResolvedValue({ table: 'usuarios', total: 8 });
+
+    const result = await agent.reply({
+      message: 'E quantos professores?',
+      history: [{ role: 'user', content: 'Quantos alunos temos?' }],
+    });
+
+    expect(result.reply).toContain('8');
+    expect(aiDatabase.countTableFromQuestion).toHaveBeenCalledWith(
+      'quantos alunos temos e quantos professores',
+      expect.any(Object)
+    );
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
   test('explains when the dedicated read-only connection is not configured', async () => {
     aiDatabase.getDatabaseSchema.mockRejectedValue(
       Object.assign(new Error('not configured'), { code: 'ANALYTICS_DB_NOT_CONFIGURED' })

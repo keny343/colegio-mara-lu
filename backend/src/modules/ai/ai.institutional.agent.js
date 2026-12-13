@@ -2,6 +2,7 @@ const analyticsDb = require('../../config/analyticsDatabase');
 const aiBudget = require('./ai.budget');
 const aiService = require('./ai.service');
 const aiDatabase = require('./ai.database');
+const aiAutonomy = require('./ai.autonomy');
 
 const MAX_MESSAGE_LENGTH = 4000;
 const MAX_HISTORY_ITEMS = 10;
@@ -256,14 +257,17 @@ async function reply({ message, history, userRole = 'admin', userId = null }) {
     return answerWithDatabase(cleanMessage, history, userId);
   }
 
+  // Em modo offline, conserva o tema da conversa para perguntas de seguimento.
+  const offlineMessage = aiAutonomy.resolveFollowUpMessage(cleanMessage, history);
+
   // Em demonstração, permite pelo menos contagens simples sem depender da IA.
   // As perguntas que exigem interpretação livre continuam a usar o modo mock existente.
   if (/\b(quantos|quantas|total|numero de|quantidade de)\b/i.test(
-    aiDatabase.normalizeIdentifier(cleanMessage)
+    aiDatabase.normalizeIdentifier(offlineMessage)
   )) {
     try {
       const schema = await aiDatabase.getDatabaseSchema();
-      const count = await aiDatabase.countTableFromQuestion(cleanMessage, schema);
+      const count = await aiDatabase.countTableFromQuestion(offlineMessage, schema);
       if (count) {
         return {
           assistant: aiService.ASSISTANTS.institutional,
@@ -291,7 +295,7 @@ async function reply({ message, history, userRole = 'admin', userId = null }) {
 
   return aiService.reply({
     assistant: 'institutional',
-    message: cleanMessage,
+    message: offlineMessage,
     history,
     userRole,
     userId,
