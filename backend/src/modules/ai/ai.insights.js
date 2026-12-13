@@ -59,6 +59,55 @@ function buildInsights(payload = {}) {
       'A taxa de aprovação deste resumo é calculada sobre resultados completos aluno-disciplina-trimestre. Não representa a percentagem de alunos aprovados globalmente em todas as disciplinas.');
   }
 
+  if (metricId === 'diagnostico_integrado') {
+    const complete = cardValue(payload, 'Resultados académicos completos') || 0;
+    const incomplete = cardValue(payload, 'Resultados académicos incompletos') || 0;
+    const passed = cardValue(payload, 'Aprovados por disciplina/trimestre') || 0;
+    const rate = cardValue(payload, 'Taxa de aprovação dos resultados (%)');
+    const sample = payload.insightData || {};
+
+    if (complete > 0 && rate != null) {
+      add('finding', 'Aproveitamento dos resultados completos',
+        passed.toLocaleString('pt-PT') + ' de ' + complete.toLocaleString('pt-PT') +
+        ' resultados aluno-disciplina-trimestre são positivos (' + percent(rate) + ').');
+    }
+
+    if (sample.best && sample.worst && sample.comparableGroups > 0) {
+      add('finding', 'Maior taxa observada em grupo comparável',
+        sample.best.etiqueta + ': ' + percent(numeric(sample.best.taxa_aprovacao)) +
+        ', com ' + sample.best.resultados_completos.toLocaleString('pt-PT') + ' resultados completos.');
+      add('finding', 'Menor taxa observada em grupo comparável',
+        sample.worst.etiqueta + ': ' + percent(numeric(sample.worst.taxa_aprovacao)) +
+        ', com ' + sample.worst.resultados_completos.toLocaleString('pt-PT') + ' resultados completos.');
+    } else {
+      add('caution', 'Comparação ainda limitada',
+        'Não existem pelo menos dois grupos com cinco ou mais resultados completos que permitam uma comparação mais estável.');
+    }
+
+    if (sample.belowThresholdGroups > 0) {
+      add('caution', 'Amostras pequenas',
+        sample.belowThresholdGroups.toLocaleString('pt-PT') +
+        ' grupos têm entre um e quatro resultados completos e não foram usados para destacar maiores ou menores taxas. O limite de cinco é apenas uma regra prudencial de análise, não uma regra escolar.');
+    }
+
+    if (incomplete > 0) {
+      add('warning', 'Lançamentos incompletos',
+        incomplete.toLocaleString('pt-PT') +
+        ' resultados sem as duas avaliações necessárias foram excluídos das taxas. Confirme os lançamentos antes de tirar conclusões.');
+    }
+
+    add('caution', 'Limite da cobertura académica',
+      'O cruzamento utiliza os resultados existentes na tabela de notas. Não identifica, por si só, alunos sem qualquer lançamento nem confirma que o currículo de cada turma esteja completo.');
+
+    add('caution', 'Causas ainda não demonstradas',
+      'Uma taxa baixa identifica um ponto a investigar, mas não prova a sua causa nem mede a qualidade de um professor. Valide contexto da turma, assiduidade, currículo e lançamentos antes de atribuir responsabilidades.');
+
+    if (sample.worst) {
+      add('recommendation', 'Priorizar a revisão dos grupos sinalizados',
+        'Comece por validar as pautas e os lançamentos do grupo com menor taxa observada; compare depois contexto, assiduidade e cobertura curricular antes de decidir qualquer intervenção.');
+    }
+  }
+
   if (metricId === 'aproveitamento_global') {
     const evaluable = cardValue(payload, 'Alunos avaliáveis');
     const positive = cardValue(payload, 'Alunos com resultado positivo');

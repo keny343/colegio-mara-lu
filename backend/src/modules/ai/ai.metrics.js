@@ -1242,8 +1242,165 @@ const METRICS = Object.freeze({
         rows: data, insufficientData: completos.length === 0,
       };
     },
-  }
+  },
 
+  diagnostico_integrado: {
+    id: 'diagnostico_integrado',
+    name: 'Diagnóstico integrado do colégio',
+    description: 'Cruza indicadores institucionais com resultados académicos completos e incompletos por classe, disciplina e trimestre.',
+    formula: 'Snapshot institucional + agregação dos resultados por classe/disciplina/trimestre; aprovação = resultados completos positivos / resultados completos.',
+    source: 'alunos, usuarios, cursos, turmas, disciplinas, matriculas, inscricoes, notas',
+    period: 'snapshot institucional + resultados por classe, disciplina e trimestre',
+    chart: 'bar',
+    keywords: [],
+    async run() {
+      const [alunos, activos, professores, cursos, turmas, disciplinas, matriculas, inscricoes, outcomes] = await Promise.all([
+        analyticsDb.query({ sql: 'SELECT COUNT(*) AS total FROM alunos', timeout: QUERY_TIMEOUT_MS }),
+        analyticsDb.query({ sql: 'SELECT COUNT(*) AS total FROM alunos a INNER JOIN usuarios u ON u.id = a.usuario_id WHERE u.ativo = 1', timeout: QUERY_TIMEOUT_MS }),
+        analyticsDb.query({ sql: "SELECT COUNT(*) AS total FROM usuarios WHERE role = 'professor'", timeout: QUERY_TIMEOUT_MS }),
+        analyticsDb.query({ sql: 'SELECT COUNT(*) AS total FROM cursos WHERE ativo = 1', timeout: QUERY_TIMEOUT_MS }),
+        analyticsDb.query({ sql: 'SELECT COUNT(*) AS total FROM turmas WHERE ativo = 1', timeout: QUERY_TIMEOUT_MS }),
+        analyticsDb.query({ sql: 'SELECT COUNT(*) AS total FROM disciplinas WHERE ativo = 1', timeout: QUERY_TIMEOUT_MS }),
+        analyticsDb.query({ sql: "SELECT COUNT(*) AS total FROM matriculas WHERE status = 'ativa'", timeout: QUERY_TIMEOUT_MS }),
+        analyticsDb.query({ sql: 'SELECT COUNT(*) AS total FROM inscricoes', timeout: QUERY_TIMEOUT_MS }),
+        loadTrimestreOutcomes(),
+      ]);
+
+      const counts = [alunos, activos, professores, cursos, turmas, disciplinas, matriculas, inscricoes]
+        .map((result) => Number(result[0]?.[0]?.total) || 0);
+      const [totalAlunos, totalActivos, totalProfessores, totalCursos, totalTurmas, totalDisciplinas, totalMatriculas, totalInscricoes] = counts;
+
+      const groups = new Map();
+      for (const item of outcomes) {
+        const key = [item.classe, item.disciplina_id, item.trimestre].join(':');
+        if (!groups.has(key)) {
+          const classeLabel = item.classe === 0 ? 'Pré-escolar' : `${item.classe}.ª classe`;
+          groups.set(key, {
+            classe: item.classe,
+            classe_etiqueta: classeLabel,
+            disciplina_id: Number(item.disciplina_id),
+            disciplina: item.disciplina,
+            trimestre: item.trimestre,
+            resultados_completos: 0,
+            incompletos: 0,
+            aprovados: 0,
+            reprovados: 0,
+            soma_media_percentual: 0,
+          });
+        }
+        const group = groups.get(key);
+        if (!item.completo) {
+          group.incompletos += 1;
+          continue;
+        }
+        group.resultados_completos += 1;
+        group.soma_media_percentual += Number(item.media_percentual) || 0;
+        if (item.situacao === 'aprovado') group.aprovados += 1;
+        else group.reprovados += 1;
+      }
+
+      const rows = [...groups.values()].map((group) => ({
+        ...group,
+        media_percentual: group.resultados_completos
+          ? Math.round((group.soma_media_percentual / group.resultados_completos) * 100) / 100
+          : null,
+        taxa_aprovacao: percentagem(group.aprovados, group.resultados_completos),
+        etiqueta: `${group.classe_etiqueta} · ${group.disciplina} · ${group.trimestre}.º trimestre`,
+      })).sort((a, b) =>
+        a.classe - b.classe ||
+        a.trimestre - b.trimestre ||
+        a.disciplina.localeCompare(b.disciplina, 'pt-PT')
+      );
+
+      const completos = outcomes.filter((item) => item.completo);
+      const aprovados = completos.filter((item) => item.situacao === 'aprovado').length;
+      const reprovados = completos.length - aprovados;
+      const incompletos = outcomes.length - completos.length;
+      const taxaGlobal = percentagem(aprovados, completos.length);
+      const minimumSample = 5;
+      const comparable = rows.filter((row) =>
+        row.resultados_completos >= minimumSample && row.taxa_aprovacao != null
+      );
+      const belowThreshold = rows.filter((row) =>
+        row.resultados_completos > 0 && row.resultados_completos < minimumSample
+      );
+      const best = comparable.reduce((selected, row) =>
+        !selected || row.taxa_aprovacao > selected.taxa_aprovacao ? row : selected, null
+      );
+      const worst = comparable.reduce((selected, row) =>
+        !selected || row.taxa_aprovacao < selected.taxa_aprovacao ? row : selected, null
+      );
+      const lowestGroups = [...comparable]
+        .sort((a, b) => a.taxa_aprovacao - b.taxa_aprovacao)
+        .slice(0, 10);
+
+      const structural = [
+        { etiqueta: 'Alunos registados', valor: totalAlunos },
+        { etiqueta: 'Alunos activos', valor: totalActivos },
+        { etiqueta: 'Professores', valor: totalProfessores },
+        { etiqueta: 'Cursos activos', valor: totalCursos },
+        { etiqueta: 'Turmas activas', valor: totalTurmas },
+        { etiqueta: 'Disciplinas activas', valor: totalDisciplinas },
+        { etiqueta: 'Matrículas activas', valor: totalMatriculas },
+        { etiqueta: 'Inscrições', valor: totalInscricoes },
+      ];
+
+      return {
+        cards: [
+          ...structural.map((item) => ({ label: item.etiqueta, value: item.valor })),
+          { label: 'Resultados académicos completos', value: completos.length },
+          { label: 'Resultados académicos incompletos', value: incompletos },
+          { label: 'Aprovados por disciplina/trimestre', value: aprovados },
+          { label: 'Reprovados por disciplina/trimestre', value: reprovados },
+          { label: 'Taxa de aprovação dos resultados (%)', value: taxaGlobal == null ? 'Sem dados' : taxaGlobal },
+          { label: 'Grupos com amostra suficiente (n ≥ 5)', value: comparable.length },
+          { label: 'Grupos com amostra reduzida (n = 1–4)', value: belowThreshold.length },
+          { label: 'Grupos académicos encontrados', value: rows.length },
+        ],
+        chart: {
+          type: 'bar',
+          title: 'Menores taxas observadas por classe e disciplina (n ≥ 5)',
+          dataKey: 'taxa_aprovacao',
+          nameKey: 'etiqueta',
+          data: lowestGroups.map((row) => ({
+            etiqueta: row.etiqueta,
+            taxa_aprovacao: row.taxa_aprovacao,
+            resultados_completos: row.resultados_completos,
+          })),
+        },
+        table: {
+          columns: [
+            { key: 'classe_etiqueta', label: 'Classe' },
+            { key: 'disciplina', label: 'Disciplina' },
+            { key: 'trimestre', label: 'Trimestre' },
+            { key: 'resultados_completos', label: 'Resultados completos' },
+            { key: 'incompletos', label: 'Incompletos' },
+            { key: 'media_percentual', label: 'Média normalizada (%)' },
+            { key: 'taxa_aprovacao', label: 'Taxa positiva (%)' },
+          ],
+          rows: rows.slice(0, 80),
+        },
+        rows,
+        insightData: {
+          minimumSample,
+          totalGroups: rows.length,
+          comparableGroups: comparable.length,
+          belowThresholdGroups: belowThreshold.length,
+          best: best ? {
+            etiqueta: best.etiqueta,
+            taxa_aprovacao: best.taxa_aprovacao,
+            resultados_completos: best.resultados_completos,
+          } : null,
+          worst: worst ? {
+            etiqueta: worst.etiqueta,
+            taxa_aprovacao: worst.taxa_aprovacao,
+            resultados_completos: worst.resultados_completos,
+          } : null,
+        },
+        insufficientData: completos.length === 0,
+      };
+    },
+  }
 
 });
 
@@ -1280,13 +1437,16 @@ function matchMetric(question) {
     return METRICS.melhor_aluno_classe;
   }
 
-  // Pedidos amplos de investigação escolar usam o resumo executivo existente.
+  // Um pedido explícito de resumo mantém o indicador institucional original.
+  if (/\bresumo\s+executivo\b/.test(normalized)) return METRICS.resumo_executivo;
+
+  // Investigações amplas usam o diagnóstico que cruza estrutura e resultados académicos.
   if (/\b(?:analisa|analise|investiga|investigacao|diagnostica|diagnostico)\b/.test(normalized) &&
-      /\b(?:colegio|escola|instituicao|panorama|situacao geral|estado geral)\b/.test(normalized)) {
-    return METRICS.resumo_executivo;
+      /\b(?:colegio|escola|instituicao|situacao geral|estado geral)\b/.test(normalized)) {
+    return METRICS.diagnostico_integrado;
   }
   if (/\b(?:faz|faca|prepara)\s+(?:uma\s+)?analise\s+(?:geral|completa)\b/.test(normalized)) {
-    return METRICS.resumo_executivo;
+    return METRICS.diagnostico_integrado;
   }
 
   // Evita que a expressão genérica "melhor aproveitamento" capture perguntas sobre docentes.
@@ -1351,6 +1511,7 @@ async function runMetric(metricId, question = '') {
     insufficientData: Boolean(result.insufficientData),
     individualData: Boolean(result.individualData),
     rowCount: Array.isArray(result.rows) ? result.rows.length : 0,
+    insightData: result.insightData || null,
   };
 }
 

@@ -128,9 +128,10 @@ describe('Assistente BI', () => {
     expect(runMetric.mock.calls[0][1]).not.toMatch(/1 trimestre/);
   });
 
-  test('encaminha investigações gerais para a métrica de resumo executivo existente', () => {
+  test('encaminha investigações gerais para o diagnóstico integrado e preserva o resumo executivo', () => {
     expect(aiMetrics.matchMetric('Investiga a situação geral do colégio e apresenta conclusões')?.id)
-      .toBe('resumo_executivo');
+      .toBe('diagnostico_integrado');
+    expect(aiMetrics.matchMetric('Quero o resumo executivo')?.id).toBe('resumo_executivo');
   });
 
   test('lista indicadores quando a pergunta não corresponde', async () => {

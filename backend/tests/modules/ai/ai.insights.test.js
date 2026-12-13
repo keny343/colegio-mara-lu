@@ -19,6 +19,32 @@ describe('BI automatic insights', () => {
     expect(insights.some((item) => item.title === 'Completar os lançamentos' && item.type === 'recommendation')).toBe(true);
   });
 
+  test('gera conclusões prudentes para o diagnóstico integrado', () => {
+    const insights = buildInsights({
+      metric: { id: 'diagnostico_integrado' },
+      cards: [
+        { label: 'Resultados académicos completos', value: 11 },
+        { label: 'Resultados académicos incompletos', value: 2 },
+        { label: 'Aprovados por disciplina/trimestre', value: 5 },
+        { label: 'Taxa de aprovação dos resultados (%)', value: 45.5 },
+      ],
+      insightData: {
+        minimumSample: 5,
+        comparableGroups: 2,
+        belowThresholdGroups: 1,
+        best: { etiqueta: '10.ª classe · Matemática · 1.º trimestre', taxa_aprovacao: 100, resultados_completos: 5 },
+        worst: { etiqueta: '10.ª classe · Português · 1.º trimestre', taxa_aprovacao: 0, resultados_completos: 5 },
+      },
+      insufficientData: false,
+    });
+
+    expect(insights.some((item) => item.title === 'Maior taxa observada em grupo comparável')).toBe(true);
+    expect(insights.some((item) => item.title === 'Menor taxa observada em grupo comparável')).toBe(true);
+    expect(insights.some((item) => item.title === 'Amostras pequenas' && item.detail.includes('não é uma regra escolar'))).toBe(true);
+    expect(insights.some((item) => item.title === 'Causas ainda não demonstradas')).toBe(true);
+    expect(insights.some((item) => item.title === 'Limite da cobertura académica')).toBe(true);
+  });
+
   test('separa avaliações em falta e currículos não confirmados do resultado global', () => {
     const insights = buildInsights({
       metric: { id: 'aproveitamento_global' },

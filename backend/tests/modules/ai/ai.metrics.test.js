@@ -50,6 +50,8 @@ describe('AI metrics catalogue', () => {
     expect(aiMetrics.matchMetric('Qual é o resumo executivo?')?.id).toBe('resumo_executivo');
     expect(aiMetrics.matchMetric('Qual é a cor do céu?')).toBeNull();
     expect(aiMetrics.matchMetric('Faz um panorama geral da escola')?.id).toBe('resumo_executivo');
+    expect(aiMetrics.matchMetric('Investiga a situação geral do colégio e apresenta recomendações')?.id).toBe('diagnostico_integrado');
+    expect(aiMetrics.matchMetric('Quero o resumo executivo da escola')?.id).toBe('resumo_executivo');
     expect(aiMetrics.matchMetric('Como está o colegio?')?.id).toBe('resumo_executivo');
     expect(aiMetrics.matchMetric('Quantos estudantes temos?')?.id).toBe('total_alunos');
     expect(aiMetrics.matchMetric('Qual cadeira tem a média mais baixa?')?.id).toBe('media_por_disciplina');
@@ -94,6 +96,46 @@ describe('AI metrics catalogue', () => {
     expect(result.cards.find((card) => card.label === 'Aprovados por disciplina/trimestre').value).toBe(1);
     expect(result.cards.find((card) => card.label === 'Reprovados por disciplina/trimestre').value).toBe(1);
     expect(result.cards.find((card) => card.label === 'Taxa de aprovação trimestral (%)').value).toBe(50);
+    expect(analyticsDb.query).toHaveBeenCalledTimes(9);
+  });
+
+  test('cruza indicadores institucionais e resultados por classe, disciplina e trimestre', async () => {
+    jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(true);
+    jest.spyOn(analyticsDb, 'query')
+      .mockResolvedValueOnce([[{ total: 3003 }]])
+      .mockResolvedValueOnce([[{ total: 2900 }]])
+      .mockResolvedValueOnce([[{ total: 20 }]])
+      .mockResolvedValueOnce([[{ total: 3 }]])
+      .mockResolvedValueOnce([[{ total: 10 }]])
+      .mockResolvedValueOnce([[{ total: 29 }]])
+      .mockResolvedValueOnce([[{ total: 2800 }]])
+      .mockResolvedValueOnce([[{ total: 3003 }]])
+      .mockResolvedValueOnce([[
+        ...Array.from({ length: 5 }, (_, i) => outcome({
+          matricula_id: i + 1, aluno_id: i + 1, nota_parcial: 12, nota_trimestral: 12,
+        })),
+        outcome({ matricula_id: 6, aluno_id: 6, nota_parcial: 14, nota_trimestral: 5 }),
+        outcome({ matricula_id: 7, aluno_id: 7, nota_parcial: 12, nota_trimestral: null }),
+        outcome({ matricula_id: 8, aluno_id: 8, nota_parcial: 12, nota_trimestral: null }),
+        ...Array.from({ length: 5 }, (_, i) => outcome({
+          matricula_id: i + 20, aluno_id: i + 20, disciplina_id: 4, disciplina: 'Português',
+          nota_parcial: 4, nota_trimestral: 4,
+        })),
+      ]]);
+
+    const result = await aiMetrics.runMetric(
+      'diagnostico_integrado',
+      'Investiga a situação geral do colégio'
+    );
+
+    expect(result.cards.find((card) => card.label === 'Alunos registados').value).toBe(3003);
+    expect(result.cards.find((card) => card.label === 'Resultados académicos completos').value).toBe(11);
+    expect(result.cards.find((card) => card.label === 'Resultados académicos incompletos').value).toBe(2);
+    expect(result.cards.find((card) => card.label === 'Grupos com amostra suficiente (n ≥ 5)').value).toBe(2);
+    expect(result.insightData.comparableGroups).toBe(2);
+    expect(result.insightData.worst.etiqueta).toContain('Português');
+    expect(result.table.rows).toHaveLength(2);
+    expect(result.chart.data).toHaveLength(2);
     expect(analyticsDb.query).toHaveBeenCalledTimes(9);
   });
 
