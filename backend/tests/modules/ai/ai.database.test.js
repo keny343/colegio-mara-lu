@@ -125,4 +125,25 @@ describe('AI read-only database gateway', () => {
       expect.objectContaining({ sql: expect.stringMatching(/^EXPLAIN SELECT COUNT/) })
     );
   });
+
+  test('recusa pedidos de contagem de várias entidades em vez de devolver um total parcial', async () => {
+    const schemaWithUsers = {
+      ...schema,
+      tables: [
+        ...schema.tables,
+        { name: 'usuarios', fields: [
+          { name: 'id', type: 'int', key: 'PRI' },
+          { name: 'role', type: 'varchar(30)', key: null },
+        ] },
+      ],
+    };
+
+    const result = await database.countTableFromQuestion(
+      'Quantos alunos temos e quantos professores existem?',
+      schemaWithUsers
+    );
+
+    expect(result).toBeNull();
+    expect(analyticsDb.query).not.toHaveBeenCalled();
+  });
 });

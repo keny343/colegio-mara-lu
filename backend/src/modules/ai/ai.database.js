@@ -184,7 +184,9 @@ async function countTableFromQuestion(question, schema) {
       matches.push({ index: match.index, full: match[0], entity: match[1] });
     }
   }
-  const simpleCount = matches.sort((a, b) => a.index - b.index).at(-1);
+  // Não devolver uma contagem parcial quando a pergunta pede várias entidades.
+  if (matches.length > 1) return null;
+  const simpleCount = matches[0] || null;
   if (!simpleCount) return null;
 
   const tail = normalizedQuestion.slice(simpleCount.index + simpleCount.full.length);

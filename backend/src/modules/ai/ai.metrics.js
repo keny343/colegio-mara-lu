@@ -1440,6 +1440,12 @@ function matchMetric(question) {
   // Um pedido explícito de resumo mantém o indicador institucional original.
   if (/\bresumo\s+executivo\b/.test(normalized)) return METRICS.resumo_executivo;
 
+  // Evita que a expressão genérica "melhor aproveitamento" capture perguntas sobre docentes.
+  if (/\b(professor|professores|docente|docentes)\b/.test(normalized) &&
+      /(aproveitamento|desempenho|resultado|taxa|nota|melhor|pior)/.test(normalized)) {
+    return METRICS.desempenho_por_professor;
+  }
+
   // Investigações amplas usam o diagnóstico que cruza estrutura e resultados académicos.
   if (/\b(?:analisa|analise|investiga|investigacao|diagnostica|diagnostico)\b/.test(normalized) &&
       /\b(?:colegio|escola|instituicao|situacao geral|estado geral)\b/.test(normalized)) {
@@ -1447,12 +1453,6 @@ function matchMetric(question) {
   }
   if (/\b(?:faz|faca|prepara)\s+(?:uma\s+)?analise\s+(?:geral|completa)\b/.test(normalized)) {
     return METRICS.diagnostico_integrado;
-  }
-
-  // Evita que a expressão genérica "melhor aproveitamento" capture perguntas sobre docentes.
-  if (/\b(professor|professores|docente|docentes)\b/.test(normalized) &&
-      /(aproveitamento|desempenho|resultado|taxa|nota|melhor|pior)/.test(normalized)) {
-    return METRICS.desempenho_por_professor;
   }
 
   // Todas as perguntas sobre aproveitamento/desempenho de turmas devem usar
