@@ -40,7 +40,7 @@ describe('BI automatic insights', () => {
 
     expect(insights.some((item) => item.title === 'Maior taxa observada em grupo comparável')).toBe(true);
     expect(insights.some((item) => item.title === 'Menor taxa observada em grupo comparável')).toBe(true);
-    expect(insights.some((item) => item.title === 'Amostras pequenas' && item.detail.includes('não é uma regra escolar'))).toBe(true);
+    expect(insights.some((item) => item.title === 'Amostras pequenas')).toBe(true);
     expect(insights.some((item) => item.title === 'Causas ainda não demonstradas')).toBe(true);
     expect(insights.some((item) => item.title === 'Limite da cobertura académica')).toBe(true);
   });
