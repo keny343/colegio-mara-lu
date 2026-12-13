@@ -20,6 +20,25 @@ const outcome = (overrides = {}) => ({
   ...overrides,
 });
 
+const academicRow = (overrides = {}) => ({
+  matricula_id: 1,
+  aluno_id: 10,
+  aluno: 'Aluno A',
+  turma_id: 2,
+  turma: '10.ª A',
+  classe: 10,
+  curso_id: 1,
+  disciplina_id: 3,
+  disciplina: 'Matemática',
+  nota_1pp: 14,
+  nota_1pt: 14,
+  nota_2pp: 14,
+  nota_2pt: 14,
+  nota_3pp: 14,
+  nota_3pt: 14,
+  ...overrides,
+});
+
 describe('AI metrics catalogue', () => {
   afterEach(() => jest.restoreAllMocks());
 
@@ -153,36 +172,81 @@ describe('AI metrics catalogue', () => {
     expect(result.table.rows[2].resultados_completos).toBe(0);
   });
 
-  test('avalia o aluno pelo resultado em todas as disciplinas até ao segundo trimestre', async () => {
+  test('até ao segundo trimestre compara as turmas usando apenas os dois primeiros trimestres', async () => {
     jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(true);
     jest.spyOn(analyticsDb, 'query').mockResolvedValue([[
-      outcome({ matricula_id: 1, aluno_id: 10, disciplina_id: 1, disciplina: 'Matemática', trimestre: 1, nota_parcial: 14, nota_trimestral: 10 }),
-      outcome({ matricula_id: 1, aluno_id: 10, disciplina_id: 1, disciplina: 'Matemática', trimestre: 2, nota_parcial: 10, nota_trimestral: 10 }),
-      outcome({ matricula_id: 1, aluno_id: 10, disciplina_id: 2, disciplina: 'Português', trimestre: 1, nota_parcial: 12, nota_trimestral: 12 }),
-      outcome({ matricula_id: 1, aluno_id: 10, disciplina_id: 2, disciplina: 'Português', trimestre: 2, nota_parcial: 12, nota_trimestral: 12 }),
-      outcome({ matricula_id: 2, aluno_id: 11, disciplina_id: 1, disciplina: 'Matemática', trimestre: 1, nota_parcial: 12, nota_trimestral: 12 }),
-      outcome({ matricula_id: 2, aluno_id: 11, disciplina_id: 1, disciplina: 'Matemática', trimestre: 2, nota_parcial: 8, nota_trimestral: 8 }),
-      outcome({ matricula_id: 2, aluno_id: 11, disciplina_id: 2, disciplina: 'Português', trimestre: 1, nota_parcial: 12, nota_trimestral: 12 }),
-      outcome({ matricula_id: 2, aluno_id: 11, disciplina_id: 2, disciplina: 'Português', trimestre: 2, nota_parcial: 6, nota_trimestral: 6 }),
+      academicRow({ matricula_id: 1, aluno_id: 10, disciplina_id: 1, disciplina: 'Matemática' }),
+      academicRow({ matricula_id: 1, aluno_id: 10, disciplina_id: 2, disciplina: 'Português' }),
+      academicRow({ matricula_id: 2, aluno_id: 11, disciplina_id: 1, disciplina: 'Matemática' }),
+      academicRow({
+        matricula_id: 2, aluno_id: 11, disciplina_id: 2, disciplina: 'Português',
+        nota_2pp: 6, nota_2pt: 6,
+        nota_3pp: 0, nota_3pt: 0,
+      }),
     ]]);
 
     const result = await aiMetrics.runMetric('aproveitamento_global', 'Compara as turmas até ao segundo trimestre');
-    expect(result.cards.find((card) => card.label === 'Período analisado').value).toContain('Até ao 2.º trimestre');
-    expect(result.cards.find((card) => card.label === 'Aprovados em todas as disciplinas').value).toBe(1);
-    expect(result.cards.find((card) => card.label === 'Não aprovados em todas as disciplinas').value).toBe(1);
-    expect(result.cards.find((card) => card.label === 'Taxa global de aprovação (%)').value).toBe(50);
+    expect(result.cards.find((card) => card.label === 'Período analisado').value).toBe('Até ao 2.º trimestre');
+    expect(result.cards.find((card) => card.label === 'Alunos com resultado positivo').value).toBe(1);
+    expect(result.cards.find((card) => card.label === 'Alunos com resultado negativo').value).toBe(1);
+    expect(result.table.rows).toHaveLength(1);
+    expect(result.table.rows[0].alunos_avaliaveis).toBe(2);
+    expect(result.table.rows[0].taxa_aprovacao).toBe(50);
   });
 
-  test('usa apenas o trimestre explicitamente solicitado', async () => {
+  test('trimestre isolado usa apenas as duas avaliações desse trimestre e exclui incompletos', async () => {
     jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(true);
     jest.spyOn(analyticsDb, 'query').mockResolvedValue([[
-      outcome({ trimestre: 1 }),
-      outcome({ matricula_id: 2, aluno_id: 11, trimestre: 2, nota_parcial: 8, nota_trimestral: 8 }),
+      academicRow({
+        matricula_id: 1, aluno_id: 10, disciplina_id: 1, disciplina: 'Matemática',
+        nota_2pp: 0, nota_2pt: 0,
+      }),
+      academicRow({
+        matricula_id: 2, aluno_id: 11, disciplina_id: 1, disciplina: 'Matemática',
+        nota_1pt: null,
+      }),
     ]]);
 
-    const result = await aiMetrics.runMetric('aproveitamento_global', 'Aproveitamento no primeiro trimestre');
+    const result = await aiMetrics.runMetric('aproveitamento_global', 'Qual a taxa de aprovação no primeiro trimestre?');
     expect(result.cards.find((card) => card.label === 'Período analisado').value).toBe('1.º trimestre');
-    expect(result.cards.find((card) => card.label === 'Aprovados em todas as disciplinas').value).toBe(1);
+    expect(result.cards.find((card) => card.label === 'Alunos com resultado positivo').value).toBe(1);
+    expect(result.cards.find((card) => card.label === 'Alunos com resultado negativo').value).toBe(0);
+    expect(result.cards.find((card) => card.label === 'Alunos com avaliações em falta').value).toBe(1);
+    expect(result.table.rows[0].alunos_avaliaveis).toBe(1);
+    expect(result.table.rows[0].taxa_aprovacao).toBe(100);
+  });
+
+  test('anual apresenta alunos positivos e negativos e exclui quem tem avaliações em falta', async () => {
+    jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(true);
+    jest.spyOn(analyticsDb, 'query').mockResolvedValue([[
+      academicRow({ matricula_id: 1, aluno_id: 10, aluno: 'Aluno Positivo', disciplina_id: 1, disciplina: 'Matemática' }),
+      academicRow({ matricula_id: 1, aluno_id: 10, aluno: 'Aluno Positivo', disciplina_id: 2, disciplina: 'Português' }),
+      academicRow({ matricula_id: 2, aluno_id: 11, aluno: 'Aluno Negativo', disciplina_id: 1, disciplina: 'Matemática' }),
+      academicRow({
+        matricula_id: 2, aluno_id: 11, aluno: 'Aluno Negativo',
+        disciplina_id: 2, disciplina: 'Português',
+        nota_3pp: 4, nota_3pt: 4,
+      }),
+      academicRow({
+        matricula_id: 3, aluno_id: 12, aluno: 'Aluno Incompleto',
+        disciplina_id: 1, disciplina: 'Matemática',
+        nota_3pt: null,
+      }),
+      academicRow({
+        matricula_id: 4, aluno_id: 13, aluno: 'Aluno Sem Currículo',
+        curso_id: null,
+        disciplina_id: 1,
+      }),
+    ]]);
+
+    const result = await aiMetrics.runMetric('aproveitamento_global', 'Quais são os resultados anuais?');
+    expect(result.cards.find((card) => card.label === 'Período analisado').value).toBe('Ano lectivo');
+    expect(result.cards.find((card) => card.label === 'Alunos com resultado positivo').value).toBe(1);
+    expect(result.cards.find((card) => card.label === 'Alunos com resultado negativo').value).toBe(1);
+    expect(result.cards.find((card) => card.label === 'Alunos com avaliações em falta').value).toBe(1);
+    expect(result.cards.find((card) => card.label === 'Alunos em turmas sem currículo confirmado').value).toBe(1);
+    expect(result.table.rows).toHaveLength(2);
+    expect(result.table.rows.map((row) => row.situacao).sort()).toEqual(['Negativo', 'Positivo']);
   });
 
   test('falha de forma controlada sem ligação analítica', async () => {
