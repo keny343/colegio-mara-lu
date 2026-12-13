@@ -162,7 +162,7 @@ const COUNT_TABLE_ALIASES = Object.freeze([
   { table: 'usuarios', aliases: ['professor', 'professores', 'docente', 'docentes'], role: 'professor' },
   { table: 'usuarios', aliases: ['utilizador', 'utilizadores', 'usuario', 'usuarios'] },
   { table: 'cursos', aliases: ['curso', 'cursos'] },
-  { table: 'turmas', aliases: ['turma', 'turmas', 'classe', 'classes'] },
+  { table: 'turmas', aliases: ['turma', 'turmas'] },
   { table: 'disciplinas', aliases: ['disciplina', 'disciplinas', 'cadeira', 'cadeiras'] },
   { table: 'matriculas', aliases: ['matricula', 'matriculas'] },
   { table: 'inscricoes', aliases: ['inscricao', 'inscricoes', 'candidatura', 'candidaturas'] },
