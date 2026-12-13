@@ -93,6 +93,7 @@ async function loadStudentAcademicMatrix() {
             t.nome AS turma,
             t.serie_classe AS classe,
             t.curso_id,
+            c.nome AS curso,
             d.id AS disciplina_id,
             d.nome AS disciplina,
             MAX(CASE WHEN n.periodo = '1PP' THEN n.nota END) AS nota_1pp,
@@ -104,6 +105,7 @@ async function loadStudentAcademicMatrix() {
           FROM matriculas m
           INNER JOIN alunos a ON a.id = m.aluno_id
           INNER JOIN turmas t ON t.id = m.turma_id
+          LEFT JOIN cursos c ON c.id = t.curso_id
           LEFT JOIN disciplinas d
             ON d.ativo = 1
             AND t.serie_classe BETWEEN COALESCE(d.serie_min, 0) AND COALESCE(d.serie_max, 13)
@@ -116,7 +118,7 @@ async function loadStudentAcademicMatrix() {
             AND t.ativo = 1
             AND t.serie_classe BETWEEN 0 AND 13
           GROUP BY m.id, m.aluno_id, a.nome, t.id, t.nome, t.serie_classe,
-                   t.curso_id, d.id, d.nome
+                   t.curso_id, c.nome, d.id, d.nome
           ORDER BY t.serie_classe, t.nome, a.nome, d.nome`,
     timeout: QUERY_TIMEOUT_MS,
   });
@@ -133,6 +135,7 @@ async function loadStudentAcademicMatrix() {
         turma: row.turma,
         classe: Number(row.classe),
         curso_id: row.curso_id == null ? null : Number(row.curso_id),
+        curso: row.curso || null,
         disciplinas: [],
         curriculo_verificavel: row.curso_id != null,
       });
@@ -157,6 +160,42 @@ async function loadStudentAcademicMatrix() {
 }
 
 /** Decide se a pergunta pede um trimestre isolado ou um período acumulado. */
+
+function extractClassNumber(question = '') {
+  const normalized = normalizeQuestion(question);
+  if (/pre escolar|pre-escolar|jardim/.test(normalized)) return 0;
+
+  const numeric = normalized.match(/\\b(\\d{1,2})\\s*(?:a|o)?\\s*classe\\b/) ||
+    normalized.match(/\\bclasse\\s*(\\d{1,2})\\b/) ||
+    normalized.match(/\\b(\\d{1,2})\\s*(?:a|o)?\\s*serie\\b/);
+  if (numeric) {
+    const value = Number(numeric[1]);
+    return value >= 0 && value <= 13 ? value : null;
+  }
+
+  const ordinals = {
+    primeira: 1, primeiro: 1,
+    segunda: 2, segundo: 2,
+    terceira: 3, terceiro: 3,
+    quarta: 4, quarto: 4,
+    quinta: 5, quinto: 5,
+    sexta: 6, sexto: 6,
+    setima: 7, setimo: 7,
+    oitava: 8, oitavo: 8,
+    nona: 9, nono: 9,
+    decima: 10, decimo: 10,
+    decima primeira: 11,
+    decima segunda: 12,
+    decima terceira: 13,
+  };
+  for (const [label, value] of Object.entries(ordinals).sort((a, b) => b[0].length - a[0].length)) {
+    if (new RegExp('\\\\b' + label.replace(/ /g, '\\\\s+') + '\\\\s+classe\\\\b').test(normalized)) {
+      return value;
+    }
+  }
+  return null;
+}
+
 function selectAcademicPeriod(question = '') {
   const normalized = normalizeQuestion(question);
   if (/ate (?:ao |o )?(?:segundo|2(?:o|a)?) trimestre/.test(normalized)) {
@@ -620,6 +659,142 @@ const METRICS = Object.freeze({
           })),
         },
         rows,
+      };
+    },
+  },
+
+  melhor_aluno_classe: {
+    id: 'melhor_aluno_classe',
+    name: 'Melhores alunos por classe, curso e trimestre',
+    description: 'Ordena os alunos da classe pedida pela média das disciplinas do currículo no trimestre indicado. Se a classe estiver organizada por cursos, produz uma classificação separada para cada curso. Só entram alunos com as duas avaliações do trimestre em todas as disciplinas do currículo configurado.',
+    formula: 'Média trimestral da disciplina = (nota parcial + nota trimestral) / 2; média do aluno = média das médias trimestrais de todas as disciplinas curriculares; ranking descendente.',
+    source: 'matriculas + alunos + turmas + cursos + disciplinas + notas',
+    period: 'trimestre e classe definidos pela pergunta',
+    chart: 'bar',
+    keywords: [
+      /melhor(?:es)?\\s+alun/,
+      /alun(?:o|os|a|as)\\s+(?:com\\s+)?melhor\\s+(?:m[eé]dia|nota|aproveitamento)/,
+      /ranking\\s+(?:dos?\\s+)?alun/,
+      /top\\s+alun/,
+    ],
+    async run(question = '') {
+      const classePedida = extractClassNumber(question);
+      const selectedPeriod = selectAcademicPeriod(question);
+      const trimestre = selectedPeriod.trimestres.length === 1
+        ? selectedPeriod.trimestres[0]
+        : null;
+
+      if (classePedida == null || trimestre == null) {
+        return {
+          cards: [
+            { label: 'Estado', value: 'Pergunta incompleta' },
+            { label: 'Formato esperado', value: 'Melhor aluno da 10.ª classe no 1.º trimestre' },
+          ],
+          rows: [],
+          period: selectedPeriod.periodo,
+          insufficientData: true,
+        };
+      }
+
+      const matrix = await loadStudentAcademicMatrix();
+      const daClasse = matrix.filter((student) => student.classe === classePedida);
+      const avaliados = daClasse.map((student) => avaliarAlunoNoPeriodo(student, [trimestre]));
+      const elegiveis = avaliados.filter((student) =>
+        student.curriculo_verificavel && student.completo && student.media_final != null
+      );
+      const incompletos = avaliados.filter((student) =>
+        student.curriculo_verificavel && !student.completo
+      );
+      const semCurriculo = avaliados.filter((student) => !student.curriculo_verificavel);
+
+      const cursos = new Map();
+      for (const student of elegiveis) {
+        const key = student.curso_id == null ? 'sem-curso' : String(student.curso_id);
+        if (!cursos.has(key)) {
+          cursos.set(key, {
+            curso_id: student.curso_id,
+            curso: student.curso || 'Sem curso identificado',
+            alunos: [],
+          });
+        }
+        cursos.get(key).alunos.push(student);
+      }
+
+      const ranking = [];
+      for (const group of cursos.values()) {
+        group.alunos.sort((a, b) =>
+          b.media_final - a.media_final ||
+          a.aluno.localeCompare(b.aluno, 'pt-PT')
+        );
+        let lastScore = null;
+        let lastRank = 0;
+        group.alunos.slice(0, 10).forEach((student, index) => {
+          const score = student.media_final;
+          if (lastScore == null || score !== lastScore) {
+            lastRank = index + 1;
+            lastScore = score;
+          }
+          ranking.push({
+            posicao: lastRank,
+            aluno: student.aluno,
+            classe: student.classe,
+            turma: student.turma,
+            curso: group.curso,
+            media_trimestral: score,
+            disciplinas_avaliadas: student.disciplinas_avaliadas,
+            disciplinas_positivas: student.disciplinas_positivas,
+            disciplinas_negativas: student.disciplinas_negativas,
+          });
+        });
+      }
+
+      ranking.sort((a, b) =>
+        String(a.curso).localeCompare(String(b.curso), 'pt-PT') ||
+        a.posicao - b.posicao ||
+        b.media_trimestral - a.media_trimestral
+      );
+
+      const melhores = ranking.filter((row) => row.posicao === 1);
+      const cursosComResultados = cursos.size;
+      const cards = [
+        { label: 'Classe analisada', value: classePedida === 0 ? 'Pré-escolar' : `${classePedida}.ª classe` },
+        { label: 'Trimestre analisado', value: `${trimestre}.º trimestre` },
+        { label: 'Cursos com resultados', value: cursosComResultados },
+        { label: 'Alunos avaliáveis', value: elegiveis.length },
+        { label: 'Alunos com avaliações em falta', value: incompletos.length },
+        { label: 'Alunos sem currículo confirmado', value: semCurriculo.length },
+        { label: 'Melhor média encontrada', value: melhores.length ? Math.max(...melhores.map((row) => row.media_trimestral)) : 'Sem dados' },
+      ];
+
+      return {
+        cards,
+        chart: ranking.length ? {
+          type: 'bar',
+          title: `Top de alunos — ${classePedida === 0 ? 'Pré-escolar' : `${classePedida}.ª classe`} — ${trimestre}.º trimestre`,
+          dataKey: 'media_trimestral',
+          nameKey: 'aluno',
+          data: ranking.map((row) => ({
+            aluno: cursosComResultados > 1 ? `${row.aluno} — ${row.curso}` : row.aluno,
+            media_trimestral: row.media_trimestral,
+          })),
+        } : null,
+        table: {
+          columns: [
+            { key: 'posicao', label: 'Posição' },
+            { key: 'aluno', label: 'Aluno' },
+            { key: 'turma', label: 'Turma' },
+            { key: 'curso', label: 'Curso' },
+            { key: 'media_trimestral', label: 'Média trimestral' },
+            { key: 'disciplinas_avaliadas', label: 'Disciplinas avaliadas' },
+            { key: 'disciplinas_positivas', label: 'Disciplinas positivas' },
+            { key: 'disciplinas_negativas', label: 'Disciplinas negativas' },
+          ],
+          rows: ranking,
+        },
+        rows: ranking,
+        period: `${trimestre}.º trimestre — ${classePedida === 0 ? 'Pré-escolar' : `${classePedida}.ª classe`}`,
+        individualData: true,
+        insufficientData: ranking.length === 0,
       };
     },
   },
@@ -1105,6 +1280,14 @@ function normalizeQuestion(question) {
 function matchMetric(question) {
   const normalized = normalizeQuestion(question);
   if (!normalized) return null;
+
+  // Perguntas sobre o melhor aluno de uma classe num trimestre têm um indicador próprio.
+  if (/\\b(melhor|melhores|top|ranking)\\b/.test(normalized) &&
+      /\\balun/.test(normalized) &&
+      /\\bclasse\\b/.test(normalized) &&
+      /\\btrimestre\\b/.test(normalized)) {
+    return METRICS.melhor_aluno_classe;
+  }
 
   // Evita que a expressão genérica "melhor aproveitamento" capture perguntas sobre docentes.
   if (/\b(professor|professores|docente|docentes)\b/.test(normalized) &&
