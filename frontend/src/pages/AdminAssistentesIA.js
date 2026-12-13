@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity, BarChart3, Bot, GraduationCap, MessageSquarePlus, Plus, Send,
-  Sparkles, User, AlertCircle, Trash2,
+  Sparkles, User, AlertCircle, Trash2, ClipboardList, CheckCircle2,
+  XCircle, RefreshCw, ShieldCheck, Clock3,
 } from 'lucide-react';
 import {
   Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart,
@@ -161,6 +162,292 @@ function MessageVisuals({ visuals }) {
     </div>
   );
 }
+
+
+const INTERVENTION_STATUS = {
+  pending_approval: 'Pendente de autorização',
+  approved: 'Autorizado',
+  executed: 'Executado',
+  rejected: 'Rejeitado',
+  stale: 'Dados alterados — requer nova análise',
+};
+
+function InterventionPlansPanel() {
+  const [quarter, setQuarter] = useState('1');
+  const [plans, setPlans] = useState([]);
+  const [plan, setPlan] = useState(null);
+  const [emptyPreview, setEmptyPreview] = useState(null);
+  const [busy, setBusy] = useState('');
+  const [panelError, setPanelError] = useState('');
+  const [feedback, setFeedback] = useState('');
+
+  const refreshPlans = useCallback(async (preferredId = null) => {
+    const response = await api.get('/assistants/bi/interventions');
+    const entries = response.data?.data || [];
+    setPlans(entries);
+    const selectedId = preferredId || plan?.id || entries[0]?.id;
+    if (selectedId) {
+      const detail = await api.get(\`/assistants/bi/interventions/\${selectedId}\`);
+      setPlan(detail.data?.data || null);
+    } else {
+      setPlan(null);
+    }
+  }, [plan?.id]);
+
+  useEffect(() => {
+    refreshPlans().catch((requestError) => {
+      setPanelError(requestError.response?.data?.message || 'Não foi possível carregar os planos de intervenção.');
+    });
+  }, [refreshPlans]);
+
+  const createPreview = async () => {
+    setBusy('preview');
+    setPanelError('');
+    setFeedback('');
+    setEmptyPreview(null);
+    try {
+      const response = await api.post('/assistants/bi/interventions/missing-assessments/preview', {
+        trimestre: Number(quarter),
+      });
+      const data = response.data?.data;
+      if (!data?.plan) {
+        setPlan(null);
+        setEmptyPreview(data?.preview || null);
+        setFeedback('A análise terminou. Não foram encontradas avaliações em falta no currículo que pôde ser validado.');
+      } else {
+        setPlan(data.plan);
+        setEmptyPreview(null);
+        setFeedback('Pré-visualização criada. Nenhuma notificação foi enviada nem qualquer nota foi alterada.');
+        await refreshPlans(data.plan.id);
+      }
+    } catch (requestError) {
+      setPanelError(requestError.response?.data?.message || 'Não foi possível preparar a pré-visualização.');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const runAction = async (action, confirmation, prompt) => {
+    if (!plan?.id || !window.confirm(prompt)) return;
+    setBusy(action);
+    setPanelError('');
+    setFeedback('');
+    try {
+      const response = await api.post(
+        \`/assistants/bi/interventions/\${plan.id}/\${action}\`,
+        confirmation ? { confirmation } : {}
+      );
+      const updated = response.data?.data;
+      if (updated) setPlan(updated);
+      await refreshPlans(plan.id);
+      const messages = {
+        approve: 'Plano autorizado. Ainda não foram enviadas notificações.',
+        reject: 'Plano rejeitado. Nenhuma tarefa foi criada.',
+        execute: 'Execução concluída. As tarefas foram registadas e as notificações previstas foram enviadas.',
+      };
+      setFeedback(messages[action] || 'Operação concluída.');
+    } catch (requestError) {
+      setPanelError(requestError.response?.data?.message || 'Não foi possível executar a operação.');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const verify = async () => {
+    if (!plan?.id) return;
+    setBusy('verify');
+    setPanelError('');
+    setFeedback('');
+    try {
+      const response = await api.post(\`/assistants/bi/interventions/\${plan.id}/verify\`);
+      setPlan(response.data?.data || null);
+      await refreshPlans(plan.id);
+      setFeedback('Verificação concluída. Consulte a redução líquida das pendências e as tarefas ainda abertas.');
+    } catch (requestError) {
+      setPanelError(requestError.response?.data?.message || 'Não foi possível verificar o resultado.');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const selectPlan = async (id) => {
+    if (!id) return;
+    setBusy('load');
+    setPanelError('');
+    try {
+      const response = await api.get(\`/assistants/bi/interventions/\${id}\`);
+      setPlan(response.data?.data || null);
+      setEmptyPreview(null);
+    } catch (requestError) {
+      setPanelError(requestError.response?.data?.message || 'Não foi possível abrir o plano.');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const taskRows = plan?.tasks?.length
+    ? plan.tasks
+    : (plan?.preview?.groups || []);
+  const status = plan ? (INTERVENTION_STATUS[plan.status] || plan.status) : '';
+
+  return (
+    <section className="ai-intervention-panel" aria-labelledby="ai-intervention-title">
+      <div className="ai-intervention-heading">
+        <div>
+          <div className="ai-eyebrow"><ClipboardList size={15} /> GESTÃO ASSISTIDA</div>
+          <h2 id="ai-intervention-title">Planos de intervenção</h2>
+          <p>Transforma problemas detectados em tarefas controladas, com pré-visualização, autorização e auditoria.</p>
+        </div>
+        <div className="ai-intervention-secure"><ShieldCheck size={16} /> Apenas administrador</div>
+      </div>
+
+      <div className="ai-intervention-toolbar">
+        <label>
+          <span>Trimestre a analisar</span>
+          <select value={quarter} onChange={(event) => setQuarter(event.target.value)} disabled={Boolean(busy)}>
+            <option value="1">1.º trimestre</option>
+            <option value="2">2.º trimestre</option>
+            <option value="3">3.º trimestre</option>
+          </select>
+        </label>
+        <button type="button" onClick={createPreview} disabled={Boolean(busy)}>
+          {busy === 'preview' ? <Activity size={16} className="ai-spin" /> : <ClipboardList size={16} />}
+          Analisar avaliações em falta
+        </button>
+        <button type="button" className="ai-intervention-refresh" onClick={() => refreshPlans().catch(() => setPanelError('Não foi possível actualizar os planos.'))} disabled={Boolean(busy)} aria-label="Actualizar planos">
+          <RefreshCw size={16} />
+        </button>
+      </div>
+
+      {plans.length > 0 && (
+        <label className="ai-intervention-history">
+          <span>Planos anteriores</span>
+          <select value={plan?.id || ''} onChange={(event) => selectPlan(event.target.value)} disabled={Boolean(busy)}>
+            {plans.map((entry) => (
+              <option key={entry.id} value={entry.id}>
+                {new Date(entry.createdAt).toLocaleString('pt-PT')} · {entry.trimestre}.º trimestre · {INTERVENTION_STATUS[entry.status] || entry.status}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      {panelError && <div className="ai-intervention-alert error" role="alert"><AlertCircle size={15} />{panelError}</div>}
+      {feedback && <div className="ai-intervention-alert success" role="status"><CheckCircle2 size={15} />{feedback}</div>}
+
+      {emptyPreview && (
+        <div className="ai-intervention-empty">
+          <CheckCircle2 size={18} />
+          <div>
+            <strong>Sem pendências identificadas</strong>
+            <p>Turmas excluídas por currículo não verificável: {emptyPreview.summary?.excludedTurmas ?? 0}. Confirme estas configurações antes de concluir que não existem avaliações em falta.</p>
+          </div>
+        </div>
+      )}
+
+      {plan && (
+        <div className="ai-intervention-detail">
+          <div className="ai-intervention-plan-title">
+            <div>
+              <strong>Plano de regularização — {plan.trimestre}.º trimestre</strong>
+              <span>Criado em {plan.createdAt ? new Date(plan.createdAt).toLocaleString('pt-PT') : '—'}</span>
+            </div>
+            <span className={\`ai-intervention-status \${plan.status}\`}>{status}</span>
+          </div>
+
+          <div className="ai-intervention-summary">
+            <div><strong>{plan.summary?.missingAssessments ?? 0}</strong><span>Avaliações em falta</span></div>
+            <div><strong>{plan.summary?.taskCount ?? 0}</strong><span>Tarefas propostas</span></div>
+            <div><strong>{plan.summary?.teachersToNotify ?? 0}</strong><span>Professores a notificar</span></div>
+            <div><strong>{plan.summary?.tasksRequiringReview ?? 0}</strong><span>Grupos para revisão</span></div>
+          </div>
+
+          <div className="ai-intervention-caveat">
+            <AlertCircle size={16} />
+            <p>Este plano não cria nem altera notas. Só notifica professores activos com atribuição inequívoca. Atribuições ausentes ou duplicadas ficam para revisão administrativa. Turmas excluídas por currículo não verificável: {plan.summary?.excludedTurmas ?? 0}.</p>
+          </div>
+
+          <div className="ai-intervention-table-wrap">
+            <table className="ai-intervention-table">
+              <thead>
+                <tr>
+                  <th>Turma</th>
+                  <th>Disciplina</th>
+                  <th>Período</th>
+                  <th>Pendências</th>
+                  <th>Responsável</th>
+                  <th>Estado</th>
+                </tr>
+              </thead>
+              <tbody>
+                {taskRows.map((task, index) => (
+                  <tr key={task.id || \`\${task.turma_id}-\${task.disciplina_id}-\${task.periodo_code}-\${index}\`}>
+                    <td>{task.turma || task.classe_label || task.turma_id}</td>
+                    <td>{task.disciplina}</td>
+                    <td>{task.periodo_code}</td>
+                    <td>{task.pending_students ?? task.initial_pending_students}</td>
+                    <td>{task.professor || (task.professor_count > 1 ? 'Vários — rever' : 'Não atribuído — rever')}</td>
+                    <td>{task.status === 'completed' ? 'Concluída' : task.status === 'requires_review' ? 'Requer revisão' : task.status === 'open' ? 'Aberta' : 'Proposta'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {plan.verification && (
+            <div className="ai-intervention-verification">
+              <strong><CheckCircle2 size={16} /> Verificação posterior</strong>
+              <div>Registos inicialmente pendentes: {plan.verification.baselinePendingAssessments}</div>
+              <div>Pendências actuais nos grupos do plano: {plan.verification.remainingPendingAssessmentsInPlannedGroups}</div>
+              <div>Redução líquida observada: {plan.verification.netReduction}</div>
+              <div>Novos grupos com pendências: {plan.verification.newPendingGroups}</div>
+              <small>{plan.verification.note}</small>
+            </div>
+          )}
+
+          <div className="ai-intervention-actions">
+            {plan.status === 'pending_approval' && (
+              <>
+                <button type="button" className="danger" onClick={() => runAction('reject', 'REJEITO', 'Rejeitar este plano? Nenhuma tarefa será criada.')} disabled={Boolean(busy)}>
+                  <XCircle size={16} /> Rejeitar
+                </button>
+                <button type="button" onClick={() => runAction('approve', 'AUTORIZO', 'Autoriza este plano? A autorização não envia ainda as notificações.')} disabled={Boolean(busy)}>
+                  <ShieldCheck size={16} /> Autorizar plano
+                </button>
+              </>
+            )}
+            {plan.status === 'approved' && (
+              <button type="button" onClick={() => runAction('execute', 'EXECUTAR', 'Executar o plano autorizado? Serão criadas tarefas e notificações para professores identificados. As notas não serão alteradas.')} disabled={Boolean(busy)}>
+                {busy === 'execute' ? <Activity size={16} className="ai-spin" /> : <CheckCircle2 size={16} />}
+                Executar plano
+              </button>
+            )}
+            {plan.status === 'executed' && (
+              <button type="button" onClick={verify} disabled={Boolean(busy)}>
+                {busy === 'verify' ? <Activity size={16} className="ai-spin" /> : <RefreshCw size={16} />}
+                Verificar pendências
+              </button>
+            )}
+            {busy && <span className="ai-intervention-working"><Activity size={14} className="ai-spin" /> A processar...</span>}
+          </div>
+
+          {plan.audit?.length > 0 && (
+            <div className="ai-intervention-audit">
+              <strong><Clock3 size={15} /> Histórico de auditoria</strong>
+              {plan.audit.map((entry) => (
+                <div key={entry.id}>
+                  <span>{entry.action}</span>
+                  <small>{new Date(entry.created_at).toLocaleString('pt-PT')} · Administrador #{entry.actor_id}</small>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
 
 export default function AdminAssistentesIA() {
   const [activeAssistant, setActiveAssistant] = useState('general');
@@ -535,6 +822,8 @@ export default function AdminAssistentesIA() {
           <div className="ai-disclaimer">A IA pode cometer erros. Confirme informações importantes antes de tomar decisões.</div>
         </section>
       </div>
+
+      {activeAssistant === 'bi' && <InterventionPlansPanel />}
     </section>
   );
 }
