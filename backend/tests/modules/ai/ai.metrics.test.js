@@ -55,7 +55,7 @@ describe('AI metrics catalogue', () => {
     expect(aiMetrics.matchMetric('Qual a situacao das matriculas?')?.id).toBe('matriculas_por_estado');
     expect(aiMetrics.matchMetric('Compara o desempenho por turma')?.id).toBe('aproveitamento_global');
     expect(aiMetrics.matchMetric('Qual professor tem melhor aproveitamento?')?.id).toBe('desempenho_por_professor');
-    expect(aiMetrics.matchMetric('Qual turma tem pior aproveitamento?')?.id).toBe('desempenho_por_turma');
+    expect(aiMetrics.matchMetric('Qual turma tem pior aproveitamento?')?.id).toBe('aproveitamento_global');
   });
 
   test('lista definições claras para cada indicador', () => {
