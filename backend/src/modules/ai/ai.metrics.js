@@ -713,6 +713,7 @@ const METRICS = Object.freeze({
           },
           rows: studentRows,
           period: selection.periodo,
+          individualData: true,
           insufficientData: avaliaveis.length === 0,
         };
       }
@@ -1158,6 +1159,7 @@ async function runMetric(metricId, question = '') {
     chart: result.chart || null,
     table: result.table || null,
     insufficientData: Boolean(result.insufficientData),
+    individualData: Boolean(result.individualData),
     rowCount: Array.isArray(result.rows) ? result.rows.length : 0,
   };
 }
