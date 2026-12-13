@@ -85,7 +85,7 @@ function buildDeterministicReply(payload) {
   parts.push(
     `Fórmula: ${payload.metric.formula}. Fonte: ${payload.metric.source}. Período de referência: ${payload.metric.period}.`,
     payload.individualData
-      ? `Dados obtidos em ${payload.generatedAt}. A tabela apresenta apenas nome, turma, média final e situação académica dos alunos.`
+      ? `Dados obtidos em ${payload.generatedAt}. A tabela contém apenas identificação básica e resultados académicos necessários à análise.`
       : `Dados obtidos em ${payload.generatedAt}. Estes valores são agregados e não incluem identificação individual de alunos.`
   );
 
@@ -132,7 +132,7 @@ async function interpretWithOpenAI(message, history, payload, userId = null) {
     'Menciona sempre a definição, a fonte e o período do indicador.',
     'Se os dados forem insuficientes, declara-o explicitamente.',
     payload.individualData
-      ? 'Esta resposta contém uma listagem académica solicitada pelo administrador. Podes apresentar apenas nome do aluno, turma, média final e situação académica; não exponhas contactos nem outros dados pessoais.'
+      ? 'Esta resposta contém uma listagem académica solicitada pelo administrador. Podes apresentar apenas os campos académicos presentes nos resultados, como nome do aluno, classe, turma, curso, posição, média e situação; nunca exponhas contactos nem outros dados pessoais.'
       : 'Não reveles dados pessoais individuais.',
     '',
     'RESULTADOS ANALÍTICOS VERIFICADOS:',
