@@ -1112,6 +1112,13 @@ function matchMetric(question) {
     return METRICS.desempenho_por_professor;
   }
 
+  // Todas as perguntas sobre aproveitamento/desempenho de turmas devem usar
+  // o motor que interpreta o período indicado na própria pergunta.
+  if (/\bturmas?\b/.test(normalized) &&
+      /(aproveitamento|desempenho|aprovacao|reprovacao|taxa|ranking|melhor|pior)/.test(normalized)) {
+    return METRICS.aproveitamento_global;
+  }
+
   for (const metric of Object.values(METRICS)) {
     const matched = metric.keywords.some((pattern) => {
       const normalizedPattern = new RegExp(
