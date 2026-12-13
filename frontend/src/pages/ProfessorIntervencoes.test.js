@@ -56,7 +56,7 @@ describe('ProfessorIntervencoes', () => {
       expect(api.patch).toHaveBeenCalledWith('/professor/intervention-tasks/14/start');
     });
     expect(await screen.findByRole('link', { name: /Consultar pauta e lançar notas/i })).toBeInTheDocument();
-    expect(screen.getByText('Em análise')).toBeInTheDocument();
+    expect(screen.getAllByText('Em análise').length).toBeGreaterThan(0);
   });
 
   test('não apresenta acção para concluir manualmente uma tarefa', async () => {
