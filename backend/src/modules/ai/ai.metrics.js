@@ -1280,6 +1280,15 @@ function matchMetric(question) {
     return METRICS.melhor_aluno_classe;
   }
 
+  // Pedidos amplos de investigação escolar usam o resumo executivo existente.
+  if (/\b(?:analisa|analise|investiga|investigacao|diagnostica|diagnostico)\b/.test(normalized) &&
+      /\b(?:colegio|escola|instituicao|panorama|situacao geral|estado geral)\b/.test(normalized)) {
+    return METRICS.resumo_executivo;
+  }
+  if (/\b(?:faz|faca|prepara)\s+(?:uma\s+)?analise\s+(?:geral|completa)\b/.test(normalized)) {
+    return METRICS.resumo_executivo;
+  }
+
   // Evita que a expressão genérica "melhor aproveitamento" capture perguntas sobre docentes.
   if (/\b(professor|professores|docente|docentes)\b/.test(normalized) &&
       /(aproveitamento|desempenho|resultado|taxa|nota|melhor|pior)/.test(normalized)) {

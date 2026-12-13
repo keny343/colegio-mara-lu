@@ -2,6 +2,7 @@ const analyticsDb = require('../../config/analyticsDatabase');
 const aiBudget = require('./ai.budget');
 const aiMetrics = require('./ai.metrics');
 const aiService = require('./ai.service');
+const aiAutonomy = require('./ai.autonomy');
 
 const MAX_OUTPUT_TOKENS = aiBudget.MAX_OUTPUT_TOKENS;
 const OPENAI_TIMEOUT_MS = 30000;
@@ -256,12 +257,14 @@ async function reply({ message, history, userId = null }) {
     };
   }
 
-  const matched = aiMetrics.matchMetric(cleanMessage);
+  // Mantém a intenção anterior quando o administrador faz uma pergunta de seguimento.
+  const effectiveMessage = aiAutonomy.resolveFollowUpMessage(cleanMessage, history);
+  const matched = aiMetrics.matchMetric(effectiveMessage);
   if (!matched) {
     return {
       assistant: aiService.ASSISTANTS.bi,
       mode: 'deterministic',
-      reply: buildUnmatchedReply(cleanMessage),
+      reply: buildUnmatchedReply(effectiveMessage),
       visuals: null,
       metric: null,
       availableMetrics: aiMetrics.listMetrics(),
@@ -270,7 +273,7 @@ async function reply({ message, history, userId = null }) {
 
   let payload;
   try {
-    payload = await aiMetrics.runMetric(matched.id, cleanMessage);
+    payload = await aiMetrics.runMetric(matched.id, effectiveMessage);
   } catch (error) {
     console.error('[AI bi] Erro técnico na consulta analítica:', {
       metricId: matched.id,

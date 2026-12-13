@@ -59,6 +59,42 @@ describe('Assistente BI', () => {
     expect(result.visuals.chart.type).toBe('bar');
   });
 
+  test('continua a métrica BI anterior quando o utilizador altera o trimestre', async () => {
+    delete process.env.OPENAI_ENABLED;
+    delete process.env.OPENAI_API_KEY;
+    jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(true);
+    const runMetric = jest.spyOn(aiMetrics, 'runMetric').mockResolvedValue({
+      metric: {
+        id: 'aproveitamento_global',
+        name: 'Aproveitamento académico por período',
+        description: 'desc',
+        formula: 'f',
+        source: 'notas',
+        period: '2.º trimestre',
+      },
+      generatedAt: '2026-12-13T12:00:00.000Z',
+      cards: [{ label: 'Taxa', value: 75 }],
+      chart: null,
+      table: null,
+      insufficientData: false,
+      rowCount: 0,
+    });
+
+    const result = await aiBi.reply({
+      message: 'E no 2.º trimestre?',
+      history: [{ role: 'user', content: 'Qual é o aproveitamento global no 1.º trimestre?' }],
+    });
+
+    expect(result.mode).toBe('deterministic');
+    expect(runMetric).toHaveBeenCalledWith('aproveitamento_global', expect.stringContaining('2 trimestre'));
+    expect(runMetric.mock.calls[0][1]).not.toMatch(/1 trimestre/);
+  });
+
+  test('encaminha investigações gerais para a métrica de resumo executivo existente', () => {
+    expect(aiMetrics.matchMetric('Investiga a situação geral do colégio e apresenta conclusões')?.id)
+      .toBe('resumo_executivo');
+  });
+
   test('lista indicadores quando a pergunta não corresponde', async () => {
     jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(true);
     const result = await aiBi.reply({ message: 'Qual é a melhor estratégia de marketing?' });

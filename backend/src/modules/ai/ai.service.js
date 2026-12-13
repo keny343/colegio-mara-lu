@@ -1,6 +1,7 @@
 const aiBudget = require('./ai.budget');
 const institutionalKnowledge = require('./ai.institutional');
 const systemGuide = require('./ai.systemGuide');
+const aiAutonomy = require('./ai.autonomy');
 
 const ASSISTANTS = Object.freeze({
   general: {
@@ -310,9 +311,10 @@ async function reply({ assistant, message, history, userRole, userId = null }) {
   }
 
   const openAIEnabled = isOpenAIEnabled();
+  const contextualMessage = aiAutonomy.resolveFollowUpMessage(cleanMessage, history);
   // Mesmo sem OpenAI, o modo de demonstração pode consultar os catálogos
   // institucionais para responder a perguntas sobre cursos e disciplinas.
-  const needsCatalogContext = /curso|formação|formacao|disciplina|cadeira|exame|defesa|configura|classe|série|serie/i.test(cleanMessage);
+  const needsCatalogContext = /curso|formação|formacao|disciplina|cadeira|exame|defesa|configura|classe|série|serie/i.test(contextualMessage);
   const institutionalContext = assistant === 'institutional' &&
     (openAIEnabled || needsCatalogContext)
       ? await institutionalKnowledge.getInstitutionalContext()
@@ -322,7 +324,7 @@ async function reply({ assistant, message, history, userRole, userId = null }) {
     return {
       assistant: ASSISTANTS[assistant],
       mode: 'mock',
-      reply: buildMockReply(assistant, cleanMessage, institutionalContext, userRole),
+      reply: buildMockReply(assistant, contextualMessage, institutionalContext, userRole),
     };
   }
 

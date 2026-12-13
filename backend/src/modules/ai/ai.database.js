@@ -157,25 +157,64 @@ async function executeReadOnlySql(sql, schema) {
   };
 }
 
+const COUNT_TABLE_ALIASES = Object.freeze([
+  { table: 'alunos', aliases: ['aluno', 'alunos', 'estudante', 'estudantes'] },
+  { table: 'usuarios', aliases: ['professor', 'professores', 'docente', 'docentes'], role: 'professor' },
+  { table: 'usuarios', aliases: ['utilizador', 'utilizadores', 'usuario', 'usuarios'] },
+  { table: 'cursos', aliases: ['curso', 'cursos'] },
+  { table: 'turmas', aliases: ['turma', 'turmas', 'classe', 'classes'] },
+  { table: 'disciplinas', aliases: ['disciplina', 'disciplinas', 'cadeira', 'cadeiras'] },
+  { table: 'matriculas', aliases: ['matricula', 'matriculas'] },
+  { table: 'inscricoes', aliases: ['inscricao', 'inscricoes', 'candidatura', 'candidaturas'] },
+  { table: 'notas', aliases: ['nota', 'notas', 'avaliacao', 'avaliacoes'] },
+  { table: 'faltas', aliases: ['falta', 'faltas', 'ausencia', 'ausencias'] },
+  { table: 'documentos', aliases: ['documento', 'documentos'] },
+  { table: 'notificacoes', aliases: ['notificacao', 'notificacoes'] },
+]);
+
 async function countTableFromQuestion(question, schema) {
   const normalizedQuestion = normalizeIdentifier(question);
-  const simpleCount = normalizedQuestion.match(/\b(?:quantos|quantas)\s+([a-z0-9_]+)/) ||
-    normalizedQuestion.match(/\b(?:total|numero|quantidade)\s+de\s+([a-z0-9_]+)/);
+  const countPatterns = [
+    /\b(?:quantos|quantas)\s+([a-z0-9_]+)/g,
+    /\b(?:total|numero|quantidade)\s+de\s+([a-z0-9_]+)/g,
+  ];
+  const matches = [];
+  for (const pattern of countPatterns) {
+    for (const match of normalizedQuestion.matchAll(pattern)) {
+      matches.push({ index: match.index, full: match[0], entity: match[1] });
+    }
+  }
+  const simpleCount = matches.sort((a, b) => a.index - b.index).at(-1);
   if (!simpleCount) return null;
 
-  const tail = normalizedQuestion.slice(simpleCount.index + simpleCount[0].length);
+  const tail = normalizedQuestion.slice(simpleCount.index + simpleCount.full.length);
   if (/\b(por|cada|media|distribuicao|percentagem|percentual|taxa|ativos?|inativos?|pendentes?|aprovados?|reprovados?|classe|curso|turma|periodo|trimestre)\b/.test(tail)) {
     return null;
   }
 
-  const table = schema.tables.find((item) => {
-    const normalizedTable = normalizeIdentifier(item.name);
-    return new RegExp('(^|[^a-z0-9_])' + normalizedTable.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9_]|$)').test(normalizedQuestion);
-  });
+  const alias = COUNT_TABLE_ALIASES.find((item) => item.aliases.includes(simpleCount.entity));
+  const tableName = alias ? alias.table : simpleCount.entity;
+  const table = schema.tables.find((item) =>
+    normalizeIdentifier(item.name) === normalizeIdentifier(tableName)
+  );
   if (!table) return null;
 
+  // Se a frase inclui outra entidade, evita escolher um total arbitrário.
+  const tailWords = tail.split(/\s+/);
+  const asksForAnotherEntity = COUNT_TABLE_ALIASES.some((item) =>
+    item.table !== table.name && item.aliases.some((name) => tailWords.includes(name))
+  );
+  if (asksForAnotherEntity) return null;
+
+  let whereClause = '';
+  if (alias && alias.role) {
+    const hasRoleColumn = table.fields.some((field) => normalizeIdentifier(field.name) === 'role');
+    if (!hasRoleColumn) return null;
+    whereClause = " WHERE \`role\` = '" + alias.role + "'";
+  }
+
   const result = await executeReadOnlySql(
-    'SELECT COUNT(*) AS total FROM \`' + table.name + '\`',
+    'SELECT COUNT(*) AS total FROM \`' + table.name + '\`' + whereClause,
     schema
   );
   return {
