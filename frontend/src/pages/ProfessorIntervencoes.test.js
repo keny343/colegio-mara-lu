@@ -1,5 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import ProfessorIntervencoes from './ProfessorIntervencoes';
 import api from '../services/api';
 
@@ -7,6 +8,12 @@ jest.mock('../services/api', () => ({
   get: jest.fn(),
   patch: jest.fn(),
 }));
+
+const renderPage = () => render(
+  <MemoryRouter>
+    <ProfessorIntervencoes />
+  </MemoryRouter>
+);
 
 const task = {
   id: 14,
@@ -29,7 +36,7 @@ describe('ProfessorIntervencoes', () => {
   });
 
   test('apresenta apenas tarefas devolvidas para o professor autenticado', async () => {
-    render(<ProfessorIntervencoes />);
+    renderPage();
     expect(await screen.findByText('10.ª A · Matemática')).toBeInTheDocument();
     expect(screen.getByText('Lançamentos em falta')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Iniciar análise/i })).toBeInTheDocument();
@@ -42,7 +49,7 @@ describe('ProfessorIntervencoes', () => {
       .mockResolvedValueOnce({ data: { success: true, data: [task] } })
       .mockResolvedValueOnce({ data: { success: true, data: [{ ...task, status: 'in_progress' }] } });
 
-    render(<ProfessorIntervencoes />);
+    renderPage();
     fireEvent.click(await screen.findByRole('button', { name: /Iniciar análise/i }));
 
     await waitFor(() => {
@@ -54,7 +61,7 @@ describe('ProfessorIntervencoes', () => {
 
   test('não apresenta acção para concluir manualmente uma tarefa', async () => {
     api.get.mockResolvedValue({ data: { success: true, data: [{ ...task, status: 'in_progress' }] } });
-    render(<ProfessorIntervencoes />);
+    renderPage();
     expect(await screen.findByRole('link', { name: /Consultar pauta e lançar notas/i })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Concluir/i })).not.toBeInTheDocument();
   });
