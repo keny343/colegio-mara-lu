@@ -58,7 +58,12 @@ CREATE TABLE IF NOT EXISTS ai_intervention_tasks (
     FOREIGN KEY (professor_id) REFERENCES usuarios(id) ON DELETE SET NULL,
   CONSTRAINT fk_ai_intervention_task_notification
     FOREIGN KEY (notification_id) REFERENCES notificacoes(id) ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+ ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- Mantém compatibilidade se uma versão anterior desta migração já tiver criado a tabela.
+ALTER TABLE ai_intervention_tasks
+  MODIFY COLUMN status ENUM('open', 'in_progress', 'requires_review', 'completed')
+  NOT NULL DEFAULT 'open';
 
 CREATE TABLE IF NOT EXISTS ai_intervention_audit (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,

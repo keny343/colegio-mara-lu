@@ -38,6 +38,14 @@ function groupKey(group) {
   return [group.turma_id, group.disciplina_id, group.periodo_code].join(':');
 }
 
+function nextTaskStatus(currentStatus, remainingPending) {
+  if (Number(remainingPending) === 0) return 'completed';
+  if (currentStatus === 'requires_review') return 'requires_review';
+  if (currentStatus === 'in_progress') return 'in_progress';
+  return 'open';
+}
+
+
 function stableSnapshotPayload(trimestre, excludedTurmas, groups) {
   return {
     trimestre,
@@ -259,6 +267,7 @@ function createService({ db = database, uuid = crypto.randomUUID } = {}) {
   async function withTransaction(action) {
     const connection = await db.getConnection();
     try {
+      await connection.query('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE');
       await connection.beginTransaction();
       const result = await action(connection);
       await connection.commit();
@@ -588,7 +597,7 @@ function createService({ db = database, uuid = crypto.randomUUID } = {}) {
         const remaining = Number(currentByKey.get(key)?.pending_students) || 0;
         baselinePending += initial;
         remainingPending += remaining;
-        const nextStatus = remaining === 0 ? 'completed' : task.status === 'requires_review' ? 'requires_review' : 'open';
+        const nextStatus = nextTaskStatus(task.status, remaining);
         if (nextStatus === 'completed') completedTasks += 1;
         await connection.query(
           `UPDATE ai_intervention_tasks
@@ -627,6 +636,94 @@ function createService({ db = database, uuid = crypto.randomUUID } = {}) {
     return getPlan(planId);
   }
 
+
+  async function listTeacherTasks(professorId) {
+    const safeProfessorId = Number(professorId);
+    if (!Number.isInteger(safeProfessorId) || safeProfessorId <= 0) {
+      throw createError('Professor inválido.', 400, 'AI_INTERVENTION_INVALID_PROFESSOR');
+    }
+    await assertSchemaReady(db);
+    const [rows] = await db.query(
+      'SELECT task.id, task.plan_id, task.turma_id, t.nome AS turma, ' +
+      't.serie_classe AS classe, c.nome AS curso, task.disciplina_id, d.nome AS disciplina, ' +
+      'task.trimestre, task.periodo_code, task.initial_pending_students, ' +
+      'task.pending_students, task.status, task.created_at, task.updated_at, ' +
+      'plan.executed_at ' +
+      'FROM ai_intervention_tasks task ' +
+      'INNER JOIN ai_intervention_plans plan ON plan.id = task.plan_id ' +
+      'INNER JOIN turmas t ON t.id = task.turma_id ' +
+      'LEFT JOIN cursos c ON c.id = t.curso_id ' +
+      'INNER JOIN disciplinas d ON d.id = task.disciplina_id ' +
+      'WHERE task.professor_id = ? AND plan.status = ? ' +
+      "ORDER BY CASE task.status WHEN 'in_progress' THEN 0 WHEN 'open' THEN 1 ELSE 2 END, " +
+      'task.trimestre DESC, t.serie_classe, t.nome, d.nome, task.periodo_code LIMIT 200',
+      [safeProfessorId, 'executed']
+    );
+    return rows.map((task) => ({
+      ...task,
+      id: Number(task.id),
+      turma_id: Number(task.turma_id),
+      classe: Number(task.classe),
+      disciplina_id: Number(task.disciplina_id),
+      trimestre: Number(task.trimestre),
+      initial_pending_students: Number(task.initial_pending_students),
+      pending_students: Number(task.pending_students),
+    }));
+  }
+
+  async function startTeacherTask({ taskId, professorId, requestId = null }) {
+    const safeTaskId = Number(taskId);
+    const safeProfessorId = Number(professorId);
+    if (!Number.isInteger(safeTaskId) || safeTaskId <= 0 ||
+        !Number.isInteger(safeProfessorId) || safeProfessorId <= 0) {
+      throw createError('Tarefa ou professor inválido.', 400, 'AI_INTERVENTION_INVALID_TASK');
+    }
+    await assertSchemaReady(db);
+    await withTransaction(async (connection) => {
+      const [rows] = await connection.query(
+        'SELECT task.id, task.plan_id, task.status, plan.status AS plan_status ' +
+        'FROM ai_intervention_tasks task ' +
+        'INNER JOIN ai_intervention_plans plan ON plan.id = task.plan_id ' +
+        'WHERE task.id = ? AND task.professor_id = ? LIMIT 1 FOR UPDATE',
+        [safeTaskId, safeProfessorId]
+      );
+      const task = rows[0];
+      if (!task) {
+        throw createError('Tarefa não encontrada ou não atribuída a este professor.', 404, 'AI_INTERVENTION_TASK_NOT_FOUND');
+      }
+      if (task.plan_status !== 'executed') {
+        throw createError('A tarefa ainda não está disponível para tratamento.', 409, 'AI_INTERVENTION_TASK_NOT_AVAILABLE');
+      }
+      if (task.status === 'completed') {
+        throw createError('Esta tarefa já foi concluída após verificação administrativa.', 409, 'AI_INTERVENTION_TASK_COMPLETED');
+      }
+      if (task.status === 'requires_review') {
+        throw createError('Esta tarefa requer revisão administrativa antes de ser atribuída.', 409, 'AI_INTERVENTION_TASK_REQUIRES_REVIEW');
+      }
+      if (task.status === 'open') {
+        await connection.query(
+          "UPDATE ai_intervention_tasks SET status = 'in_progress' WHERE id = ? AND professor_id = ? AND status = 'open'",
+          [safeTaskId, safeProfessorId]
+        );
+        await writeAudit(connection, {
+          planId: task.plan_id,
+          actorId: safeProfessorId,
+          action: 'task_started',
+          details: {
+            taskId: safeTaskId,
+            previousStatus: 'open',
+            nextStatus: 'in_progress',
+          },
+          requestId,
+        });
+      }
+    });
+    return {
+      startedTaskId: safeTaskId,
+      tasks: await listTeacherTasks(safeProfessorId),
+    };
+  }
+
   return {
     previewMissingAssessments,
     approvePlan,
@@ -635,6 +732,8 @@ function createService({ db = database, uuid = crypto.randomUUID } = {}) {
     verifyPlan,
     getPlan,
     listPlans,
+    listTeacherTasks,
+    startTeacherTask,
   };
 }
 
@@ -646,6 +745,7 @@ module.exports = {
   QUARTER_CODES,
   normalizeQuarter,
   buildSnapshot,
+  nextTaskStatus,
   createService,
   ...service,
 };

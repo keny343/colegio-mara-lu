@@ -45,3 +45,21 @@ Todos os endpoints abaixo estão sob /api/assistants e exigem sessão autenticad
 4. Confirmar que as notificações chegam apenas aos professores esperados.
 5. Verificar os registos em ai_intervention_audit.
 6. Não usar o fluxo como mecanismo para preencher notas automaticamente.
+
+
+## Painel do professor
+
+A versão actual acrescenta ao menu do professor a página “Tarefas de intervenção”:
+
+- `GET /api/professor/intervention-tasks` — lista apenas as tarefas atribuídas ao ID do professor autenticado, de planos executados.
+- `PATCH /api/professor/intervention-tasks/:taskId/start` — inicia a análise de uma tarefa atribuída e regista `task_started` na auditoria.
+
+O endpoint usa `professorMiddleware`; a consulta também filtra `task.professor_id` pelo utilizador autenticado. Um professor não pode consultar nem iniciar tarefas de outro professor.
+
+Estados das tarefas:
+- `open`: por iniciar;
+- `in_progress`: professor iniciou a análise;
+- `requires_review`: atribuição docente ausente ou ambígua, apenas para revisão administrativa;
+- `completed`: a verificação do administrador confirmou que não restam avaliações em falta no grupo.
+
+O professor não dispõe de acção para concluir uma tarefa. Iniciar significa apenas assumir a análise; notas devem ser lançadas na área académica normal e só a verificação administrativa actualiza o estado para concluído.

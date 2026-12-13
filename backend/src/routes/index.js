@@ -1,5 +1,9 @@
 const express = require('express');
 const aiRoutes = require('../modules/ai/ai.routes');
+const {
+  listProfessorTasks,
+  startProfessorTask,
+} = require('../modules/ai/ai.interventions.controller');
 const router = express.Router();
 
 // ASSISTENTES IA (autorização por perfil dentro do módulo)
@@ -159,6 +163,8 @@ router.get('/aluno/faltas',       authMiddleware, minhasFaltas);
 // ===== PROFESSOR =====
 router.get('/professor/minhas-disciplinas', professorMiddleware, minhasDisciplinas);
 router.get('/professor/painel', professorMiddleware, professorPainelResumo);
+router.get('/professor/intervention-tasks', professorMiddleware, listProfessorTasks);
+router.patch('/professor/intervention-tasks/:taskId/start', professorMiddleware, startProfessorTask);
 router.get('/professor/materiais', professorMiddleware, listarMateriaisProfessor);
 router.post('/professor/materiais', professorMiddleware, uploadMaterial.single('arquivo'), enviarMaterial);
 router.get('/materiais/recebidos', authMiddleware, listarMateriaisRecebidos);

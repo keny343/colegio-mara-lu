@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, ClipboardList, BookOpen, FileUp, LogOut, FileCheck, AlertTriangle, MessageCircle, Brain } from 'lucide-react';
+import { LayoutDashboard, ClipboardList, BookOpen, FileUp, LogOut, FileCheck, AlertTriangle, MessageCircle, Brain, ClipboardCheck } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useNotification } from '../contexts/NotificationContext';
 import { podeEditarNotas } from '../utils/roles';
@@ -26,6 +26,9 @@ export default function ProfessorSidebar() {
       </NavLink>
       <NavLink to="/professor/notas" className={({ isActive }) => `admin-navlink ${isActive ? 'active' : ''}`}>
         <ClipboardList size={18} /> Lançar notas
+      </NavLink>
+      <NavLink to="/professor/intervencoes" className={({ isActive }) => `admin-navlink ${isActive ? 'active' : ''}`}>
+        <ClipboardCheck size={18} /> Tarefas de intervenção
       </NavLink>
       <NavLink to="/professor/materiais" className={({ isActive }) => `admin-navlink ${isActive ? 'active' : ''}`}>
         <FileUp size={18} /> Materiais

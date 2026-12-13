@@ -71,6 +71,14 @@ const verifyPlan = handler((req) => aiInterventions.verifyPlan({
   actorId: req.user.id,
   requestId: req.requestId || null,
 }));
+const listProfessorTasks = handler((req) => aiInterventions.listTeacherTasks({
+  professorId: req.user.id,
+}));
+const startProfessorTask = handler((req) => aiInterventions.startTeacherTask({
+  taskId: req.params.taskId,
+  professorId: req.user.id,
+  requestId: req.requestId || null,
+}));
 
 module.exports = {
   listPlans,
@@ -80,4 +88,6 @@ module.exports = {
   rejectPlan,
   executePlan,
   verifyPlan,
+  listProfessorTasks,
+  startProfessorTask,
 };

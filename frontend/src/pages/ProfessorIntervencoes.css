@@ -1,0 +1,36 @@
+.professor-interventions .page-header{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem}
+.professor-interventions .page-header h2{display:flex;align-items:center;gap:.55rem}
+.prof-intervention-note{display:flex;align-items:flex-start;gap:.65rem;padding:.8rem .9rem;border:1px solid #eadfcf;border-radius:10px;background:#fbf7f1;color:#765e48}
+.prof-intervention-note svg{flex:0 0 auto;margin-top:1px}
+.prof-intervention-note p{font-size:.78rem;line-height:1.55;margin:0}
+.prof-intervention-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.7rem;margin:1rem 0}
+.prof-intervention-stats>div{display:flex;flex-direction:column;gap:.22rem;padding:.85rem;border:1px solid var(--borda);border-radius:10px;background:var(--branco,#fff)}
+.prof-intervention-stats strong{font-size:1.3rem;color:var(--castanho,#30251f);font-variant-numeric:tabular-nums}
+.prof-intervention-stats span{font-size:.72rem;color:var(--cinza,#77675c)}
+.prof-intervention-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:.85rem}
+.prof-intervention-card{display:flex;flex-direction:column;gap:.85rem;padding:1rem;border:1px solid var(--borda);border-radius:12px;background:var(--branco,#fff);box-shadow:0 2px 10px #38241608}
+.prof-intervention-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:.75rem}
+.prof-intervention-eyebrow{display:block;margin-bottom:.3rem;font-size:.65rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--laranja,#b96636)}
+.prof-intervention-card h3{font-size:.93rem;line-height:1.35;margin:0;color:var(--castanho,#30251f)}
+.prof-intervention-card-head p{font-size:.7rem;margin:.25rem 0 0;color:var(--cinza,#77675c)}
+.prof-intervention-status{display:inline-flex;align-items:center;justify-content:center;padding:.35rem .55rem;border-radius:999px;font-size:.64rem;font-weight:750;text-align:center;background:#f3f0ec;color:#78685c;white-space:nowrap}
+.prof-intervention-status.open{background:#fff4e8;color:#9a612c}
+.prof-intervention-status.in_progress{background:#eaf2fb;color:#426d9a}
+.prof-intervention-status.completed{background:#edf7ef;color:#39754f}
+.prof-intervention-task-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}
+.prof-intervention-task-details>div{display:flex;flex-direction:column;gap:.2rem;padding:.6rem .65rem;background:#faf8f6;border-radius:8px;min-width:0}
+.prof-intervention-task-details span{font-size:.62rem;line-height:1.35;color:#8a796c}
+.prof-intervention-task-details strong{font-size:.75rem;color:#493d34;overflow-wrap:anywhere}
+.prof-intervention-card-footer{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding-top:.65rem;border-top:1px solid #eee7e0}
+.prof-intervention-card-footer small{font-size:.63rem;line-height:1.4;color:#8a796c}
+.prof-intervention-card-footer>div{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:.4rem}
+.prof-intervention-verified{display:inline-flex;align-items:center;gap:.3rem;color:#39754f;font-size:.69rem;font-weight:700}
+.prof-intervention-empty,.prof-intervention-state{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5rem;padding:2.5rem 1rem;text-align:center;border:1px dashed var(--borda);border-radius:12px;color:#76665a;background:#fff}
+.prof-intervention-empty svg{color:#4e9568}
+.prof-intervention-empty strong{font-size:.86rem;color:#493d34}
+.prof-intervention-empty p{max-width:520px;margin:0;font-size:.74rem;line-height:1.5}
+.prof-intervention-footer{display:flex;align-items:flex-start;gap:.5rem;margin-top:1rem;color:#8a796c;font-size:.68rem;line-height:1.5}
+.prof-intervention-footer svg{flex:0 0 auto}
+.prof-intervention-spin{animation:prof-intervention-spin 1s linear infinite}
+@keyframes prof-intervention-spin{to{transform:rotate(360deg)}}
+@media(max-width:600px){.professor-interventions .page-header{align-items:flex-start;flex-direction:column}.prof-intervention-card-head{flex-direction:column}.prof-intervention-card-footer{align-items:flex-start;flex-direction:column}.prof-intervention-card-footer>div{width:100%}.prof-intervention-card-footer .btn{justify-content:center;width:100%}}
