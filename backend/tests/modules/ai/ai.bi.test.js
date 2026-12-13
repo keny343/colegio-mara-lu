@@ -59,6 +59,44 @@ describe('Assistente BI', () => {
     expect(result.visuals.chart.type).toBe('bar');
   });
 
+  test('inclui leituras automáticas calculadas a partir dos resultados verificados', async () => {
+    delete process.env.OPENAI_ENABLED;
+    jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(true);
+    jest.spyOn(aiMetrics, 'matchMetric').mockReturnValue(aiMetrics.METRICS.aproveitamento_global);
+    jest.spyOn(aiMetrics, 'runMetric').mockResolvedValue({
+      metric: {
+        id: 'aproveitamento_global',
+        name: 'Aproveitamento académico por período',
+        description: 'desc',
+        formula: 'positivos / avaliáveis',
+        source: 'matriculas + notas',
+        period: '1.º trimestre',
+      },
+      generatedAt: '2026-12-13T12:00:00.000Z',
+      cards: [
+        { label: 'Alunos avaliáveis', value: 20 },
+        { label: 'Alunos com resultado positivo', value: 12 },
+        { label: 'Alunos com resultado negativo', value: 8 },
+        { label: 'Alunos com avaliações em falta', value: 3 },
+        { label: 'Alunos em turmas sem currículo confirmado', value: 2 },
+        { label: 'Taxa global de aprovação (%)', value: 60 },
+      ],
+      chart: null,
+      table: { columns: [], rows: [] },
+      insufficientData: false,
+      rowCount: 20,
+    });
+
+    const result = await aiBi.reply({ message: 'Qual é a taxa de aprovação no 1.º trimestre?' });
+
+    expect(result.visuals.insights).toEqual(expect.arrayContaining([
+      expect.objectContaining({ title: 'Resultado global dos alunos avaliáveis' }),
+      expect.objectContaining({ title: 'Avaliações em falta' }),
+      expect.objectContaining({ title: 'Currículo por confirmar' }),
+    ]));
+    expect(result.reply).toContain('Leituras automáticas');
+  });
+
   test('continua a métrica BI anterior quando o utilizador altera o trimestre', async () => {
     delete process.env.OPENAI_ENABLED;
     delete process.env.OPENAI_API_KEY;

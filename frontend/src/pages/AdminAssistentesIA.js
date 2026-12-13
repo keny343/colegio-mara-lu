@@ -53,6 +53,7 @@ const ASSISTANTS = [
       'Qual é o resumo executivo?',
       'Como estão distribuídos os alunos por curso?',
       'Qual é a taxa de aprovação?',
+      'Investiga a situação geral do colégio e apresenta recomendações.',
     ],
   },
 ];

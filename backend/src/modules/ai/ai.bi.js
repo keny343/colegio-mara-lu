@@ -3,6 +3,7 @@ const aiBudget = require('./ai.budget');
 const aiMetrics = require('./ai.metrics');
 const aiService = require('./ai.service');
 const aiAutonomy = require('./ai.autonomy');
+const aiInsights = require('./ai.insights');
 
 const MAX_OUTPUT_TOKENS = aiBudget.MAX_OUTPUT_TOKENS;
 const OPENAI_TIMEOUT_MS = 30000;
@@ -25,6 +26,13 @@ function formatMetricContext(payload) {
     lines.push('Cartões:');
     for (const card of payload.cards) {
       lines.push(`- ${card.label}: ${card.value}`);
+    }
+  }
+
+  if (payload.insights?.length) {
+    lines.push('LEITURAS AUTOMÁTICAS DERIVADAS DOS RESULTADOS:');
+    for (const insight of payload.insights) {
+      lines.push('- ' + insight.type + ': ' + insight.title + ' — ' + insight.detail);
     }
   }
 
@@ -90,6 +98,10 @@ function buildDeterministicReply(payload) {
       : `Dados obtidos em ${payload.generatedAt}. Estes valores são agregados e não incluem identificação individual de alunos.`
   );
 
+  if (payload.insights?.length) {
+    parts.push('Leituras automáticas: ' + payload.insights.map((item) => item.title + ': ' + item.detail).join(' '));
+  }
+
   return parts.join(' ');
 }
 
@@ -129,6 +141,7 @@ async function interpretWithOpenAI(message, history, payload, userId = null) {
     'És o Assistente de Business Intelligence do Colégio Mara e Lu.',
     'Recebeste resultados analíticos já calculados no backend. Usa apenas esses valores.',
     'Não inventes métricas, percentagens, rankings ou tendências ausentes dos dados.',
+    'As leituras automáticas fornecidas pelo backend são cálculos determinísticos derivados destes resultados. Podes explicá-las, mas não afirmes que uma recomendação foi executada.',
     'Explica de forma clara, em português de Angola, o significado dos números para a direcção.',
     'Menciona sempre a definição, a fonte e o período do indicador.',
     'Se os dados forem insuficientes, declara-o explicitamente.',
@@ -298,8 +311,11 @@ async function reply({ message, history, userId = null }) {
     throw wrapped;
   }
 
+  payload.insights = aiInsights.buildInsights(payload);
+
   const visuals = {
     cards: payload.cards,
+    insights: payload.insights,
     chart: payload.chart,
     table: payload.table,
     generatedAt: payload.generatedAt,
@@ -349,4 +365,5 @@ module.exports = {
   buildDeterministicReply,
   buildUnavailableReply,
   formatMetricContext,
+  buildInsights: aiInsights.buildInsights,
 };
