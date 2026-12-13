@@ -28,6 +28,7 @@ const academicRow = (overrides = {}) => ({
   turma: '10.ª A',
   classe: 10,
   curso_id: 1,
+  curso: 'Informática',
   disciplina_id: 3,
   disciplina: 'Matemática',
   nota_1pp: 14,
@@ -230,6 +231,46 @@ describe('AI metrics catalogue', () => {
     expect(result.cards.find((card) => card.label === 'Período analisado').value).toBe('3.º trimestre');
     expect(result.cards.find((card) => card.label === 'Alunos com resultado positivo').value).toBe(1);
     expect(result.table.rows[0].taxa_aprovacao).toBe(100);
+  });
+
+  test('ranking do melhor aluno filtra a classe e o trimestre e separa cursos', async () => {
+    jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(true);
+    jest.spyOn(analyticsDb, 'query').mockResolvedValue([[
+      // Curso Informática: dois alunos empatados com média 17.
+      academicRow({ matricula_id: 1, aluno_id: 10, aluno: 'Ana', turma: '10Ainf', curso_id: 1, curso: 'Informática', disciplina_id: 1, nota_1pp: 18, nota_1pt: 18 }),
+      academicRow({ matricula_id: 1, aluno_id: 10, aluno: 'Ana', turma: '10Ainf', curso_id: 1, curso: 'Informática', disciplina_id: 2, nota_1pp: 16, nota_1pt: 16 }),
+      academicRow({ matricula_id: 2, aluno_id: 11, aluno: 'Bruno', turma: '10Ainf', curso_id: 1, curso: 'Informática', disciplina_id: 1, nota_1pp: 16, nota_1pt: 16 }),
+      academicRow({ matricula_id: 2, aluno_id: 11, aluno: 'Bruno', turma: '10Ainf', curso_id: 1, curso: 'Informática', disciplina_id: 2, nota_1pp: 18, nota_1pt: 18 }),
+      // Aluno com nota em falta numa disciplina: não entra no ranking.
+      academicRow({ matricula_id: 3, aluno_id: 12, aluno: 'Carla', turma: '10Ainf', curso_id: 1, curso: 'Informática', disciplina_id: 1, nota_1pp: 20, nota_1pt: 20 }),
+      academicRow({ matricula_id: 3, aluno_id: 12, aluno: 'Carla', turma: '10Ainf', curso_id: 1, curso: 'Informática', disciplina_id: 2, nota_1pt: null }),
+      // Curso Ciências: classificação independente.
+      academicRow({ matricula_id: 4, aluno_id: 13, aluno: 'Dário', turma: '10Acfb', curso_id: 2, curso: 'Ciências', disciplina_id: 3, nota_1pp: 19, nota_1pt: 19 }),
+      academicRow({ matricula_id: 4, aluno_id: 13, aluno: 'Dário', turma: '10Acfb', curso_id: 2, curso: 'Ciências', disciplina_id: 4, nota_1pp: 19, nota_1pt: 19 }),
+      // Outra classe nunca deve aparecer.
+      academicRow({ matricula_id: 5, aluno_id: 14, aluno: 'Elisa', classe: 11, turma: '11A', curso_id: 2, curso: 'Ciências', disciplina_id: 5 }),
+    ]]);
+
+    expect(aiMetrics.matchMetric('Qual o melhor aluno da 10.ª classe no 1.º trimestre?')?.id)
+      .toBe('melhor_aluno_classe');
+
+    const result = await aiMetrics.runMetric(
+      'melhor_aluno_classe',
+      'Qual o melhor aluno da 10.ª classe no 1.º trimestre?'
+    );
+
+    expect(result.cards.find((card) => card.label === 'Classe analisada').value).toBe('10.ª classe');
+    expect(result.cards.find((card) => card.label === 'Trimestre analisado').value).toBe('1.º trimestre');
+    expect(result.cards.find((card) => card.label === 'Cursos com resultados').value).toBe(2);
+    expect(result.cards.find((card) => card.label === 'Alunos avaliáveis').value).toBe(3);
+    expect(result.cards.find((card) => card.label === 'Alunos com avaliações em falta').value).toBe(1);
+    expect(result.individualData).toBe(true);
+    expect(result.table.rows).toHaveLength(3);
+    expect(result.table.rows.every((row) => row.posicao === 1)).toBe(true);
+    expect(result.table.rows.some((row) => row.aluno === 'Dário' && row.media_trimestral === 19)).toBe(true);
+    expect(result.table.rows.some((row) => row.aluno === 'Ana' && row.media_trimestral === 17)).toBe(true);
+    expect(result.table.rows.some((row) => row.aluno === 'Bruno' && row.media_trimestral === 17)).toBe(true);
+    expect(result.table.rows.some((row) => row.aluno === 'Carla' || row.aluno === 'Elisa')).toBe(false);
   });
 
   test('anual apresenta alunos positivos e negativos e exclui quem tem avaliações em falta', async () => {
