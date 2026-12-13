@@ -633,20 +633,20 @@ const METRICS = Object.freeze({
     period: 'definido pela pergunta',
     chart: 'bar',
     keywords: [
-      /aproveitamento\\s+global/,
-      /aprovados?\\s+em\\s+todas?\\s+as?\\s+disciplinas/,
-      /reprovados?\\s+em\\s+alguma\\s+disciplina/,
-      /taxa\\s+de\\s+aprova/,
-      /taxa\\s+de\\s+reprova/,
-      /percentagem\\s+de\\s+aprova/,
-      /desempenho\\s+por\\s+turma/,
-      /aproveitamento\\s+por\\s+turma/,
-      /comparar\\s+turmas/,
-      /ranking\\s+das?\\s+turmas/,
-      /aproveitamento\\s+anual/,
+      /aproveitamento\s+global/,
+      /aprovados?\s+em\s+todas?\s+as?\s+disciplinas/,
+      /reprovados?\s+em\s+alguma\s+disciplina/,
+      /taxa\s+de\s+aprova/,
+      /taxa\s+de\s+reprova/,
+      /percentagem\s+de\s+aprova/,
+      /desempenho\s+por\s+turma/,
+      /aproveitamento\s+por\s+turma/,
+      /comparar\s+turmas/,
+      /ranking\s+das?\s+turmas/,
+      /aproveitamento\s+anual/,
       /turmas?.*alunos.*aprovad/,
       /melhor.*aproveitamento/,
-      /qual\\s+turma.*(?:melhor|pior).*aproveitamento/,
+      /qual\s+turma.*(?:melhor|pior).*aproveitamento/,
       /turma.*(?:melhor|pior).*aproveitamento/,
     ],
     async run(question = '') {
@@ -1106,7 +1106,7 @@ function matchMetric(question) {
   if (!normalized) return null;
 
   // Evita que a expressão genérica "melhor aproveitamento" capture perguntas sobre docentes.
-  if (/\\b(professor|professores|docente|docentes)\\b/.test(normalized) &&
+  if (/\b(professor|professores|docente|docentes)\b/.test(normalized) &&
       /(aproveitamento|desempenho|resultado|taxa|nota|melhor|pior)/.test(normalized)) {
     return METRICS.desempenho_por_professor;
   }
