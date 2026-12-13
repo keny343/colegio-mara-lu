@@ -15,7 +15,7 @@ describe('AI assistant autonomy — deterministic conversation context', () => {
       'E no 2.º trimestre?',
       [{ role: 'user', content: 'Qual é o melhor aluno da 10.ª classe no 1.º trimestre?' }]
     );
-    expect(result).toContain('10 a classe');
+    expect(result).toContain('10 classe');
     expect(result).toContain('2 trimestre');
     expect(result).not.toMatch(/1 trimestre/);
   });
@@ -25,8 +25,8 @@ describe('AI assistant autonomy — deterministic conversation context', () => {
       'E na 11.ª classe?',
       [{ role: 'user', content: 'Qual é o melhor aluno da 10.ª classe no 1.º trimestre?' }]
     );
-    expect(result).toContain('11 a classe');
-    expect(result).not.toMatch(/10 a classe/);
+    expect(result).toContain('11 classe');
+    expect(result).not.toMatch(/10 classe/);
     expect(result).toContain('1 trimestre');
   });
 
