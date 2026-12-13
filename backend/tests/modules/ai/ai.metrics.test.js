@@ -216,6 +216,22 @@ describe('AI metrics catalogue', () => {
     expect(result.table.rows[0].taxa_aprovacao).toBe(100);
   });
 
+  test('terceiro trimestre isolado ignora as notas dos dois primeiros', async () => {
+    jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(true);
+    jest.spyOn(analyticsDb, 'query').mockResolvedValue([[
+      academicRow({
+        nota_1pp: 0, nota_1pt: 0,
+        nota_2pp: 0, nota_2pt: 0,
+        nota_3pp: 12, nota_3pt: 12,
+      }),
+    ]]);
+
+    const result = await aiMetrics.runMetric('aproveitamento_global', 'Qual a taxa de aprovação do 3.º trimestre?');
+    expect(result.cards.find((card) => card.label === 'Período analisado').value).toBe('3.º trimestre');
+    expect(result.cards.find((card) => card.label === 'Alunos com resultado positivo').value).toBe(1);
+    expect(result.table.rows[0].taxa_aprovacao).toBe(100);
+  });
+
   test('anual apresenta alunos positivos e negativos e exclui quem tem avaliações em falta', async () => {
     jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(true);
     jest.spyOn(analyticsDb, 'query').mockResolvedValue([[
@@ -245,6 +261,7 @@ describe('AI metrics catalogue', () => {
     expect(result.cards.find((card) => card.label === 'Alunos com resultado negativo').value).toBe(1);
     expect(result.cards.find((card) => card.label === 'Alunos com avaliações em falta').value).toBe(1);
     expect(result.cards.find((card) => card.label === 'Alunos em turmas sem currículo confirmado').value).toBe(1);
+    expect(result.individualData).toBe(true);
     expect(result.table.rows).toHaveLength(2);
     expect(result.table.rows.map((row) => row.situacao).sort()).toEqual(['Negativo', 'Positivo']);
   });
