@@ -163,35 +163,26 @@ async function loadStudentAcademicMatrix() {
 
 function extractClassNumber(question = '') {
   const normalized = normalizeQuestion(question);
-  if (/pre escolar|pre-escolar|jardim/.test(normalized)) return 0;
+  if (/pre escolar|jardim/.test(normalized)) return 0;
 
-  const numeric = normalized.match(/\\b(\\d{1,2})\\s*(?:a|o)?\\s*classe\\b/) ||
-    normalized.match(/\\bclasse\\s*(\\d{1,2})\\b/) ||
-    normalized.match(/\\b(\\d{1,2})\\s*(?:a|o)?\\s*serie\\b/);
+  const numeric = normalized.match(/\b(\d{1,2})\s*(?:a|o)?\s*classe\b/) ||
+    normalized.match(/\bclasse\s*(\d{1,2})\b/) ||
+    normalized.match(/\b(\d{1,2})\s*(?:a|o)?\s*serie\b/);
   if (numeric) {
     const value = Number(numeric[1]);
     return value >= 0 && value <= 13 ? value : null;
   }
 
-  const ordinals = {
-    primeira: 1, primeiro: 1,
-    segunda: 2, segundo: 2,
-    terceira: 3, terceiro: 3,
-    quarta: 4, quarto: 4,
-    quinta: 5, quinto: 5,
-    sexta: 6, sexto: 6,
-    setima: 7, setimo: 7,
-    oitava: 8, oitavo: 8,
-    nona: 9, nono: 9,
-    decima: 10, decimo: 10,
-    decima primeira: 11,
-    decima segunda: 12,
-    decima terceira: 13,
-  };
-  for (const [label, value] of Object.entries(ordinals).sort((a, b) => b[0].length - a[0].length)) {
-    if (new RegExp('\\\\b' + label.replace(/ /g, '\\\\s+') + '\\\\s+classe\\\\b').test(normalized)) {
-      return value;
-    }
+  const ordinals = [
+    ['decima terceira', 13], ['decima segunda', 12], ['decima primeira', 11],
+    ['primeira', 1], ['primeiro', 1], ['segunda', 2], ['segundo', 2],
+    ['terceira', 3], ['terceiro', 3], ['quarta', 4], ['quarto', 4],
+    ['quinta', 5], ['quinto', 5], ['sexta', 6], ['sexto', 6],
+    ['setima', 7], ['setimo', 7], ['oitava', 8], ['oitavo', 8],
+    ['nona', 9], ['nono', 9], ['decima', 10], ['decimo', 10],
+  ];
+  for (const [label, value] of ordinals) {
+    if (normalized.includes(label + ' classe')) return value;
   }
   return null;
 }
@@ -672,10 +663,10 @@ const METRICS = Object.freeze({
     period: 'trimestre e classe definidos pela pergunta',
     chart: 'bar',
     keywords: [
-      /melhor(?:es)?\\s+alun/,
-      /alun(?:o|os|a|as)\\s+(?:com\\s+)?melhor\\s+(?:m[eé]dia|nota|aproveitamento)/,
-      /ranking\\s+(?:dos?\\s+)?alun/,
-      /top\\s+alun/,
+      /melhor(?:es)?\s+alun/,
+      /alun(?:o|os|a|as)\s+(?:com\s+)?melhor\s+(?:m[eé]dia|nota|aproveitamento)/,
+      /ranking\s+(?:dos?\s+)?alun/,
+      /top\s+alun/,
     ],
     async run(question = '') {
       const classePedida = extractClassNumber(question);
@@ -1282,10 +1273,10 @@ function matchMetric(question) {
   if (!normalized) return null;
 
   // Perguntas sobre o melhor aluno de uma classe num trimestre têm um indicador próprio.
-  if (/\\b(melhor|melhores|top|ranking)\\b/.test(normalized) &&
-      /\\balun/.test(normalized) &&
-      /\\bclasse\\b/.test(normalized) &&
-      /\\btrimestre\\b/.test(normalized)) {
+  if (/\b(melhor|melhores|top|ranking)\b/.test(normalized) &&
+      /\b(aluno|alunos|estudante|estudantes)\b/.test(normalized) &&
+      /\bclasse\b/.test(normalized) &&
+      /\btrimestre\b/.test(normalized)) {
     return METRICS.melhor_aluno_classe;
   }
 
