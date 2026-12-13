@@ -180,7 +180,7 @@ describe('AI metrics catalogue', () => {
       academicRow({ matricula_id: 2, aluno_id: 11, disciplina_id: 1, disciplina: 'Matemática' }),
       academicRow({
         matricula_id: 2, aluno_id: 11, disciplina_id: 2, disciplina: 'Português',
-        nota_2pp: 6, nota_2pt: 6,
+        nota_2pp: 4, nota_2pt: 4,
         nota_3pp: 0, nota_3pt: 0,
       }),
     ]]);
@@ -225,7 +225,7 @@ describe('AI metrics catalogue', () => {
       academicRow({
         matricula_id: 2, aluno_id: 11, aluno: 'Aluno Negativo',
         disciplina_id: 2, disciplina: 'Português',
-        nota_3pp: 4, nota_3pt: 4,
+        nota_3pp: 0, nota_3pt: 0,
       }),
       academicRow({
         matricula_id: 3, aluno_id: 12, aluno: 'Aluno Incompleto',
