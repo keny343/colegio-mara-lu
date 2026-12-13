@@ -30,6 +30,23 @@ describe('AI assistant autonomy — deterministic conversation context', () => {
     expect(result).toContain('1 trimestre');
   });
 
+  test('preserves the original intent across several follow-up turns', () => {
+    const result = aiAutonomy.resolveFollowUpMessage(
+      'E na 11.ª classe?',
+      [
+        { role: 'user', content: 'Qual é o melhor aluno da 10.ª classe no 1.º trimestre?' },
+        { role: 'assistant', content: 'Segue o ranking da 10.ª classe.' },
+        { role: 'user', content: 'E no 2.º trimestre?' },
+        { role: 'assistant', content: 'Segue o ranking do 2.º trimestre.' },
+      ]
+    );
+
+    expect(result).toContain('melhor aluno');
+    expect(result).toContain('11 classe');
+    expect(result).toContain('2 trimestre');
+    expect(result).not.toMatch(/10 classe|1 trimestre/);
+  });
+
   test('does not combine a complete independent question with old context', () => {
     const message = 'Quantas turmas existem actualmente?';
     expect(aiAutonomy.resolveFollowUpMessage(message, [
