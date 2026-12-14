@@ -143,28 +143,8 @@ app.use(
 //
 // ============================================================
 
-app.get('/health', async (req, res) => {
-  try {
-    const db = require('./config/database');
-
-    await db.query('SELECT 1');
-
-    return res.json({
-      status: 'ok',
-      database: 'ok',
-    });
-  } catch (err) {
-    console.error(
-      '[HEALTH] Banco indisponível:',
-      err.message
-    );
-
-    return res.status(503).json({
-      status: 'degraded',
-      database: 'unavailable',
-    });
-  }
-});
+// Endpoints de saúde: liveness, readiness e compatibilidade histórica.
+app.use(require('./routes/health'));
 
 // ============================================================
 // COOKIES
