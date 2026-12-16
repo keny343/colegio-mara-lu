@@ -344,6 +344,67 @@ const disciplinaNoAmbitoCoordenador = (user, disciplina, cursoNomeDisciplina) =>
   return false;
 };
 
+/**
+ * Verifica se uma disciplina pode ser associada a uma turma segundo o seu
+ * âmbito curricular. curso_id NULL significa disciplina comum a todos os cursos;
+ * limites de classe NULL mantêm o comportamento histórico (0 a 13).
+ */
+const verificarCompatibilidadeDisciplinaTurma = (disciplina, turma) => {
+  const serie = Number(turma && turma.serie_classe);
+  const serieMin = disciplina && disciplina.serie_min != null && disciplina.serie_min !== ''
+    ? Number(disciplina.serie_min)
+    : 0;
+  const serieMax = disciplina && disciplina.serie_max != null && disciplina.serie_max !== ''
+    ? Number(disciplina.serie_max)
+    : 13;
+
+  const classeCompativel = Number.isInteger(serie) &&
+    Number.isInteger(serieMin) &&
+    Number.isInteger(serieMax) &&
+    serieMin >= 0 &&
+    serieMax <= 13 &&
+    serieMin <= serieMax &&
+    serie >= serieMin &&
+    serie <= serieMax;
+
+  const cursoCompativel = !disciplina || disciplina.curso_id == null ||
+    (turma && turma.curso_id != null &&
+      Number(disciplina.curso_id) === Number(turma.curso_id));
+
+  const motivos = [];
+  if (!cursoCompativel) motivos.push('curso');
+  if (!classeCompativel) motivos.push('classe');
+
+  return {
+    ok: cursoCompativel && classeCompativel,
+    cursoCompativel,
+    classeCompativel,
+    motivos,
+  };
+};
+
+/**
+ * Dois registos com o mesmo nome só colidem quando os seus âmbitos curriculares
+ * se cruzam. Disciplinas homónimas de cursos diferentes podem coexistir.
+ * Uma disciplina geral (curso_id NULL) cruza-se com qualquer curso.
+ */
+const escoposDisciplinaSobrepostos = (a, b) => {
+  const cursoSobreposto = !a || !b ||
+    a.curso_id == null ||
+    b.curso_id == null ||
+    Number(a.curso_id) === Number(b.curso_id);
+
+  const aMin = a && a.serie_min != null && a.serie_min !== '' ? Number(a.serie_min) : 0;
+  const aMax = a && a.serie_max != null && a.serie_max !== '' ? Number(a.serie_max) : 13;
+  const bMin = b && b.serie_min != null && b.serie_min !== '' ? Number(b.serie_min) : 0;
+  const bMax = b && b.serie_max != null && b.serie_max !== '' ? Number(b.serie_max) : 13;
+  const faixasValidas = [aMin, aMax, bMin, bMax].every(Number.isInteger) &&
+    aMin <= aMax && bMin <= bMax;
+  const classesSobrepostas = faixasValidas && aMin <= bMax && bMin <= aMax;
+
+  return cursoSobreposto && classesSobrepostas;
+};
+
 /** Valores padronizados para designação de coordenador */
 const TIPOS_COORDENACAO = {
   CICLO_1: '1º ciclo',
@@ -389,6 +450,8 @@ module.exports = {
   TRIMESTRES,
   normalizarPeriodoKey,
   disciplinaNoAmbitoCoordenador,
+  verificarCompatibilidadeDisciplinaTurma,
+  escoposDisciplinaSobrepostos,
   mediaTrimestre,
   normalizarDisciplinaNome,
   temEscopoCoordenacao,
