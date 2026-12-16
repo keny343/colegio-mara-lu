@@ -70,27 +70,37 @@ const assistantDiagnosticsLimiter = createAssistantLimiter({
 // Diagnóstico da ligação analítica BI: apenas administradores.
 router.get('/bi/diagnostics', requireAssistant('bi'), assistantDiagnosticsLimiter, getBiDiagnostics);
 
-// Planos de intervenção: apenas administradores, com limite próprio.
-const assistantInterventionLimiter = createAssistantLimiter({
-  limit: 12,
-  message: 'Atingiu o limite de operações de intervenção. Tente novamente mais tarde.',
-  keyGenerator: (req) => req.user?.id
-    ? `user:${req.user.id}:assistant-interventions`
-    : ipKeyGenerator(req.ip),
+// Planos de intervenção: leitura e alterações têm orçamentos separados.
+// Consultas de lista/detalhe/actualização da página não consomem o limite
+// reservado para pré-visualizar, autorizar, rejeitar, executar ou verificar.
+const interventionKey = (req) => req.user?.id
+  ? `user:${req.user.id}:assistant-interventions`
+  : ipKeyGenerator(req.ip);
+
+const assistantInterventionReadLimiter = createAssistantLimiter({
+  limit: 120,
+  message: 'Atingiu o limite de consultas aos planos de intervenção. Tente novamente mais tarde.',
+  keyGenerator: interventionKey,
 });
 
-router.get('/bi/interventions', requireAssistant('bi'), assistantInterventionLimiter, listPlans);
+const assistantInterventionWriteLimiter = createAssistantLimiter({
+  limit: 12,
+  message: 'Atingiu o limite de operações de intervenção. Tente novamente mais tarde.',
+  keyGenerator: interventionKey,
+});
+
+router.get('/bi/interventions', requireAssistant('bi'), assistantInterventionReadLimiter, listPlans);
 router.post(
   '/bi/interventions/missing-assessments/preview',
   requireAssistant('bi'),
-  assistantInterventionLimiter,
+  assistantInterventionWriteLimiter,
   previewMissingAssessments
 );
-router.get('/bi/interventions/:planId', requireAssistant('bi'), assistantInterventionLimiter, getPlan);
-router.post('/bi/interventions/:planId/approve', requireAssistant('bi'), assistantInterventionLimiter, approvePlan);
-router.post('/bi/interventions/:planId/reject', requireAssistant('bi'), assistantInterventionLimiter, rejectPlan);
-router.post('/bi/interventions/:planId/execute', requireAssistant('bi'), assistantInterventionLimiter, executePlan);
-router.post('/bi/interventions/:planId/verify', requireAssistant('bi'), assistantInterventionLimiter, verifyPlan);
+router.get('/bi/interventions/:planId', requireAssistant('bi'), assistantInterventionReadLimiter, getPlan);
+router.post('/bi/interventions/:planId/approve', requireAssistant('bi'), assistantInterventionWriteLimiter, approvePlan);
+router.post('/bi/interventions/:planId/reject', requireAssistant('bi'), assistantInterventionWriteLimiter, rejectPlan);
+router.post('/bi/interventions/:planId/execute', requireAssistant('bi'), assistantInterventionWriteLimiter, executePlan);
+router.post('/bi/interventions/:planId/verify', requireAssistant('bi'), assistantInterventionWriteLimiter, verifyPlan);
 
 // Consulta do orçamento: apenas administradores.
 router.get('/usage', adminMiddleware, getUsage);

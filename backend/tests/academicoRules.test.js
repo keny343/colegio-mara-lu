@@ -7,6 +7,8 @@ const {
   situacaoAprovacao,
   situacaoFinalAluno,
   mediaPeriodos,
+  verificarCompatibilidadeDisciplinaTurma,
+  escoposDisciplinaSobrepostos,
 } = require('../src/utils/academicoRules');
 
 describe('RBAC helpers', () => {
@@ -85,5 +87,56 @@ describe('approval rules', () => {
       8
     );
     expect(result.resultado).toBe('recurso');
+  });
+});
+
+describe('curriculum and teacher assignment compatibility', () => {
+  test('a disciplina geral continua limitada ao intervalo de classes definido', () => {
+    const result = verificarCompatibilidadeDisciplinaTurma(
+      { curso_id: null, serie_min: 1, serie_max: 9 },
+      { curso_id: 2, serie_classe: 10 }
+    );
+
+    expect(result).toMatchObject({
+      ok: false,
+      cursoCompativel: true,
+      classeCompativel: false,
+      motivos: ['classe'],
+    });
+  });
+
+  test('uma disciplina específica só pode ser atribuída ao mesmo curso', () => {
+    const result = verificarCompatibilidadeDisciplinaTurma(
+      { curso_id: 1, serie_min: 10, serie_max: 13 },
+      { curso_id: 2, serie_classe: 10 }
+    );
+
+    expect(result).toMatchObject({
+      ok: false,
+      cursoCompativel: false,
+      classeCompativel: true,
+      motivos: ['curso'],
+    });
+  });
+
+  test('disciplinas homónimas de cursos diferentes podem coexistir', () => {
+    expect(escoposDisciplinaSobrepostos(
+      { curso_id: 1, serie_min: 10, serie_max: 13 },
+      { curso_id: 2, serie_min: 10, serie_max: 13 }
+    )).toBe(false);
+  });
+
+  test('uma disciplina geral colide com uma específica quando as classes se sobrepõem', () => {
+    expect(escoposDisciplinaSobrepostos(
+      { curso_id: null, serie_min: 1, serie_max: 9 },
+      { curso_id: 2, serie_min: 7, serie_max: 12 }
+    )).toBe(true);
+  });
+
+  test('mesmo curso permite nome repetido quando as faixas de classe não se cruzam', () => {
+    expect(escoposDisciplinaSobrepostos(
+      { curso_id: 2, serie_min: 1, serie_max: 9 },
+      { curso_id: 2, serie_min: 10, serie_max: 13 }
+    )).toBe(false);
   });
 });

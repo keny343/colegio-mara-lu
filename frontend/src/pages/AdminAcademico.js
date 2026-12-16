@@ -62,8 +62,26 @@ export default function AdminAcademico() {
       .trim();
 
   const professores = useMemo(() => {
-    return (usuarios || []).filter(u => ['professor'].includes(u.role));
+    return (usuarios || []).filter(u => u.role === 'professor' && Number(u.ativo) === 1);
   }, [usuarios]);
+
+  const turmaSelecionadaAtribuicao = useMemo(
+    () => turmas.find(t => Number(t.id) === Number(atrib.turma_id)) || null,
+    [turmas, atrib.turma_id]
+  );
+
+  const disciplinasElegiveisAtribuicao = useMemo(() => {
+    if (!turmaSelecionadaAtribuicao) return [];
+    const serie = Number(turmaSelecionadaAtribuicao.serie_classe);
+    return (disciplinas || []).filter((d) => {
+      const min = d.serie_min == null ? 0 : Number(d.serie_min);
+      const max = d.serie_max == null ? 13 : Number(d.serie_max);
+      const cursoCompativel = d.curso_id == null ||
+        (turmaSelecionadaAtribuicao.curso_id != null &&
+          Number(d.curso_id) === Number(turmaSelecionadaAtribuicao.curso_id));
+      return cursoCompativel && Number.isInteger(serie) && serie >= min && serie <= max;
+    });
+  }, [disciplinas, turmaSelecionadaAtribuicao]);
 
   const cursosUnicos = useMemo(() => {
     const map = new Map();
@@ -594,16 +612,30 @@ export default function AdminAcademico() {
           <h3 className="card-table-title atribuir-title">Atribuir professor</h3>
           <div className="form-row">
             <FormField label="Turma" htmlFor="aa-atrib-turma">
-              <Select id="aa-atrib-turma" value={atrib.turma_id} onChange={e => setAtrib({ ...atrib, turma_id: e.target.value })}>
+              <Select id="aa-atrib-turma" value={atrib.turma_id} onChange={e => setAtrib({ ...atrib, turma_id: e.target.value, disciplina_id: '' })}>
                 <option value="">Selecionar...</option>
                 {turmas.map(t => <option key={t.id} value={t.id}>{t.nome} — {t.serie_classe}ª ({t.ano_letivo})</option>)}
               </Select>
             </FormField>
             <FormField label="Disciplina" htmlFor="aa-atrib-disc">
-              <Select id="aa-atrib-disc" value={atrib.disciplina_id} onChange={e => setAtrib({ ...atrib, disciplina_id: e.target.value })}>
-                <option value="">Selecionar...</option>
-                {disciplinas.map(d => <option key={d.id} value={d.id}>{d.nome}{d.curso_nome ? ` — ${d.curso_nome}` : ''}</option>)}
+              <Select
+                id="aa-atrib-disc"
+                value={atrib.disciplina_id}
+                onChange={e => setAtrib({ ...atrib, disciplina_id: e.target.value })}
+                disabled={!turmaSelecionadaAtribuicao}
+              >
+                <option value="">{turmaSelecionadaAtribuicao ? 'Selecionar...' : 'Seleccione primeiro a turma'}</option>
+                {disciplinasElegiveisAtribuicao.map(d => (
+                  <option key={d.id} value={d.id}>
+                    {d.nome}{d.curso_nome ? ` — ${d.curso_nome}` : ''}
+                  </option>
+                ))}
               </Select>
+              {turmaSelecionadaAtribuicao && disciplinasElegiveisAtribuicao.length === 0 && (
+                <div className="atrib-aviso">
+                  Não existem disciplinas activas compatíveis com o curso e a classe desta turma. Verifique o currículo antes de atribuir um professor.
+                </div>
+              )}
             </FormField>
           </div>
           <div className="form-row">
@@ -619,7 +651,13 @@ export default function AdminAcademico() {
               )}
             </FormField>
           </div>
-          <Button variant="primary" icon={<Save size={16} />} loading={saving} onClick={salvarAtribuicao}>
+          <Button
+            variant="primary"
+            icon={<Save size={16} />}
+            loading={saving}
+            disabled={!turmaSelecionadaAtribuicao || !atrib.disciplina_id || !atrib.professor_id || disciplinasElegiveisAtribuicao.length === 0}
+            onClick={salvarAtribuicao}
+          >
             {saving ? 'Salvando...' : 'Atribuir'}
           </Button>
         </div>
