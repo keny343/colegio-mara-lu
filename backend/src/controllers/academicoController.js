@@ -5,6 +5,8 @@ const {
   podeAlterarNotasComoCoordenador,
   coordenadorPodeGerirTurma,
   disciplinaNoAmbitoCoordenador,
+  verificarCompatibilidadeDisciplinaTurma,
+  escoposDisciplinaSobrepostos,
   turmaVisivelParaNotas,
   validarPeriodo,
   validarNota,
@@ -115,35 +117,67 @@ const criarDisciplina = async (req, res) => {
     if (!nome || !String(nome).trim()) {
       return res.status(400).json({ message: 'Nome da disciplina é obrigatório.' });
     }
-    let cursoNome = null;
-    if (curso_id) {
-      const [[c]] = await db.query('SELECT nome FROM cursos WHERE id = ? LIMIT 1', [curso_id]);
-      cursoNome = c?.nome || null;
+
+    const cursoId = curso_id == null || curso_id === '' ? null : Number(curso_id);
+    const serieMin = serie_min == null || serie_min === '' ? null : Number(serie_min);
+    const serieMax = serie_max == null || serie_max === '' ? null : Number(serie_max);
+
+    if (cursoId != null && (!Number.isInteger(cursoId) || cursoId <= 0)) {
+      return res.status(400).json({ message: 'Seleccione um curso válido.' });
     }
+    if (serieMin != null && (!Number.isInteger(serieMin) || serieMin < 0 || serieMin > 13)) {
+      return res.status(400).json({ message: 'A classe mínima deve estar entre 0 e 13.' });
+    }
+    if (serieMax != null && (!Number.isInteger(serieMax) || serieMax < 0 || serieMax > 13)) {
+      return res.status(400).json({ message: 'A classe máxima deve estar entre 0 e 13.' });
+    }
+
+    const escopoNovo = { curso_id: cursoId, serie_min: serieMin, serie_max: serieMax };
+    const minAplicavel = serieMin == null ? 0 : serieMin;
+    const maxAplicavel = serieMax == null ? 13 : serieMax;
+    if (minAplicavel > maxAplicavel) {
+      return res.status(400).json({ message: 'A classe mínima não pode ser superior à classe máxima.' });
+    }
+
+    let cursoNome = null;
+    if (cursoId != null) {
+      const [[curso]] = await db.query(
+        'SELECT id, nome FROM cursos WHERE id = ? AND ativo = 1 LIMIT 1',
+        [cursoId]
+      );
+      if (!curso) return res.status(400).json({ message: 'O curso seleccionado não existe ou está inactivo.' });
+      cursoNome = curso.nome;
+    }
+
     if (req.user.role !== 'admin') {
-      const discCtx = {
-        serie_min: serie_min != null ? Number(serie_min) : 0,
-        serie_max: serie_max != null ? Number(serie_max) : 13,
-      };
+      const discCtx = { serie_min: serieMin, serie_max: serieMax };
       if (!disciplinaNoAmbitoCoordenador(req.user, discCtx, cursoNome)) {
         return res.status(403).json({
           message: 'Só pode criar disciplinas para classes/cursos do seu âmbito de coordenação.',
         });
       }
     }
-    const nomeNorm = normalizarDisciplinaNome(nome);
-    const [dup] = await db.query(
-      `SELECT id, nome FROM disciplinas WHERE ativo = 1 AND LOWER(TRIM(nome)) = LOWER(TRIM(?)) LIMIT 1`,
-      [nome]
+
+    const nomeNormalizado = normalizarDisciplinaNome(nome);
+    const [candidatasDuplicadas] = await db.query(
+      `SELECT id, nome, curso_id, serie_min, serie_max
+       FROM disciplinas
+       WHERE ativo = 1 AND LOWER(TRIM(nome)) = LOWER(TRIM(?))`,
+      [String(nome).trim()]
     );
-    if (dup.length > 0) {
+    const duplicada = candidatasDuplicadas.find((d) =>
+      normalizarDisciplinaNome(d.nome) === nomeNormalizado &&
+      escoposDisciplinaSobrepostos(d, escopoNovo)
+    );
+    if (duplicada) {
       return res.status(409).json({
-        message: `Já existe uma disciplina com o nome "${dup[0].nome}".`,
+        message: `Já existe uma disciplina com o nome "${duplicada.nome}" num curso/classe com âmbito sobreposto. Disciplinas com o mesmo nome podem existir em cursos diferentes quando os seus âmbitos não se cruzam.`,
       });
     }
+
     const [r] = await db.query(
       'INSERT INTO disciplinas (nome, curso_id, serie_min, serie_max, disciplina_chave) VALUES (?,?,?,?,?)',
-      [String(nome).trim(), curso_id || null, serie_min || null, serie_max || null, disciplina_chave ? 1 : 0]
+      [String(nome).trim(), cursoId, serieMin, serieMax, disciplina_chave ? 1 : 0]
     );
     return res.status(201).json({ id: r.insertId, message: 'Disciplina criada.' });
   } catch (err) {
@@ -153,30 +187,118 @@ const criarDisciplina = async (req, res) => {
 
 const atualizarDisciplina = async (req, res) => {
   try {
-  await ensureDisciplinaChaveSchema();
-  const { id } = req.params;
-  const { nome, curso_id, serie_min, serie_max, ativo, disciplina_chave } = req.body;
-  const campos = {};
-  if (nome !== undefined) {
-    const [dup] = await db.query(
-    `SELECT id, nome FROM disciplinas WHERE ativo = 1 AND LOWER(TRIM(nome)) = LOWER(TRIM(?)) AND id != ? LIMIT 1`,
-      [nome, id]
+    await ensureDisciplinaChaveSchema();
+    const id = Number(req.params.id);
+    const { nome, curso_id, serie_min, serie_max, ativo, disciplina_chave } = req.body;
+    const [[atual]] = await db.query(
+      `SELECT d.*, c.nome AS curso_nome
+       FROM disciplinas d
+       LEFT JOIN cursos c ON c.id = d.curso_id
+       WHERE d.id = ? LIMIT 1`,
+      [id]
     );
-    if (dup.length > 0) {
-      return res.status(409).json({ message: `Já existe a disciplina "${dup[0].nome}".` });
+    if (!atual) return res.status(404).json({ message: 'Disciplina não encontrada.' });
+
+    const campos = {};
+    if (nome !== undefined) {
+      if (!String(nome).trim()) return res.status(400).json({ message: 'Nome da disciplina é obrigatório.' });
+      campos.nome = String(nome).trim();
     }
-    campos.nome = String(nome).trim();
-  }
-  if (curso_id !== undefined) campos.curso_id = curso_id || null;
-  if (serie_min !== undefined) campos.serie_min = serie_min || null;
-  if (serie_max !== undefined) campos.serie_max = serie_max || null;
-  if (ativo !== undefined) campos.ativo = ativo ? 1 : 0;
-  if (disciplina_chave !== undefined) campos.disciplina_chave = disciplina_chave ? 1 : 0;
-  const keys = Object.keys(campos);
-  if (keys.length === 0) return res.status(400).json({ message: 'Nada para atualizar.' });
-  const sets = keys.map(k => `${k} = ?`).join(', ');
-  await db.query(`UPDATE disciplinas SET ${sets} WHERE id = ?`, [...keys.map(k => campos[k]), id]);
-  return res.json({ message: 'Disciplina atualizada.' });
+    if (curso_id !== undefined) {
+      const cursoId = curso_id == null || curso_id === '' ? null : Number(curso_id);
+      if (cursoId != null && (!Number.isInteger(cursoId) || cursoId <= 0)) {
+        return res.status(400).json({ message: 'Seleccione um curso válido.' });
+      }
+      campos.curso_id = cursoId;
+    }
+    if (serie_min !== undefined) {
+      const value = serie_min == null || serie_min === '' ? null : Number(serie_min);
+      if (value != null && (!Number.isInteger(value) || value < 0 || value > 13)) {
+        return res.status(400).json({ message: 'A classe mínima deve estar entre 0 e 13.' });
+      }
+      campos.serie_min = value;
+    }
+    if (serie_max !== undefined) {
+      const value = serie_max == null || serie_max === '' ? null : Number(serie_max);
+      if (value != null && (!Number.isInteger(value) || value < 0 || value > 13)) {
+        return res.status(400).json({ message: 'A classe máxima deve estar entre 0 e 13.' });
+      }
+      campos.serie_max = value;
+    }
+    if (ativo !== undefined) campos.ativo = ativo ? 1 : 0;
+    if (disciplina_chave !== undefined) campos.disciplina_chave = disciplina_chave ? 1 : 0;
+
+    const keys = Object.keys(campos);
+    if (keys.length === 0) return res.status(400).json({ message: 'Nada para atualizar.' });
+
+    const proposta = { ...atual, ...campos };
+    const minAplicavel = proposta.serie_min == null ? 0 : Number(proposta.serie_min);
+    const maxAplicavel = proposta.serie_max == null ? 13 : Number(proposta.serie_max);
+    if (minAplicavel > maxAplicavel) {
+      return res.status(400).json({ message: 'A classe mínima não pode ser superior à classe máxima.' });
+    }
+
+    let cursoNome = proposta.curso_nome || null;
+    if (proposta.curso_id != null) {
+      const [[curso]] = await db.query(
+        'SELECT id, nome FROM cursos WHERE id = ? AND ativo = 1 LIMIT 1',
+        [proposta.curso_id]
+      );
+      if (!curso) return res.status(400).json({ message: 'O curso seleccionado não existe ou está inactivo.' });
+      cursoNome = curso.nome;
+    }
+
+    if (req.user.role !== 'admin' &&
+        !disciplinaNoAmbitoCoordenador(req.user, proposta, cursoNome)) {
+      return res.status(403).json({
+        message: 'Só pode alterar disciplinas para classes/cursos do seu âmbito de coordenação.',
+      });
+    }
+
+    const nomeNormalizado = normalizarDisciplinaNome(proposta.nome);
+    const [candidatasDuplicadas] = await db.query(
+      `SELECT id, nome, curso_id, serie_min, serie_max
+       FROM disciplinas
+       WHERE ativo = 1 AND id <> ? AND LOWER(TRIM(nome)) = LOWER(TRIM(?))`,
+      [id, proposta.nome]
+    );
+    const duplicada = candidatasDuplicadas.find((d) =>
+      normalizarDisciplinaNome(d.nome) === nomeNormalizado &&
+      escoposDisciplinaSobrepostos(d, proposta)
+    );
+    if (duplicada) {
+      return res.status(409).json({
+        message: `Já existe uma disciplina com o nome "${duplicada.nome}" num curso/classe com âmbito sobreposto.`,
+      });
+    }
+
+    const escopoAlterado =
+      Number(atual.curso_id || 0) !== Number(proposta.curso_id || 0) ||
+      Number(atual.serie_min == null ? 0 : atual.serie_min) !== Number(proposta.serie_min == null ? 0 : proposta.serie_min) ||
+      Number(atual.serie_max == null ? 13 : atual.serie_max) !== Number(proposta.serie_max == null ? 13 : proposta.serie_max);
+
+    if (escopoAlterado) {
+      const [atribuicoes] = await db.query(
+        `SELECT t.id, t.nome, t.serie_classe, t.curso_id
+         FROM turma_professores tp
+         INNER JOIN turmas t ON t.id = tp.turma_id AND t.ativo = 1
+         WHERE tp.disciplina_id = ?`,
+        [id]
+      );
+      const incompatíveis = atribuicoes.filter((turma) =>
+        !verificarCompatibilidadeDisciplinaTurma(proposta, turma).ok
+      );
+      if (incompatíveis.length) {
+        const nomes = incompatíveis.map((turma) => turma.nome).join(', ');
+        return res.status(409).json({
+          message: `A alteração do âmbito tornaria a disciplina incompatível com atribuições existentes nas turmas: ${nomes}. Corrija essas atribuições antes de alterar o curso ou as classes da disciplina.`,
+        });
+      }
+    }
+
+    const sets = keys.map((key) => `${key} = ?`).join(', ');
+    await db.query(`UPDATE disciplinas SET ${sets} WHERE id = ?`, [...keys.map((key) => campos[key]), id]);
+    return res.json({ message: 'Disciplina atualizada.' });
   } catch (err) {
     return handleDb(res, err);
   }
@@ -211,14 +333,81 @@ const listarTurmas = async (req, res) => {
 const atualizarTurma = async (req, res) => {
   const { id } = req.params;
   const { nome, turno, ano_letivo, serie_classe, curso_id } = req.body;
-  if (!nome) return res.status(400).json({ message: 'Nome é obrigatório.' });
+  if (!nome || !String(nome).trim()) return res.status(400).json({ message: 'Nome é obrigatório.' });
+
   try {
+    const [[atual]] = await db.query(
+      `SELECT t.*, c.nome AS curso_nome
+       FROM turmas t
+       LEFT JOIN cursos c ON c.id = t.curso_id
+       WHERE t.id = ? LIMIT 1`,
+      [id]
+    );
+    if (!atual) return res.status(404).json({ message: 'Turma não encontrada.' });
+
+    const serie = serie_classe === undefined ? Number(atual.serie_classe) : Number(serie_classe);
+    const cursoId = curso_id === undefined
+      ? (atual.curso_id == null ? null : Number(atual.curso_id))
+      : (curso_id == null || curso_id === '' ? null : Number(curso_id));
+    if (!Number.isInteger(serie) || serie < 0 || serie > 13) {
+      return res.status(400).json({ message: 'Classe inválida. Use um valor entre 0 e 13.' });
+    }
+    if (serie >= 10 && !cursoId) {
+      return res.status(400).json({ message: 'Da 10ª à 13ª classe, seleccione um curso válido.' });
+    }
+    if (cursoId != null) {
+      if (!Number.isInteger(cursoId) || cursoId <= 0) {
+        return res.status(400).json({ message: 'Seleccione um curso válido.' });
+      }
+      const [[curso]] = await db.query(
+        'SELECT id FROM cursos WHERE id = ? AND ativo = 1 LIMIT 1',
+        [cursoId]
+      );
+      if (!curso) return res.status(400).json({ message: 'O curso seleccionado não existe ou está inactivo.' });
+    }
+
+    const proposta = {
+      ...atual,
+      serie_classe: serie,
+      curso_id: cursoId,
+    };
+    const escopoAlterado =
+      Number(atual.serie_classe) !== serie ||
+      Number(atual.curso_id || 0) !== Number(cursoId || 0);
+
+    if (escopoAlterado) {
+      const [disciplinasAtribuidas] = await db.query(
+        `SELECT d.id, d.nome, d.curso_id, d.serie_min, d.serie_max
+         FROM turma_professores tp
+         INNER JOIN disciplinas d ON d.id = tp.disciplina_id AND d.ativo = 1
+         WHERE tp.turma_id = ?`,
+        [id]
+      );
+      const incompatíveis = disciplinasAtribuidas.filter((disciplina) =>
+        !verificarCompatibilidadeDisciplinaTurma(disciplina, proposta).ok
+      );
+      if (incompatíveis.length) {
+        return res.status(409).json({
+          message: `Não é possível alterar o curso/classe desta turma enquanto existirem atribuições incompatíveis: ${incompatíveis.map((d) => d.nome).join(', ')}. Corrija as atribuições primeiro.`,
+        });
+      }
+    }
+
     await db.query(
       'UPDATE turmas SET nome = ?, turno = ?, ano_letivo = ?, serie_classe = ?, curso_id = ? WHERE id = ?',
-      [nome, normalizarTurno(turno), ano_letivo || null, serie_classe || null, curso_id || null, id]
+      [
+        String(nome).trim(),
+        turno === undefined ? atual.turno : normalizarTurno(turno),
+        ano_letivo === undefined ? atual.ano_letivo : (ano_letivo || null),
+        serie,
+        cursoId,
+        id,
+      ]
     );
     return res.json({ message: 'Turma actualizada.' });
-  } catch (err) { return handleDb(res, err); }
+  } catch (err) {
+    return handleDb(res, err);
+  }
 };
 
 const criarTurma = async (req, res) => {
@@ -247,53 +436,101 @@ const criarTurma = async (req, res) => {
 
 // ===== ATRIBUIR PROFESSOR (admin ou coordenador no âmbito) =====
 const atribuirProfessor = async (req, res) => {
-  const { turma_id, disciplina_id, professor_id } = req.body;
-  if (!turma_id || !disciplina_id || !professor_id) {
-    return res.status(400).json({ message: 'Turma, disciplina e professor são obrigatórios.' });
-  }
+  try {
+    const turmaId = Number(req.body.turma_id);
+    const disciplinaId = Number(req.body.disciplina_id);
+    const professorId = Number(req.body.professor_id);
+    if (![turmaId, disciplinaId, professorId].every((id) => Number.isInteger(id) && id > 0)) {
+      return res.status(400).json({ message: 'Turma, disciplina e professor são obrigatórios e devem ser válidos.' });
+    }
 
-  if (req.user.role !== 'admin') {
-    const [[turmaCtx]] = await db.query(
-      `SELECT t.*, c.nome as curso_nome FROM turmas t LEFT JOIN cursos c ON t.curso_id = c.id WHERE t.id = ?`,
-      [turma_id]
+    const [[turma]] = await db.query(
+      `SELECT t.*, c.nome AS curso_nome
+       FROM turmas t
+       LEFT JOIN cursos c ON c.id = t.curso_id
+       WHERE t.id = ? AND t.ativo = 1 LIMIT 1`,
+      [turmaId]
     );
-    if (!turmaCtx || !coordenadorPodeGerirTurma(req.user, turmaCtx)) {
+    if (!turma) return res.status(404).json({ message: 'Turma não encontrada ou inactiva.' });
+
+    if (req.user.role !== 'admin' && !coordenadorPodeGerirTurma(req.user, turma)) {
       return res.status(403).json({ message: 'Só pode atribuir professores em turmas do seu ciclo ou curso.' });
     }
-  }
 
-  const [jaExiste] = await db.query(
-    'SELECT id, professor_id FROM turma_professores WHERE turma_id = ? AND disciplina_id = ? LIMIT 1',
-    [turma_id, disciplina_id]
-  );
-  if (jaExiste.length > 0) {
-    if (String(jaExiste[0].professor_id) === String(professor_id)) {
-      return res.status(400).json({ message: 'Este professor já está atribuído a esta disciplina nesta turma.' });
+    const [[disciplina]] = await db.query(
+      `SELECT d.*, c.nome AS curso_disciplina_nome
+       FROM disciplinas d
+       LEFT JOIN cursos c ON c.id = d.curso_id
+       WHERE d.id = ? AND d.ativo = 1 LIMIT 1`,
+      [disciplinaId]
+    );
+    if (!disciplina) return res.status(404).json({ message: 'Disciplina não encontrada ou inactiva.' });
+
+    const [[professor]] = await db.query(
+      `SELECT id FROM usuarios
+       WHERE id = ? AND role = 'professor' AND ativo = 1 LIMIT 1`,
+      [professorId]
+    );
+    if (!professor) {
+      return res.status(400).json({ message: 'O utilizador seleccionado não é um professor activo.' });
     }
-    await db.query(
-      'UPDATE turma_professores SET professor_id = ? WHERE turma_id = ? AND disciplina_id = ?',
-      [professor_id, turma_id, disciplina_id]
-    );
-  } else {
-    await db.query(
-      'INSERT INTO turma_professores (turma_id, disciplina_id, professor_id) VALUES (?,?,?)',
-      [turma_id, disciplina_id, professor_id]
-    );
-  }
 
-  try {
-    const [[disc]]  = await db.query('SELECT nome FROM disciplinas WHERE id = ? LIMIT 1', [disciplina_id]);
-    const [[turma]] = await db.query('SELECT nome, serie_classe FROM turmas WHERE id = ? LIMIT 1', [turma_id]);
-    const [[prof]]  = await db.query('SELECT id FROM usuarios WHERE id = ? LIMIT 1', [professor_id]);
-    if (disc && turma && prof) {
+    const compatibilidade = verificarCompatibilidadeDisciplinaTurma(disciplina, turma);
+    if (!compatibilidade.ok) {
+      const motivos = [];
+      if (!compatibilidade.cursoCompativel) {
+        motivos.push(
+          `a disciplina pertence ao curso "${disciplina.curso_disciplina_nome || disciplina.curso_id}", enquanto a turma pertence ao curso "${turma.curso_nome || turma.curso_id || 'não definido'}"`
+        );
+      }
+      if (!compatibilidade.classeCompativel) {
+        const min = disciplina.serie_min == null ? 0 : Number(disciplina.serie_min);
+        const max = disciplina.serie_max == null ? 13 : Number(disciplina.serie_max);
+        motivos.push(
+          `a disciplina está configurada para as classes ${min} a ${max}, mas a turma é da classe ${turma.serie_classe}`
+        );
+      }
+      return res.status(422).json({
+        code: 'DISCIPLINA_TURMA_INCOMPATIVEL',
+        message: `Não é possível atribuir "${disciplina.nome}" à turma "${turma.nome}": ${motivos.join('; ')}.`,
+      });
+    }
+
+    const [jaExiste] = await db.query(
+      'SELECT id, professor_id FROM turma_professores WHERE turma_id = ? AND disciplina_id = ? LIMIT 1',
+      [turmaId, disciplinaId]
+    );
+    if (jaExiste.length > 0) {
+      if (String(jaExiste[0].professor_id) === String(professorId)) {
+        return res.status(409).json({ message: 'Este professor já está atribuído a esta disciplina nesta turma.' });
+      }
       await db.query(
-        `INSERT INTO notificacoes (usuario_id, titulo, mensagem, tipo) VALUES (?, ?, ?, ?)`,
-        [professor_id, 'Nova atribuição', `Foi-lhe atribuída a disciplina "${disc.nome}" na turma ${turma.nome} (${turma.serie_classe}ª classe).`, 'atribuicao']
+        'UPDATE turma_professores SET professor_id = ? WHERE turma_id = ? AND disciplina_id = ?',
+        [professorId, turmaId, disciplinaId]
+      );
+    } else {
+      await db.query(
+        'INSERT INTO turma_professores (turma_id, disciplina_id, professor_id) VALUES (?,?,?)',
+        [turmaId, disciplinaId, professorId]
       );
     }
-  } catch (_) { /* notificação opcional */ }
 
-  return res.status(201).json({ message: 'Professor atribuído com sucesso.' });
+    try {
+      await db.query(
+        `INSERT INTO notificacoes (usuario_id, titulo, mensagem, tipo) VALUES (?, ?, ?, ?)`,
+        [
+          professorId,
+          'Nova atribuição',
+          `Foi-lhe atribuída a disciplina "${disciplina.nome}" na turma ${turma.nome} (${turma.serie_classe}ª classe).`,
+          'atribuicao',
+        ]
+      );
+    } catch (_) { /* notificação opcional; a atribuição já foi validada e guardada */ }
+
+    return res.status(201).json({ message: 'Professor atribuído com sucesso.' });
+  } catch (err) {
+    return handleDb(res, err);
+  }
 };
 
 // ===== PROFESSOR: as suas disciplinas/turmas =====
