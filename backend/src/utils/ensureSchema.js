@@ -8,6 +8,8 @@ const MIGRATIONS = [
   `ALTER TABLE series ADD COLUMN updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP`,
   `ALTER TABLE inscricoes ADD COLUMN updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP`,
   `ALTER TABLE alunos ADD COLUMN updated_at TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP`,
+  // Permite vários docentes na mesma turma/disciplina com responsabilidade identificada.
+  `ALTER TABLE turma_professores ADD COLUMN responsabilidade ENUM('titular','coadjuvante','substituto') NOT NULL DEFAULT 'titular'`,
 ];
 
 // Backfill: registos antigos ficam sem updated_at até à primeira edição (ON UPDATE).
