@@ -390,8 +390,21 @@ function InterventionPlansPanel() {
                     <td>{task.disciplina}</td>
                     <td>{task.periodo_code}</td>
                     <td>{task.pending_students ?? task.initial_pending_students}</td>
-                    <td>{task.professor || (task.professor_count > 1 ? 'Vários — rever' : 'Não atribuído — rever')}</td>
-                    <td>{task.status === 'completed' ? 'Concluída' : task.status === 'requires_review' ? 'Requer revisão' : task.status === 'open' ? 'Aberta' : 'Proposta'}</td>
+                    <td>
+                      {task.professores ? (
+                        <>
+                          <div>{task.professores}</div>
+                          {task.professor && <small>Responsável pela tarefa: {task.professor}</small>}
+                        </>
+                      ) : (task.professor || (task.professor_count > 1 ? 'Vários — rever' : 'Não atribuído — rever'))}
+                    </td>
+                    <td>
+                      {task.status === 'completed' ? 'Concluída' :
+                        task.status === 'requires_review' ||
+                        (task.assignment_status && task.assignment_status !== 'assigned')
+                          ? 'Requer revisão'
+                          : task.status === 'open' ? 'Aberta' : 'Proposta'}
+                    </td>
                   </tr>
                 ))}
               </tbody>
