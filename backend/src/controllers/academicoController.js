@@ -557,7 +557,10 @@ const listarAtribuicoesTurma = async (req, res) => {
     }
 
     const [[turma]] = await db.query(
-      'SELECT id, nome, serie_classe, curso_id FROM turmas WHERE id = ? AND ativo = 1 LIMIT 1',
+      `SELECT t.id, t.nome, t.serie_classe, t.curso_id, c.nome AS curso_nome
+       FROM turmas t
+       LEFT JOIN cursos c ON c.id = t.curso_id
+       WHERE t.id = ? AND t.ativo = 1 LIMIT 1`,
       [turmaId]
     );
     if (!turma) return res.status(404).json({ message: 'Turma não encontrada ou inactiva.' });
