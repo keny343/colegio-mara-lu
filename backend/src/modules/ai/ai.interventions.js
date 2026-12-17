@@ -1,5 +1,6 @@
 const crypto = require('crypto');
 const database = require('../../config/database');
+const { ensureTurmaProfessorSchema } = require('../../utils/ensureTurmaProfessorSchema');
 
 const REQUIRED_TABLES = Object.freeze([
   'ai_intervention_plans',
@@ -56,6 +57,7 @@ function stableSnapshotPayload(trimestre, excludedTurmas, groups) {
       periodo_code: group.periodo_code,
       pending_students: group.pending_students,
       professor_count: group.professor_count,
+      titular_count: group.titular_count,
       professor_id: group.professor_id,
       assignment_status: group.assignment_status,
     })),
@@ -117,8 +119,9 @@ async function buildSnapshot(executor, quarterValue) {
      LEFT JOIN (
        SELECT tp.turma_id, tp.disciplina_id,
               COUNT(DISTINCT u.id) AS professor_count,
-              MIN(u.id) AS professor_id,
-              MIN(u.nome) AS professor_nome
+              COUNT(DISTINCT CASE WHEN tp.responsabilidade = 'titular' THEN u.id END) AS titular_count,
+              MIN(CASE WHEN tp.responsabilidade = 'titular' THEN u.id END) AS professor_id,
+              MIN(CASE WHEN tp.responsabilidade = 'titular' THEN u.nome END) AS professor_nome
        FROM turma_professores tp
        INNER JOIN usuarios u ON u.id = tp.professor_id
          AND u.role = 'professor' AND u.ativo = 1
@@ -155,8 +158,9 @@ async function buildSnapshot(executor, quarterValue) {
   const groups = [];
   for (const row of rows) {
     const professorCount = Number(row.professor_count) || 0;
+    const titularCount = Number(row.titular_count) || 0;
     const professorId = row.professor_id == null ? null : Number(row.professor_id);
-    const assignmentStatus = professorCount === 1 && professorId != null
+    const assignmentStatus = titularCount === 1 && professorId != null
       ? 'assigned'
       : professorCount === 0 ? 'unassigned' : 'ambiguous';
 
@@ -170,12 +174,15 @@ async function buildSnapshot(executor, quarterValue) {
       disciplina: row.disciplina,
       trimestre,
       professor_count: professorCount,
+      titular_count: titularCount,
       professor_id: assignmentStatus === 'assigned' ? professorId : null,
       professor: assignmentStatus === 'assigned' ? row.professor : null,
       assignment_status: assignmentStatus,
       review_reason: assignmentStatus === 'unassigned'
         ? 'no_active_teacher'
-        : assignmentStatus === 'ambiguous' ? 'multiple_active_teachers' : null,
+        : assignmentStatus === 'ambiguous'
+          ? (titularCount === 0 ? 'no_primary_teacher' : 'multiple_primary_teachers')
+          : null,
     };
 
     const partialPending = Number(row.partial_pending) || 0;
@@ -236,7 +243,7 @@ async function buildSnapshot(executor, quarterValue) {
     limitations: [
       'A análise considera apenas matrículas activas do ano lectivo associado à turma.',
       'Turmas sem curso associado ou sem disciplinas curriculares identificáveis são excluídas e exigem validação administrativa.',
-      'Só são propostas tarefas para professores activos com atribuição inequívoca à turma e disciplina.',
+      'Quando existem vários professores, a tarefa é encaminhada ao único titular; sem titular único, exige revisão administrativa.',
       'A proposta não cria nem altera notas; cada professor deve registar apenas avaliações efectivamente realizadas.',
     ],
   };
@@ -263,7 +270,11 @@ function publicPlan(row, includeGroups = true) {
   };
 }
 
-function createService({ db = database, uuid = crypto.randomUUID } = {}) {
+function createService({
+  db = database,
+  uuid = crypto.randomUUID,
+  ensureTeacherAssignmentSchema = () => ensureTurmaProfessorSchema(db),
+} = {}) {
   async function withTransaction(action) {
     const connection = await db.getConnection();
     try {
@@ -360,6 +371,7 @@ function createService({ db = database, uuid = crypto.randomUUID } = {}) {
   }
 
   async function previewMissingAssessments({ trimestre, actorId, requestId = null }) {
+    await ensureTeacherAssignmentSchema();
     await assertSchemaReady(db);
     const snapshot = await buildSnapshot(db, trimestre);
     if (snapshot.groups.length === 0) {
@@ -454,6 +466,7 @@ function createService({ db = database, uuid = crypto.randomUUID } = {}) {
     if (confirmation !== 'EXECUTAR') {
       throw createError('Para executar, confirme explicitamente com EXECUTAR.', 400, 'AI_INTERVENTION_CONFIRMATION_REQUIRED');
     }
+    await ensureTeacherAssignmentSchema();
     await assertSchemaReady(db);
     const result = await withTransaction(async (connection) => {
       const plan = await readPlan(connection, planId, true);
@@ -571,6 +584,7 @@ function createService({ db = database, uuid = crypto.randomUUID } = {}) {
   }
 
   async function verifyPlan({ planId, actorId, requestId = null }) {
+    await ensureTeacherAssignmentSchema();
     await assertSchemaReady(db);
     await withTransaction(async (connection) => {
       const plan = await readPlan(connection, planId, true);
