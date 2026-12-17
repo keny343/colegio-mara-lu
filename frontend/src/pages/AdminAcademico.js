@@ -45,7 +45,8 @@ export default function AdminAcademico() {
   const [turmaEditModal, setTurmaEditModal] = useState(false);
   const [turmaEditSaving, setTurmaEditSaving] = useState(false);
 
-  const [atrib, setAtrib] = useState({ turma_id: '', disciplina_id: '', professor_id: '' });
+  const [atrib, setAtrib] = useState({ turma_id: '', disciplina_id: '', professor_id: '', responsabilidade: 'titular' });
+  const [atribuicoes, setAtribuicoes] = useState([]);
   const [horarios, setHorarios] = useState([]);
   const [alunosModal, setAlunosModal] = useState({ turma: null, alunos: [] });
   const [matriculaModal, setMatriculaModal] = useState(null);
@@ -141,19 +142,21 @@ export default function AdminAcademico() {
       api.get('/staff/turmas'),
       api.get('/series'),
       api.get('/staff/usuarios'),
+      api.get('/staff/atribuicoes-professores'),
       api.get('/staff/horarios'),
       api.get('/staff/config-avaliacao'),
     ]);
-    const labels = ['cursos', 'disciplinas', 'turmas', 'séries', 'utilizadores', 'horários', 'configuração de avaliação'];
+    const labels = ['cursos', 'disciplinas', 'turmas', 'séries', 'utilizadores', 'atribuições', 'horários', 'configuração de avaliação'];
     const errors = [];
-    const [c, d, t, s, u, h, ca] = results;
+    const [c, d, t, s, u, ap, h, ca] = results;
     if (c.status === 'fulfilled') setCursos(c.value.data); else errors.push(labels[0]);
     if (d.status === 'fulfilled') setDisciplinas(d.value.data); else errors.push(labels[1]);
     if (t.status === 'fulfilled') setTurmas(t.value.data); else errors.push(labels[2]);
     if (s.status === 'rejected') errors.push(labels[3]);
     if (u.status === 'fulfilled') setUsuarios(u.value.data); else errors.push(labels[4]);
-    if (h.status === 'fulfilled') setHorarios(h.value.data); else errors.push(labels[5]);
-    if (ca.status === 'fulfilled') setConfigAvaliacao(ca.value.data); else errors.push(labels[6]);
+    if (ap.status === 'fulfilled') setAtribuicoes(ap.value.data); else errors.push(labels[5]);
+    if (h.status === 'fulfilled') setHorarios(h.value.data); else errors.push(labels[6]);
+    if (ca.status === 'fulfilled') setConfigAvaliacao(ca.value.data); else errors.push(labels[7]);
     setErro(errors.length > 0
       ? `Erro ao carregar: ${errors.join(', ')}. ${results.find(r => r.status === 'rejected')?.reason?.response?.data?.message || ''}`.trim()
       : '');
@@ -260,9 +263,10 @@ export default function AdminAcademico() {
         turma_id: Number(atrib.turma_id),
         disciplina_id: Number(atrib.disciplina_id),
         professor_id: Number(atrib.professor_id),
+        responsabilidade: atrib.responsabilidade,
       });
-      setAtrib({ turma_id: '', disciplina_id: '', professor_id: '' });
-      showToast('Professor atribuído com sucesso! O professor recebeu uma notificação.', 'success');
+      setAtrib({ turma_id: '', disciplina_id: '', professor_id: '', responsabilidade: 'titular' });
+      showToast('Atribuição registada sem substituir os professores existentes.', 'success');
       await loadAll();
     } catch (err) {
       const msg = err.response?.data?.message || 'Erro ao atribuir.';
@@ -651,6 +655,19 @@ export default function AdminAcademico() {
               )}
             </FormField>
           </div>
+          <div className="form-row">
+            <FormField label="Responsabilidade" htmlFor="aa-atrib-responsabilidade">
+              <Select
+                id="aa-atrib-responsabilidade"
+                value={atrib.responsabilidade}
+                onChange={e => setAtrib({ ...atrib, responsabilidade: e.target.value })}
+              >
+                <option value="titular">Titular — responsável principal</option>
+                <option value="coadjuvante">Coadjuvante — trabalha em conjunto</option>
+                <option value="substituto">Substituto — cobertura temporária</option>
+              </Select>
+            </FormField>
+          </div>
           <Button
             variant="primary"
             icon={<Save size={16} />}
@@ -660,6 +677,43 @@ export default function AdminAcademico() {
           >
             {saving ? 'Salvando...' : 'Atribuir'}
           </Button>
+
+          <div className="table-container" style={{ marginTop: 20 }}>
+            <h4 className="card-table-title">Professores actualmente atribuídos</h4>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Turma</th>
+                  <th>Disciplina</th>
+                  <th>Professor</th>
+                  <th>Responsabilidade</th>
+                  <th>Ano lectivo</th>
+                </tr>
+              </thead>
+              <tbody>
+                {atribuicoes
+                  .filter(a => !atrib.turma_id || Number(a.turma_id) === Number(atrib.turma_id))
+                  .map(a => (
+                    <tr key={a.id}>
+                      <td data-label="Turma">{a.turma_nome}</td>
+                      <td data-label="Disciplina">{a.disciplina_nome}</td>
+                      <td data-label="Professor">
+                        {a.professor_nome}
+                        {Number(a.professor_ativo) !== 1 && <span className="text-cinza"> (inactivo)</span>}
+                      </td>
+                      <td data-label="Responsabilidade">
+                        {a.responsabilidade === 'titular' ? 'Titular' :
+                          a.responsabilidade === 'coadjuvante' ? 'Coadjuvante' : 'Substituto'}
+                      </td>
+                      <td data-label="Ano lectivo">{a.ano_letivo}</td>
+                    </tr>
+                  ))}
+                {atribuicoes.filter(a => !atrib.turma_id || Number(a.turma_id) === Number(atrib.turma_id)).length === 0 && (
+                  <tr><td colSpan={5} className="text-cinza">Ainda não existem atribuições para esta selecção.</td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
 
