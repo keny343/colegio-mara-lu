@@ -134,6 +134,8 @@ CREATE TABLE turma_professores (
   turma_id INT NOT NULL,
   disciplina_id INT NOT NULL,
   professor_id INT NOT NULL,
+  responsabilidade ENUM('titular', 'coadjuvante', 'substituto') NOT NULL DEFAULT 'titular',
+  UNIQUE KEY uq_turma_disciplina_professor (turma_id, disciplina_id, professor_id),
   FOREIGN KEY (turma_id) REFERENCES turmas(id) ON DELETE CASCADE,
   FOREIGN KEY (disciplina_id) REFERENCES disciplinas(id) ON DELETE CASCADE,
   FOREIGN KEY (professor_id) REFERENCES usuarios(id) ON DELETE CASCADE
