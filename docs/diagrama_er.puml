@@ -42,6 +42,8 @@ database "Colégio Mara e Lu" {
     turma_id : INT FK
     disciplina_id : INT FK
     professor_id : INT FK
+    responsabilidade : ENUM(titular, coadjuvante, substituto)
+    UNIQUE (turma_id, disciplina_id, professor_id)
   }
   entity matriculas {
     +id : INT PK
