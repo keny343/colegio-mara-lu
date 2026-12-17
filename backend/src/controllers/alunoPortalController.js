@@ -67,7 +67,8 @@ const minhasDisciplinasAluno = async (req, res) => {
     if (matriculas.length === 0) return res.json([]);
     const turma_id = matriculas[0].turma_id;
     const [rows] = await db.query(
-      `SELECT DISTINCT d.id, d.nome as disciplina, u.nome as professor
+      `SELECT d.id, d.nome AS disciplina,
+              GROUP_CONCAT(DISTINCT u.nome ORDER BY u.nome SEPARATOR ', ') AS professor
        FROM (
          SELECT disciplina_id FROM turma_professores WHERE turma_id = ?
          UNION
@@ -76,6 +77,7 @@ const minhasDisciplinasAluno = async (req, res) => {
        JOIN disciplinas d ON d.id = disc_ids.disciplina_id
        LEFT JOIN turma_professores tp ON tp.turma_id = ? AND tp.disciplina_id = d.id
        LEFT JOIN usuarios u ON tp.professor_id = u.id
+       GROUP BY d.id, d.nome
        ORDER BY d.nome`,
       [turma_id, turma_id, turma_id]
     );
