@@ -41,7 +41,7 @@ const {
   listarCursos, criarCurso, atualizarCurso, removerCurso,
   listarDisciplinas, criarDisciplina, atualizarDisciplina,
   listarTurmas, criarTurma, atualizarTurma,
-  atribuirProfessor,
+  atribuirProfessor, listarAtribuicoesProfessores,
   minhasDisciplinas, listarDisciplinasDaTurma, alunosDaTurma,
   lancarFalta,   listarTodosHorarios, listarHorariosTurma, criarHorario, removerHorario,
   alunosDaTurmaStaff, lancarNota, notasDaTurma,
@@ -150,6 +150,7 @@ router.put('/staff/disciplinas/:id', staffMiddleware, atualizarDisciplina);
 router.get('/staff/turmas', staffMiddleware, listarTurmas);
 router.post('/staff/turmas', adminMiddleware, criarTurma);
 router.put('/staff/turmas/:id', adminMiddleware, atualizarTurma);
+router.get('/staff/atribuicoes-professores', staffMiddleware, listarAtribuicoesProfessores);
 router.post('/staff/atribuir-professor', staffMiddleware, atribuirProfessor);
 
 // ===== PORTAL DO ALUNO =====
