@@ -179,19 +179,14 @@ async function main() {
   // ---- Who teaches what --------------------------------------------------
   for (const nome of DISCIPLINAS) {
     const [rows] = await conn.query(
-      'SELECT id FROM turma_professores WHERE turma_id = ? AND disciplina_id = ? LIMIT 1',
-      [turmaId, disciplinaIds[nome]]
+      'SELECT id FROM turma_professores WHERE turma_id = ? AND disciplina_id = ? AND professor_id = ? LIMIT 1',
+      [turmaId, disciplinaIds[nome], utilizadores.professor]
     );
     if (!rows.length) {
       await conn.query(
         'INSERT INTO turma_professores (turma_id, disciplina_id, professor_id) VALUES (?, ?, ?)',
         [turmaId, disciplinaIds[nome], utilizadores.professor]
       );
-    } else {
-      await conn.query('UPDATE turma_professores SET professor_id = ? WHERE id = ?', [
-        utilizadores.professor,
-        rows[0].id,
-      ]);
     }
   }
 

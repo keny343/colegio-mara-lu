@@ -9,6 +9,7 @@ const {
   mediaPeriodos,
   verificarCompatibilidadeDisciplinaTurma,
   escoposDisciplinaSobrepostos,
+  normalizarResponsabilidadeProfessor,
 } = require('../src/utils/academicoRules');
 
 describe('RBAC helpers', () => {
@@ -138,5 +139,27 @@ describe('curriculum and teacher assignment compatibility', () => {
       { curso_id: 2, serie_min: 1, serie_max: 9 },
       { curso_id: 2, serie_min: 10, serie_max: 13 }
     )).toBe(false);
+  });
+});
+
+
+describe('teacher assignment responsibility', () => {
+  test('defaults responsibility to titular', () => {
+    expect(normalizarResponsabilidadeProfessor()).toEqual({ ok: true, value: 'titular' });
+  });
+
+  test.each(['titular', 'coadjuvante', 'substituto'])('accepts %s responsibility', (value) => {
+    expect(normalizarResponsabilidadeProfessor(value)).toEqual({ ok: true, value });
+  });
+
+  test('normalizes case and accents/spacing', () => {
+    expect(normalizarResponsabilidadeProfessor(' Coadjuvante ')).toEqual({
+      ok: true,
+      value: 'coadjuvante',
+    });
+  });
+
+  test('rejects unknown responsibility values', () => {
+    expect(normalizarResponsabilidadeProfessor('director')).toEqual({ ok: false, value: null });
   });
 });

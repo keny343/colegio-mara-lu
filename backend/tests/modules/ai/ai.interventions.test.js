@@ -11,19 +11,19 @@ function snapshotRows() {
       turma_id: 2, turma: '10.ª A', classe: 10, curso: 'Informática',
       disciplina_id: 7, disciplina: 'Matemática',
       partial_pending: 3, term_pending: 1,
-      professor_count: 1, professor_id: 12, professor: 'Professor A',
+      professor_count: 1, titular_count: 1, professor_id: 12, professor: 'Professor A',
     },
     {
       turma_id: 3, turma: '10.ª B', classe: 10, curso: 'Informática',
       disciplina_id: 7, disciplina: 'Matemática',
       partial_pending: 2, term_pending: 0,
-      professor_count: 0, professor_id: null, professor: null,
+      professor_count: 0, titular_count: 0, professor_id: null, professor: null,
     },
     {
       turma_id: 4, turma: '11.ª A', classe: 11, curso: 'Ciências',
       disciplina_id: 9, disciplina: 'Biologia',
       partial_pending: 1, term_pending: 1,
-      professor_count: 2, professor_id: null, professor: null,
+      professor_count: 2, titular_count: 2, professor_id: null, professor: null,
     },
   ];
 }
@@ -71,10 +71,45 @@ describe('AI intervention plans', () => {
     expect(snapshot.groups.find((group) => group.turma_id === 3))
       .toMatchObject({ assignment_status: 'unassigned', professor_id: null });
     expect(snapshot.groups.find((group) => group.turma_id === 4))
-      .toMatchObject({ assignment_status: 'ambiguous', review_reason: 'multiple_active_teachers' });
+      .toMatchObject({ assignment_status: 'ambiguous', review_reason: 'multiple_primary_teachers' });
     expect(snapshot.limitations.some((item) => item.includes('não cria nem altera notas'))).toBe(true);
     expect(executor.query).toHaveBeenCalledTimes(2);
     expect(executor.query.mock.calls[0][1]).toEqual(['1PP', '1PT', '1PP', '1PT']);
+  });
+
+
+  test('atribui a tarefa ao único titular mesmo quando há coadjuvantes', async () => {
+    const rows = snapshotRows();
+    rows[0].professor_count = 2;
+    rows[0].titular_count = 1;
+    rows[0].professor_id = 12;
+    rows[0].professor = 'Professor A';
+
+    const snapshot = await buildSnapshot(snapshotExecutor(rows, 1), 1);
+    expect(snapshot.groups.find((group) => group.turma_id === 2 && group.periodo_code === '1PP'))
+      .toMatchObject({
+        assignment_status: 'assigned',
+        professor_count: 2,
+        titular_count: 1,
+        professor_id: 12,
+        professor: 'Professor A',
+      });
+  });
+
+  test('exige revisão quando não existe um único titular responsável', async () => {
+    const rows = snapshotRows();
+    rows[0].professor_count = 2;
+    rows[0].titular_count = 0;
+    rows[0].professor_id = null;
+    rows[0].professor = null;
+
+    const snapshot = await buildSnapshot(snapshotExecutor(rows, 1), 1);
+    expect(snapshot.groups.find((group) => group.turma_id === 2 && group.periodo_code === '1PP'))
+      .toMatchObject({
+        assignment_status: 'ambiguous',
+        review_reason: 'no_primary_teacher',
+        professor_id: null,
+      });
   });
 
   test('o hash muda quando a contagem de pendências muda', async () => {

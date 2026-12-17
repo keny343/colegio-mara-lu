@@ -7,6 +7,7 @@ const {
   disciplinaNoAmbitoCoordenador,
   verificarCompatibilidadeDisciplinaTurma,
   escoposDisciplinaSobrepostos,
+  normalizarResponsabilidadeProfessor,
   turmaVisivelParaNotas,
   validarPeriodo,
   validarNota,
@@ -22,6 +23,7 @@ const { normalizarTurno } = require('../utils/turnos');
 const { ensureNotasPeriodosSchema } = require('../utils/ensureNotasSchema');
 const { ensureDisciplinaChaveSchema } = require('../utils/ensureDisciplinaSchema');
 const { ensureConfigAvaliacaoSchema } = require('../utils/ensureConfigAvaliacaoSchema');
+const { ensureTurmaProfessorSchema } = require('../utils/ensureTurmaProfessorSchema');
 
 const professorLecionaDisciplina = async (professorId, turmaId, disciplinaId) => {
   const [rows] = await db.query(
@@ -437,9 +439,17 @@ const criarTurma = async (req, res) => {
 // ===== ATRIBUIR PROFESSOR (admin ou coordenador no âmbito) =====
 const atribuirProfessor = async (req, res) => {
   try {
+    await ensureTurmaProfessorSchema();
     const turmaId = Number(req.body.turma_id);
     const disciplinaId = Number(req.body.disciplina_id);
     const professorId = Number(req.body.professor_id);
+    const responsabilidadeResult = normalizarResponsabilidadeProfessor(req.body.responsabilidade);
+    if (!responsabilidadeResult.ok) {
+      return res.status(400).json({
+        message: 'Responsabilidade inválida. Escolha Titular, Coadjuvante ou Substituto.',
+      });
+    }
+    const responsabilidade = responsabilidadeResult.value;
     if (![turmaId, disciplinaId, professorId].every((id) => Number.isInteger(id) && id > 0)) {
       return res.status(400).json({ message: 'Turma, disciplina e professor são obrigatórios e devem ser válidos.' });
     }
@@ -497,22 +507,27 @@ const atribuirProfessor = async (req, res) => {
     }
 
     const [jaExiste] = await db.query(
-      'SELECT id, professor_id FROM turma_professores WHERE turma_id = ? AND disciplina_id = ? LIMIT 1',
-      [turmaId, disciplinaId]
+      'SELECT id FROM turma_professores WHERE turma_id = ? AND disciplina_id = ? AND professor_id = ? LIMIT 1',
+      [turmaId, disciplinaId, professorId]
     );
     if (jaExiste.length > 0) {
-      if (String(jaExiste[0].professor_id) === String(professorId)) {
-        return res.status(409).json({ message: 'Este professor já está atribuído a esta disciplina nesta turma.' });
+      return res.status(409).json({
+        message: 'Este professor já está atribuído a esta disciplina nesta turma.',
+      });
+    }
+
+    try {
+      await db.query(
+        'INSERT INTO turma_professores (turma_id, disciplina_id, professor_id, responsabilidade) VALUES (?, ?, ?, ?)',
+        [turmaId, disciplinaId, professorId, responsabilidade]
+      );
+    } catch (error) {
+      if (error.code === 'ER_DUP_ENTRY') {
+        return res.status(409).json({
+          message: 'Este professor já está atribuído a esta disciplina nesta turma.',
+        });
       }
-      await db.query(
-        'UPDATE turma_professores SET professor_id = ? WHERE turma_id = ? AND disciplina_id = ?',
-        [professorId, turmaId, disciplinaId]
-      );
-    } else {
-      await db.query(
-        'INSERT INTO turma_professores (turma_id, disciplina_id, professor_id) VALUES (?,?,?)',
-        [turmaId, disciplinaId, professorId]
-      );
+      throw error;
     }
 
     try {
@@ -533,13 +548,51 @@ const atribuirProfessor = async (req, res) => {
   }
 };
 
+const listarAtribuicoesTurma = async (req, res) => {
+  try {
+    await ensureTurmaProfessorSchema();
+    const turmaId = Number(req.params.turma_id);
+    if (!Number.isInteger(turmaId) || turmaId <= 0) {
+      return res.status(400).json({ message: 'Turma inválida.' });
+    }
+
+    const [[turma]] = await db.query(
+      `SELECT t.id, t.nome, t.serie_classe, t.curso_id, c.nome AS curso_nome
+       FROM turmas t
+       LEFT JOIN cursos c ON c.id = t.curso_id
+       WHERE t.id = ? AND t.ativo = 1 LIMIT 1`,
+      [turmaId]
+    );
+    if (!turma) return res.status(404).json({ message: 'Turma não encontrada ou inactiva.' });
+    if (req.user.role !== 'admin' && !coordenadorPodeGerirTurma(req.user, turma)) {
+      return res.status(403).json({ message: 'Só pode consultar atribuições de turmas do seu âmbito.' });
+    }
+
+    const [rows] = await db.query(
+      `SELECT tp.id AS atribuicao_id, tp.turma_id, tp.disciplina_id,
+              d.nome AS disciplina_nome, tp.professor_id,
+              u.nome AS professor_nome, u.email AS professor_email,
+              u.ativo AS professor_ativo, tp.responsabilidade
+       FROM turma_professores tp
+       INNER JOIN disciplinas d ON d.id = tp.disciplina_id
+       INNER JOIN usuarios u ON u.id = tp.professor_id
+       WHERE tp.turma_id = ?
+       ORDER BY d.nome, FIELD(tp.responsabilidade, 'titular', 'coadjuvante', 'substituto'), u.nome`,
+      [turmaId]
+    );
+    return res.json(rows);
+  } catch (err) {
+    return handleDb(res, err);
+  }
+};
 // ===== PROFESSOR: as suas disciplinas/turmas =====
 const minhasDisciplinas = async (req, res) => {
   try {
+    await ensureTurmaProfessorSchema();
     const [rows] = await db.query(
       `SELECT tp.id as atribuicao_id, t.id as turma_id, t.nome as turma_nome, t.ano_letivo, t.serie_classe,
               c.nome as curso_nome,
-              d.id as disciplina_id, d.nome as disciplina_nome
+              d.id as disciplina_id, d.nome as disciplina_nome, tp.responsabilidade
        FROM turma_professores tp
        JOIN turmas t ON tp.turma_id = t.id
        LEFT JOIN cursos c ON t.curso_id = c.id
@@ -1497,7 +1550,7 @@ module.exports = {
   listarCursos, criarCurso, atualizarCurso, removerCurso,
   listarDisciplinas, criarDisciplina, atualizarDisciplina,
   listarTurmas, criarTurma, atualizarTurma,
-  atribuirProfessor,
+  atribuirProfessor, listarAtribuicoesTurma,
   minhasDisciplinas, listarDisciplinasDaTurma,
   alunosDaTurma, lancarNota, lancarFalta,
   listarTodosHorarios, listarHorariosTurma, criarHorario, removerHorario,

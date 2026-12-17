@@ -34,6 +34,15 @@ const normalizarTexto = (s) =>
 
 const normalizarDisciplinaNome = (nome) => normalizarTexto(nome);
 
+const RESPONSABILIDADES_PROFESSOR = Object.freeze(['titular', 'coadjuvante', 'substituto']);
+
+const normalizarResponsabilidadeProfessor = (value) => {
+  const responsabilidade = normalizarTexto(value || 'titular');
+  return RESPONSABILIDADES_PROFESSOR.includes(responsabilidade)
+    ? { ok: true, value: responsabilidade }
+    : { ok: false, value: null };
+};
+
 /** Utilizador tem ciclo ou curso de coordenação atribuído */
 const temEscopoCoordenacao = (user) => {
   if (!user) return false;
@@ -454,6 +463,8 @@ module.exports = {
   escoposDisciplinaSobrepostos,
   mediaTrimestre,
   normalizarDisciplinaNome,
+  RESPONSABILIDADES_PROFESSOR,
+  normalizarResponsabilidadeProfessor,
   temEscopoCoordenacao,
   escopoDoCoordenador,
   podeAcederNotas,

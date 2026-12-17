@@ -103,6 +103,8 @@ function freeDiskBytes(dir) {
 
 async function loadCatalog() {
   const db = require('../config/database');
+  const { ensureTurmaProfessorSchema } = require('../utils/ensureTurmaProfessorSchema');
+  await ensureTurmaProfessorSchema(db);
   const [rows] = await db.query(`
     SELECT t.id AS turma_id, t.nome AS turma_nome, t.ano_letivo, t.serie_classe,
       t.curso_id, c.nome AS curso_nome, t.turno, d.id AS disciplina_id,
@@ -114,6 +116,7 @@ async function loadCatalog() {
       AND (d.serie_min IS NULL OR t.serie_classe >= d.serie_min)
       AND (d.serie_max IS NULL OR t.serie_classe <= d.serie_max)
     LEFT JOIN turma_professores tp ON tp.turma_id = t.id AND tp.disciplina_id = d.id
+      AND tp.responsabilidade = 'titular'
     WHERE t.ativo = 1 ORDER BY t.id, d.id, tp.professor_id
   `);
   let configs = [];

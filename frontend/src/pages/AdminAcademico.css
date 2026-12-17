@@ -208,3 +208,17 @@
     margin: var(--space-3);
   }
 }
+
+
+.atribuicoes-docentes {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--borda);
+}
+
+.atribuicoes-docentes h4 {
+  margin: 0 0 var(--space-3);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  color: var(--castanho);
+}
