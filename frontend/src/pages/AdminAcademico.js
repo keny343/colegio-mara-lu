@@ -45,7 +45,9 @@ export default function AdminAcademico() {
   const [turmaEditModal, setTurmaEditModal] = useState(false);
   const [turmaEditSaving, setTurmaEditSaving] = useState(false);
 
-  const [atrib, setAtrib] = useState({ turma_id: '', disciplina_id: '', professor_id: '' });
+  const [atrib, setAtrib] = useState({ turma_id: '', disciplina_id: '', professor_id: '', responsabilidade: 'titular' });
+  const [atribuicoesTurma, setAtribuicoesTurma] = useState([]);
+  const [loadingAtribuicoes, setLoadingAtribuicoes] = useState(false);
   const [horarios, setHorarios] = useState([]);
   const [alunosModal, setAlunosModal] = useState({ turma: null, alunos: [] });
   const [matriculaModal, setMatriculaModal] = useState(null);
@@ -82,6 +84,11 @@ export default function AdminAcademico() {
       return cursoCompativel && Number.isInteger(serie) && serie >= min && serie <= max;
     });
   }, [disciplinas, turmaSelecionadaAtribuicao]);
+
+  const atribuicoesDisciplinaSelecionada = useMemo(
+    () => atribuicoesTurma.filter((item) => Number(item.disciplina_id) === Number(atrib.disciplina_id)),
+    [atribuicoesTurma, atrib.disciplina_id]
+  );
 
   const cursosUnicos = useMemo(() => {
     const map = new Map();
@@ -159,6 +166,27 @@ export default function AdminAcademico() {
       : '');
     setLoading(false);
   };
+
+  const carregarAtribuicoesTurma = async (turmaId) => {
+    if (!turmaId) {
+      setAtribuicoesTurma([]);
+      return;
+    }
+    setLoadingAtribuicoes(true);
+    try {
+      const response = await api.get(`/staff/turmas/${turmaId}/atribuicoes`);
+      setAtribuicoesTurma(response.data || []);
+    } catch (err) {
+      setAtribuicoesTurma([]);
+      setErro(err.response?.data?.message || 'Não foi possível carregar as atribuições desta turma.');
+    } finally {
+      setLoadingAtribuicoes(false);
+    }
+  };
+
+  useEffect(() => {
+    carregarAtribuicoesTurma(atrib.turma_id);
+  }, [atrib.turma_id]);
 
   useEffect(() => { loadAll(); }, []);
 
@@ -260,10 +288,11 @@ export default function AdminAcademico() {
         turma_id: Number(atrib.turma_id),
         disciplina_id: Number(atrib.disciplina_id),
         professor_id: Number(atrib.professor_id),
+        responsabilidade: atrib.responsabilidade,
       });
-      setAtrib({ turma_id: '', disciplina_id: '', professor_id: '' });
-      showToast('Professor atribuído com sucesso! O professor recebeu uma notificação.', 'success');
-      await loadAll();
+      setAtrib((current) => ({ ...current, professor_id: '' }));
+      showToast('Professor acrescentado à disciplina nesta turma. Foi enviada uma notificação.', 'success');
+      await carregarAtribuicoesTurma(atrib.turma_id);
     } catch (err) {
       const msg = err.response?.data?.message || 'Erro ao atribuir.';
       setErro(msg);
@@ -612,7 +641,7 @@ export default function AdminAcademico() {
           <h3 className="card-table-title atribuir-title">Atribuir professor</h3>
           <div className="form-row">
             <FormField label="Turma" htmlFor="aa-atrib-turma">
-              <Select id="aa-atrib-turma" value={atrib.turma_id} onChange={e => setAtrib({ ...atrib, turma_id: e.target.value, disciplina_id: '' })}>
+              <Select id="aa-atrib-turma" value={atrib.turma_id} onChange={e => setAtrib({ ...atrib, turma_id: e.target.value, disciplina_id: '', professor_id: '' })}>
                 <option value="">Selecionar...</option>
                 {turmas.map(t => <option key={t.id} value={t.id}>{t.nome} — {t.serie_classe}ª ({t.ano_letivo})</option>)}
               </Select>
@@ -639,6 +668,17 @@ export default function AdminAcademico() {
             </FormField>
           </div>
           <div className="form-row">
+            <FormField label="Responsabilidade" htmlFor="aa-atrib-responsabilidade">
+              <Select
+                id="aa-atrib-responsabilidade"
+                value={atrib.responsabilidade}
+                onChange={e => setAtrib({ ...atrib, responsabilidade: e.target.value })}
+              >
+                <option value="titular">Titular</option>
+                <option value="coadjuvante">Coadjuvante</option>
+                <option value="substituto">Substituto</option>
+              </Select>
+            </FormField>
             <FormField label="Professor" htmlFor="aa-atrib-prof">
               <Select id="aa-atrib-prof" value={atrib.professor_id} onChange={e => setAtrib({ ...atrib, professor_id: e.target.value })}>
                 <option value="">Selecionar...</option>
@@ -658,8 +698,44 @@ export default function AdminAcademico() {
             disabled={!turmaSelecionadaAtribuicao || !atrib.disciplina_id || !atrib.professor_id || disciplinasElegiveisAtribuicao.length === 0}
             onClick={salvarAtribuicao}
           >
-            {saving ? 'Salvando...' : 'Atribuir'}
+            {saving ? 'Salvando...' : 'Atribuir professor'}
           </Button>
+
+          {atrib.disciplina_id && (
+            <div className="atribuicoes-docentes">
+              <h4>Professores atribuídos a esta disciplina</h4>
+              {loadingAtribuicoes ? (
+                <p className="text-cinza">A carregar atribuições...</p>
+              ) : atribuicoesDisciplinaSelecionada.length === 0 ? (
+                <p className="text-cinza">Ainda não existem professores atribuídos a esta disciplina nesta turma.</p>
+              ) : (
+                <div className="table-container">
+                  <table className="table">
+                    <thead>
+                      <tr>
+                        <th>Professor</th>
+                        <th>Responsabilidade</th>
+                        <th>Estado</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {atribuicoesDisciplinaSelecionada.map((item) => (
+                        <tr key={item.atribuicao_id}>
+                          <td data-label="Professor">{item.professor_nome}</td>
+                          <td data-label="Responsabilidade">{{
+                            titular: 'Titular',
+                            coadjuvante: 'Coadjuvante',
+                            substituto: 'Substituto',
+                          }[item.responsabilidade] || item.responsabilidade}</td>
+                          <td data-label="Estado">{Number(item.professor_ativo) === 1 ? 'Activo' : 'Inactivo'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
