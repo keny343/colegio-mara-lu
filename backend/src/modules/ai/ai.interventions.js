@@ -57,6 +57,7 @@ function stableSnapshotPayload(trimestre, excludedTurmas, groups) {
       pending_students: group.pending_students,
       professor_count: group.professor_count,
       titular_count: group.titular_count,
+      substituto_count: group.substituto_count,
       professores: group.professores,
       professor_id: group.professor_id,
       assignment_status: group.assignment_status,
@@ -99,8 +100,17 @@ async function buildSnapshot(executor, quarterValue) {
        SUM(CASE WHEN COALESCE(e.has_term, 0) = 0 THEN 1 ELSE 0 END) AS term_pending,
        COALESCE(pa.professor_count, 0) AS professor_count,
        COALESCE(pa.titular_count, 0) AS titular_count,
-       CASE WHEN COALESCE(pa.titular_count, 0) = 1 THEN pa.titular_id ELSE NULL END AS professor_id,
-       CASE WHEN COALESCE(pa.titular_count, 0) = 1 THEN pa.titular_nome ELSE NULL END AS professor,
+       COALESCE(pa.substituto_count, 0) AS substituto_count,
+       CASE
+         WHEN COALESCE(pa.titular_count, 0) = 1 THEN pa.titular_id
+         WHEN COALESCE(pa.titular_count, 0) = 0 AND COALESCE(pa.substituto_count, 0) = 1 THEN pa.substituto_id
+         ELSE NULL
+       END AS professor_id,
+       CASE
+         WHEN COALESCE(pa.titular_count, 0) = 1 THEN pa.titular_nome
+         WHEN COALESCE(pa.titular_count, 0) = 0 AND COALESCE(pa.substituto_count, 0) = 1 THEN pa.substituto_nome
+         ELSE NULL
+       END AS professor,
        COALESCE(MAX(pa.professores), '') AS professores
      FROM matriculas m
      INNER JOIN alunos a ON a.id = m.aluno_id
@@ -130,6 +140,15 @@ async function buildSnapshot(executor, quarterValue) {
               MAX(CASE
                 WHEN COALESCE(tp.responsabilidade, 'titular') = 'titular' THEN u.nome
               END) AS titular_nome,
+              COUNT(DISTINCT CASE
+                WHEN tp.responsabilidade = 'substituto' THEN u.id
+              END) AS substituto_count,
+              MAX(CASE
+                WHEN tp.responsabilidade = 'substituto' THEN u.id
+              END) AS substituto_id,
+              MAX(CASE
+                WHEN tp.responsabilidade = 'substituto' THEN u.nome
+              END) AS substituto_nome,
               GROUP_CONCAT(
                 DISTINCT CONCAT(u.nome, ' (', COALESCE(tp.responsabilidade, 'titular'), ')')
                 ORDER BY u.nome SEPARATOR ', '
@@ -144,7 +163,8 @@ async function buildSnapshot(executor, quarterValue) {
        AND t.serie_classe BETWEEN 0 AND 13
        AND t.curso_id IS NOT NULL
      GROUP BY t.id, t.nome, t.serie_classe, c.nome, d.id, d.nome,
-              pa.professor_count, pa.titular_count, pa.titular_id, pa.titular_nome
+              pa.professor_count, pa.titular_count, pa.titular_id, pa.titular_nome,
+              pa.substituto_count, pa.substituto_id, pa.substituto_nome
      ORDER BY t.serie_classe, t.nome, d.nome`,
     [codes.partial, codes.term, codes.partial, codes.term]
   );
@@ -171,12 +191,15 @@ async function buildSnapshot(executor, quarterValue) {
   for (const row of rows) {
     const professorCount = Number(row.professor_count) || 0;
     const titularCount = Number(row.titular_count) || 0;
+    const substitutoCount = Number(row.substituto_count) || 0;
     const professorId = row.professor_id == null ? null : Number(row.professor_id);
-    const assignmentStatus = titularCount === 1 && professorId != null
+    const hasSingleTitular = titularCount === 1 && professorId != null;
+    const hasSingleSubstitute = titularCount === 0 && substitutoCount === 1 && professorId != null;
+    const assignmentStatus = hasSingleTitular || hasSingleSubstitute
       ? 'assigned'
       : professorCount === 0
         ? 'unassigned'
-        : titularCount === 0
+        : titularCount === 0 && substitutoCount === 0
           ? 'requires_review'
           : 'ambiguous';
 
@@ -191,6 +214,7 @@ async function buildSnapshot(executor, quarterValue) {
       trimestre,
       professor_count: professorCount,
       titular_count: titularCount,
+      substituto_count: substitutoCount,
       professores: row.professores || '',
       professor_id: assignmentStatus === 'assigned' ? professorId : null,
       professor: assignmentStatus === 'assigned' ? row.professor : null,
@@ -199,7 +223,9 @@ async function buildSnapshot(executor, quarterValue) {
         ? 'no_active_teacher'
         : assignmentStatus === 'requires_review'
           ? 'no_primary_teacher'
-          : assignmentStatus === 'ambiguous' ? 'multiple_primary_teachers' : null,
+          : assignmentStatus === 'ambiguous'
+          ? (titularCount > 1 ? 'multiple_primary_teachers' : 'multiple_substitutes')
+          : null,
     };
 
     const partialPending = Number(row.partial_pending) || 0;
