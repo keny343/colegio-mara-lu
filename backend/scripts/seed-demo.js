@@ -184,7 +184,7 @@ async function main() {
     );
     if (!rows.length) {
       await conn.query(
-        "INSERT INTO turma_professores (turma_id, disciplina_id, professor_id, responsabilidade) VALUES (?, ?, ?, 'titular')",
+        'INSERT INTO turma_professores (turma_id, disciplina_id, professor_id) VALUES (?, ?, ?)',
         [turmaId, disciplinaIds[nome], utilizadores.professor]
       );
     }
