@@ -53,6 +53,7 @@ Approval typically links the student into a **turma** via matrícula flows.
 - **Séries / classes** with vacancy counters (`vagas_total`, `vagas_disponiveis`)
 - **Turmas**, **disciplinas**, **horários**
 - **Notas** by period codes used in Angola secondary model (e.g. 1PP / 1PT …)
+- **Atribuições docentes** are per turma + disciplina + professor; multiple teachers can share a turma/discipline and each one is marked `titular`, `coadjuvante` or `substituto`. A unique key prevents repeating the same professor in the same turma/discipline.
 - **Faltas** + justifications with attachments
 
 ## Integrity & concurrency
@@ -71,3 +72,8 @@ Some update endpoints accept `updated_at` for optimistic checks and return **409
 Production MySQL (e.g. Aiven or host-managed) should have automated backups enabled outside this repo. Document restore runbooks in the hosting provider.
 
 Related: [ARCHITECTURE.md](./ARCHITECTURE.md), UML drafts in `docs/diagrama_er.puml`.
+
+
+### Teacher assignments
+
+`turma_professores` is a many-to-many assignment table. It intentionally does not enforce one teacher per class/discipline. The composite unique key is `(turma_id, disciplina_id, professor_id)`, so different teachers can share the same class/discipline while the same teacher cannot be duplicated there. Existing rows default to `titular`; new assignments can be `titular`, `coadjuvante` or `substituto`.
