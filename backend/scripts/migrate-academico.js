@@ -35,6 +35,7 @@ const statements = [
     turma_id INT NOT NULL,
     disciplina_id INT NOT NULL,
     professor_id INT NOT NULL,
+    responsabilidade ENUM('titular','coadjuvante','substituto') NOT NULL DEFAULT 'titular',
     FOREIGN KEY (turma_id) REFERENCES turmas(id) ON DELETE CASCADE,
     FOREIGN KEY (disciplina_id) REFERENCES disciplinas(id) ON DELETE CASCADE,
     FOREIGN KEY (professor_id) REFERENCES usuarios(id) ON DELETE CASCADE
@@ -113,6 +114,16 @@ const seedCursos = `
   try {
     for (const sql of statements) {
       await db.query(sql);
+    }
+    try {
+      await db.query(
+        `ALTER TABLE turma_professores
+         ADD COLUMN responsabilidade ENUM('titular','coadjuvante','substituto') NOT NULL DEFAULT 'titular'`
+      );
+    } catch (migrationError) {
+      if (migrationError.code !== 'ER_DUP_FIELDNAME' && migrationError.code !== 'ER_DUP_COLNAME') {
+        throw migrationError;
+      }
     }
     await db.query(seedCursos);
     console.log('OK: tabelas académicas verificadas/criadas; cursos iniciais garantidos.');
