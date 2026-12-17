@@ -103,6 +103,8 @@ function freeDiskBytes(dir) {
 
 async function loadCatalog() {
   const db = require('../config/database');
+  const { ensureTurmaProfessorSchema } = require('../utils/ensureTurmaProfessorSchema');
+  await ensureTurmaProfessorSchema(db);
   const [rows] = await db.query(`
     SELECT t.id AS turma_id, t.nome AS turma_nome, t.ano_letivo, t.serie_classe,
       t.curso_id, c.nome AS curso_nome, t.turno, d.id AS disciplina_id,
