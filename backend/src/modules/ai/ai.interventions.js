@@ -98,8 +98,9 @@ async function buildSnapshot(executor, quarterValue) {
        SUM(CASE WHEN COALESCE(e.has_partial, 0) = 0 THEN 1 ELSE 0 END) AS partial_pending,
        SUM(CASE WHEN COALESCE(e.has_term, 0) = 0 THEN 1 ELSE 0 END) AS term_pending,
        COALESCE(pa.professor_count, 0) AS professor_count,
-       CASE WHEN COALESCE(pa.professor_count, 0) = 1 THEN pa.professor_id ELSE NULL END AS professor_id,
-       CASE WHEN COALESCE(pa.professor_count, 0) = 1 THEN pa.professor_nome ELSE NULL END AS professor
+       COALESCE(pa.titular_count, 0) AS titular_count,
+       CASE WHEN COALESCE(pa.titular_count, 0) = 1 THEN pa.professor_id ELSE NULL END AS professor_id,
+       CASE WHEN COALESCE(pa.titular_count, 0) = 1 THEN pa.professor_nome ELSE NULL END AS professor
      FROM matriculas m
      INNER JOIN alunos a ON a.id = m.aluno_id
      INNER JOIN turmas t ON t.id = m.turma_id AND t.ativo = 1
@@ -132,7 +133,7 @@ async function buildSnapshot(executor, quarterValue) {
        AND t.serie_classe BETWEEN 0 AND 13
        AND t.curso_id IS NOT NULL
      GROUP BY t.id, t.nome, t.serie_classe, c.nome, d.id, d.nome,
-              pa.professor_count, pa.professor_id, pa.professor_nome
+              pa.professor_count, pa.titular_count, pa.professor_id, pa.professor_nome
      ORDER BY t.serie_classe, t.nome, d.nome`,
     [codes.partial, codes.term, codes.partial, codes.term]
   );
