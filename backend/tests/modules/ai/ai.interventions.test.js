@@ -11,20 +11,20 @@ function snapshotRows() {
       turma_id: 2, turma: '10.ª A', classe: 10, curso: 'Informática',
       disciplina_id: 7, disciplina: 'Matemática',
       partial_pending: 3, term_pending: 1,
-      professor_count: 2, titular_count: 1, professor_id: 12, professor: 'Professor A',
+      professor_count: 2, titular_count: 1, substituto_count: 0, professor_id: 12, professor: 'Professor A',
       professores: 'Professor A (titular), Professor B (coadjuvante)',
     },
     {
       turma_id: 3, turma: '10.ª B', classe: 10, curso: 'Informática',
       disciplina_id: 7, disciplina: 'Matemática',
       partial_pending: 2, term_pending: 0,
-      professor_count: 0, titular_count: 0, professor_id: null, professor: null, professores: '',
+      professor_count: 0, titular_count: 0, substituto_count: 0, professor_id: null, professor: null, professores: '',
     },
     {
       turma_id: 4, turma: '11.ª A', classe: 11, curso: 'Ciências',
       disciplina_id: 9, disciplina: 'Biologia',
       partial_pending: 1, term_pending: 1,
-      professor_count: 2, titular_count: 2, professor_id: null, professor: null,
+      professor_count: 2, titular_count: 2, substituto_count: 0, professor_id: null, professor: null,
       professores: 'Professor C (titular), Professor D (titular)',
     },
   ];
@@ -91,7 +91,7 @@ describe('AI intervention plans', () => {
       turma_id: 5, turma: '12.ª A', classe: 12, curso: 'Informática',
       disciplina_id: 7, disciplina: 'Matemática',
       partial_pending: 1, term_pending: 0,
-      professor_count: 1, titular_count: 0, professor_id: null, professor: null,
+      professor_count: 1, titular_count: 0, substituto_count: 0, professor_id: null, professor: null,
       professores: 'Professor B (coadjuvante)',
     }];
     const snapshot = await buildSnapshot(snapshotExecutor(rows, 0), 1);
@@ -99,6 +99,23 @@ describe('AI intervention plans', () => {
       assignment_status: 'requires_review',
       review_reason: 'no_primary_teacher',
       professor_id: null,
+    });
+  });
+
+  test('usa o único substituto como responsável quando não existe titular activo', async () => {
+    const rows = [{
+      turma_id: 6, turma: '12.ª B', classe: 12, curso: 'Informática',
+      disciplina_id: 7, disciplina: 'Matemática',
+      partial_pending: 1, term_pending: 0,
+      professor_count: 1, titular_count: 0, substituto_count: 1,
+      professor_id: 18, professor: 'Professor Substituto',
+      professores: 'Professor Substituto (substituto)',
+    }];
+    const snapshot = await buildSnapshot(snapshotExecutor(rows, 0), 1);
+    expect(snapshot.groups[0]).toMatchObject({
+      assignment_status: 'assigned',
+      professor_id: 18,
+      professor: 'Professor Substituto',
     });
   });
 
