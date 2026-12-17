@@ -71,7 +71,7 @@ describe('AI intervention plans', () => {
     expect(snapshot.groups.find((group) => group.turma_id === 3))
       .toMatchObject({ assignment_status: 'unassigned', professor_id: null });
     expect(snapshot.groups.find((group) => group.turma_id === 4))
-      .toMatchObject({ assignment_status: 'ambiguous', review_reason: 'multiple_active_teachers' });
+      .toMatchObject({ assignment_status: 'ambiguous', review_reason: 'multiple_primary_teachers' });
     expect(snapshot.limitations.some((item) => item.includes('não cria nem altera notas'))).toBe(true);
     expect(executor.query).toHaveBeenCalledTimes(2);
     expect(executor.query.mock.calls[0][1]).toEqual(['1PP', '1PT', '1PP', '1PT']);
