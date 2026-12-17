@@ -434,14 +434,47 @@ const criarTurma = async (req, res) => {
   }
 };
 
+// ===== ATRIBUIÇÕES DOCENTES (admin ou coordenador no âmbito) =====
+const listarAtribuicoesProfessores = async (req, res) => {
+  try {
+    const [rows] = await db.query(
+      `SELECT tp.id, tp.turma_id, t.nome AS turma_nome, t.serie_classe,
+              t.ano_letivo, t.curso_id, c.nome AS curso_nome,
+              tp.disciplina_id, d.nome AS disciplina_nome,
+              tp.professor_id, u.nome AS professor_nome, u.email AS professor_email,
+              u.ativo AS professor_ativo,
+              COALESCE(tp.responsabilidade, 'titular') AS responsabilidade
+       FROM turma_professores tp
+       INNER JOIN turmas t ON t.id = tp.turma_id AND t.ativo = 1
+       INNER JOIN disciplinas d ON d.id = tp.disciplina_id
+       INNER JOIN usuarios u ON u.id = tp.professor_id AND u.role = 'professor'
+       LEFT JOIN cursos c ON c.id = t.curso_id
+       ORDER BY t.ano_letivo DESC, t.serie_classe, t.nome, d.nome, responsabilidade, u.nome`
+    );
+    const visiveis = req.user.role === 'admin'
+      ? rows
+      : rows.filter((row) => coordenadorPodeGerirTurma(req.user, row));
+    return res.json(visiveis);
+  } catch (err) {
+    return handleDb(res, err);
+  }
+};
+
 // ===== ATRIBUIR PROFESSOR (admin ou coordenador no âmbito) =====
 const atribuirProfessor = async (req, res) => {
   try {
     const turmaId = Number(req.body.turma_id);
     const disciplinaId = Number(req.body.disciplina_id);
     const professorId = Number(req.body.professor_id);
+    const responsabilidade = String(req.body.responsabilidade || 'titular').trim().toLowerCase();
+    const responsabilidadesValidas = ['titular', 'coadjuvante', 'substituto'];
     if (![turmaId, disciplinaId, professorId].every((id) => Number.isInteger(id) && id > 0)) {
       return res.status(400).json({ message: 'Turma, disciplina e professor são obrigatórios e devem ser válidos.' });
+    }
+    if (!responsabilidadesValidas.includes(responsabilidade)) {
+      return res.status(400).json({
+        message: 'Responsabilidade inválida. Seleccione titular, coadjuvante ou substituto.',
+      });
     }
 
     const [[turma]] = await db.query(
@@ -496,24 +529,44 @@ const atribuirProfessor = async (req, res) => {
       });
     }
 
-    const [jaExiste] = await db.query(
-      'SELECT id, professor_id FROM turma_professores WHERE turma_id = ? AND disciplina_id = ? LIMIT 1',
-      [turmaId, disciplinaId]
+    const [[atribuicaoDuplicada]] = await db.query(
+      `SELECT id FROM turma_professores
+       WHERE turma_id = ? AND disciplina_id = ? AND professor_id = ?
+       LIMIT 1`,
+      [turmaId, disciplinaId, professorId]
     );
-    if (jaExiste.length > 0) {
-      if (String(jaExiste[0].professor_id) === String(professorId)) {
-        return res.status(409).json({ message: 'Este professor já está atribuído a esta disciplina nesta turma.' });
-      }
-      await db.query(
-        'UPDATE turma_professores SET professor_id = ? WHERE turma_id = ? AND disciplina_id = ?',
-        [professorId, turmaId, disciplinaId]
-      );
-    } else {
-      await db.query(
-        'INSERT INTO turma_professores (turma_id, disciplina_id, professor_id) VALUES (?,?,?)',
-        [turmaId, disciplinaId, professorId]
-      );
+    if (atribuicaoDuplicada) {
+      return res.status(409).json({
+        message: 'Este professor já está atribuído a esta disciplina nesta turma.',
+      });
     }
+
+    if (responsabilidade === 'titular') {
+      const [[titularExistente]] = await db.query(
+        `SELECT tp.id, u.nome AS professor_nome
+         FROM turma_professores tp
+         INNER JOIN usuarios u ON u.id = tp.professor_id
+         WHERE tp.turma_id = ? AND tp.disciplina_id = ?
+           AND COALESCE(tp.responsabilidade, 'titular') = 'titular'
+           AND u.role = 'professor' AND u.ativo = 1
+         LIMIT 1`,
+        [turmaId, disciplinaId]
+      );
+      if (titularExistente) {
+        return res.status(409).json({
+          code: 'TITULAR_JA_ATRIBUIDO',
+          message: `A disciplina nesta turma já tem um professor titular (${titularExistente.professor_nome}). Para adicionar outro professor, seleccione coadjuvante ou substituto.`,
+        });
+      }
+    }
+
+    // Uma nova atribuição é sempre inserida; nunca substitui um professor existente.
+    await db.query(
+      `INSERT INTO turma_professores
+       (turma_id, disciplina_id, professor_id, responsabilidade)
+       VALUES (?, ?, ?, ?)`,
+      [turmaId, disciplinaId, professorId, responsabilidade]
+    );
 
     try {
       await db.query(
@@ -521,7 +574,7 @@ const atribuirProfessor = async (req, res) => {
         [
           professorId,
           'Nova atribuição',
-          `Foi-lhe atribuída a disciplina "${disciplina.nome}" na turma ${turma.nome} (${turma.serie_classe}ª classe).`,
+          `Foi-lhe atribuída a disciplina "${disciplina.nome}" na turma ${turma.nome} (${turma.serie_classe}ª classe), como ${responsabilidade}.`,
           'atribuicao',
         ]
       );
@@ -539,7 +592,8 @@ const minhasDisciplinas = async (req, res) => {
     const [rows] = await db.query(
       `SELECT tp.id as atribuicao_id, t.id as turma_id, t.nome as turma_nome, t.ano_letivo, t.serie_classe,
               c.nome as curso_nome,
-              d.id as disciplina_id, d.nome as disciplina_nome
+              d.id as disciplina_id, d.nome as disciplina_nome,
+              COALESCE(tp.responsabilidade, 'titular') AS responsabilidade
        FROM turma_professores tp
        JOIN turmas t ON tp.turma_id = t.id
        LEFT JOIN cursos c ON t.curso_id = c.id
@@ -1497,7 +1551,7 @@ module.exports = {
   listarCursos, criarCurso, atualizarCurso, removerCurso,
   listarDisciplinas, criarDisciplina, atualizarDisciplina,
   listarTurmas, criarTurma, atualizarTurma,
-  atribuirProfessor,
+  atribuirProfessor, listarAtribuicoesProfessores,
   minhasDisciplinas, listarDisciplinasDaTurma,
   alunosDaTurma, lancarNota, lancarFalta,
   listarTodosHorarios, listarHorariosTurma, criarHorario, removerHorario,
