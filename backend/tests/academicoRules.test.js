@@ -119,6 +119,17 @@ describe('curriculum and teacher assignment compatibility', () => {
     });
   });
 
+  test('a compatibilidade também reconhece a lista de classes devolvida pela API', () => {
+    expect(verificarCompatibilidadeDisciplinaTurma(
+      { curso_id: null, serie_min: 3, serie_max: 9, classes_csv: '3,9' },
+      { curso_id: 1, serie_classe: 9 }
+    ).ok).toBe(true);
+    expect(verificarCompatibilidadeDisciplinaTurma(
+      { curso_id: null, serie_min: 3, serie_max: 9, classes_csv: '3,9' },
+      { curso_id: 1, serie_classe: 6 }
+    ).ok).toBe(false);
+  });
+
   test('disciplinas homónimas só colidem quando partilham uma classe explícita', () => {
     expect(escoposDisciplinaSobrepostos(
       { curso_id: 2, serie_min: 3, serie_max: 9, classes: [3, 9] },
