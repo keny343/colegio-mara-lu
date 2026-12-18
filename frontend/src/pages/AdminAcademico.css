@@ -208,3 +208,35 @@
     margin: var(--space-3);
   }
 }
+
+
+/* Classes explícitas da disciplina e selecção de turmas por classe */
+.disc-classes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px 14px;
+  padding: 12px;
+  border: 1px solid var(--border, #dbe1e8);
+  border-radius: 10px;
+  background: var(--surface, #fff);
+}
+.atrib-turmas {
+  margin: 18px 0;
+  padding: 16px;
+  border: 1px solid var(--border, #dbe1e8);
+  border-radius: 10px;
+}
+.atrib-turmas h4 { margin: 0 0 8px; }
+.atrib-classe-grupo { margin-top: 14px; }
+.atrib-turmas-lista {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 9px 16px;
+  margin-top: 8px;
+}
+.atrib-turmas-lista .check-label,
+.disc-classes-grid .check-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
