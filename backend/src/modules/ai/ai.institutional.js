@@ -44,7 +44,9 @@ async function getInstitutionalContext() {
     ),
     querySafely(
       'Disciplinas activas',
-      `SELECT d.nome, c.nome AS curso_nome, d.serie_min, d.serie_max, d.disciplina_chave
+      `SELECT d.nome, c.nome AS curso_nome, d.serie_min, d.serie_max, d.disciplina_chave,
+              (SELECT GROUP_CONCAT(dc.serie_classe ORDER BY dc.serie_classe SEPARATOR ',')
+                 FROM disciplina_classes dc WHERE dc.disciplina_id = d.id) AS classes_csv
        FROM disciplinas d
        LEFT JOIN cursos c ON c.id = d.curso_id
        WHERE d.ativo = 1
@@ -70,9 +72,11 @@ async function getInstitutionalContext() {
   const subjectText = formatRows(
     subjects.rows,
     (row) => {
-      const range = row.serie_min != null || row.serie_max != null
-        ? ` (classes ${row.serie_min ?? 'não definida'}–${row.serie_max ?? 'não definida'})`
-        : '';
+      const classes = row.classes_csv
+        ? ` (classes ${String(row.classes_csv).split(',').map((n) => Number(n) === 0 ? 'Pré' : n).join(', ')})`
+        : (row.serie_min != null || row.serie_max != null
+          ? ` (classes ${row.serie_min ?? 'não definida'}–${row.serie_max ?? 'não definida'})`
+          : '');
       const course = row.curso_nome ? ` — curso: ${row.curso_nome}` : '';
       const key = Number(row.disciplina_chave) === 1 ? ' [disciplina-chave]' : '';
       return `- ${row.nome}${course}${range}${key}`;
