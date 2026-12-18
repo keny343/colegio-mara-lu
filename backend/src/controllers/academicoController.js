@@ -100,7 +100,9 @@ const listarDisciplinas = async (req, res) => {
   try {
     await ensureDisciplinaChaveSchema();
     const [rows] = await db.query(
-      `SELECT d.*, c.nome as curso_nome
+      `SELECT d.*, c.nome as curso_nome,
+              (SELECT GROUP_CONCAT(dc.serie_classe ORDER BY dc.serie_classe SEPARATOR ',')
+                 FROM disciplina_classes dc WHERE dc.disciplina_id = d.id) AS classes_csv
        FROM disciplinas d
        LEFT JOIN cursos c ON d.curso_id = c.id
        WHERE d.ativo = 1
@@ -111,33 +113,38 @@ const listarDisciplinas = async (req, res) => {
 };
 
 const criarDisciplina = async (req, res) => {
+  let connection;
   try {
     await ensureDisciplinaChaveSchema();
-    const { nome, curso_id, serie_min, serie_max, disciplina_chave } = req.body;
+    const { nome, curso_id, serie_min, serie_max, classes, disciplina_chave } = req.body;
     if (!nome || !String(nome).trim()) {
       return res.status(400).json({ message: 'Nome da disciplina é obrigatório.' });
     }
 
     const cursoId = curso_id == null || curso_id === '' ? null : Number(curso_id);
-    const serieMin = serie_min == null || serie_min === '' ? null : Number(serie_min);
-    const serieMax = serie_max == null || serie_max === '' ? null : Number(serie_max);
-
     if (cursoId != null && (!Number.isInteger(cursoId) || cursoId <= 0)) {
       return res.status(400).json({ message: 'Seleccione um curso válido.' });
     }
-    if (serieMin != null && (!Number.isInteger(serieMin) || serieMin < 0 || serieMin > 13)) {
-      return res.status(400).json({ message: 'A classe mínima deve estar entre 0 e 13.' });
-    }
-    if (serieMax != null && (!Number.isInteger(serieMax) || serieMax < 0 || serieMax > 13)) {
-      return res.status(400).json({ message: 'A classe máxima deve estar entre 0 e 13.' });
+
+    let classesSelecionadas;
+    if (Array.isArray(classes)) {
+      classesSelecionadas = [...new Set(classes.map(Number))].sort((a, b) => a - b);
+      if (!classesSelecionadas.length ||
+          classesSelecionadas.some((classe) => !Number.isInteger(classe) || classe < 0 || classe > 13)) {
+        return res.status(400).json({ message: 'Seleccione pelo menos uma classe válida (0 a 13).' });
+      }
+    } else {
+      const min = serie_min == null || serie_min === '' ? 0 : Number(serie_min);
+      const max = serie_max == null || serie_max === '' ? 13 : Number(serie_max);
+      if (![min, max].every(Number.isInteger) || min < 0 || max > 13 || min > max) {
+        return res.status(400).json({ message: 'Intervalo de classes inválido.' });
+      }
+      classesSelecionadas = Array.from({ length: max - min + 1 }, (_, i) => min + i);
     }
 
-    const escopoNovo = { curso_id: cursoId, serie_min: serieMin, serie_max: serieMax };
-    const minAplicavel = serieMin == null ? 0 : serieMin;
-    const maxAplicavel = serieMax == null ? 13 : serieMax;
-    if (minAplicavel > maxAplicavel) {
-      return res.status(400).json({ message: 'A classe mínima não pode ser superior à classe máxima.' });
-    }
+    const serieMin = Math.min(...classesSelecionadas);
+    const serieMax = Math.max(...classesSelecionadas);
+    const escopoNovo = { curso_id: cursoId, serie_min: serieMin, serie_max: serieMax, classes: classesSelecionadas };
 
     let cursoNome = null;
     if (cursoId != null) {
@@ -149,20 +156,20 @@ const criarDisciplina = async (req, res) => {
       cursoNome = curso.nome;
     }
 
-    if (req.user.role !== 'admin') {
-      const discCtx = { serie_min: serieMin, serie_max: serieMax };
-      if (!disciplinaNoAmbitoCoordenador(req.user, discCtx, cursoNome)) {
-        return res.status(403).json({
-          message: 'Só pode criar disciplinas para classes/cursos do seu âmbito de coordenação.',
-        });
-      }
+    if (req.user.role !== 'admin' &&
+        !disciplinaNoAmbitoCoordenador(req.user, { ...escopoNovo }, cursoNome)) {
+      return res.status(403).json({
+        message: 'Só pode criar disciplinas para classes/cursos do seu âmbito de coordenação.',
+      });
     }
 
     const nomeNormalizado = normalizarDisciplinaNome(nome);
     const [candidatasDuplicadas] = await db.query(
-      `SELECT id, nome, curso_id, serie_min, serie_max
-       FROM disciplinas
-       WHERE ativo = 1 AND LOWER(TRIM(nome)) = LOWER(TRIM(?))`,
+      `SELECT d.id, d.nome, d.curso_id, d.serie_min, d.serie_max,
+              (SELECT GROUP_CONCAT(dc.serie_classe ORDER BY dc.serie_classe SEPARATOR ',')
+                 FROM disciplina_classes dc WHERE dc.disciplina_id = d.id) AS classes_csv
+       FROM disciplinas d
+       WHERE d.ativo = 1 AND LOWER(TRIM(d.nome)) = LOWER(TRIM(?))`,
       [String(nome).trim()]
     );
     const duplicada = candidatasDuplicadas.find((d) =>
@@ -171,17 +178,30 @@ const criarDisciplina = async (req, res) => {
     );
     if (duplicada) {
       return res.status(409).json({
-        message: `Já existe uma disciplina com o nome "${duplicada.nome}" num curso/classe com âmbito sobreposto. Disciplinas com o mesmo nome podem existir em cursos diferentes quando os seus âmbitos não se cruzam.`,
+        message: `Já existe uma disciplina com o nome "${duplicada.nome}" num curso/classe com âmbito sobreposto.`,
       });
     }
 
-    const [r] = await db.query(
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+    const [r] = await connection.query(
       'INSERT INTO disciplinas (nome, curso_id, serie_min, serie_max, disciplina_chave) VALUES (?,?,?,?,?)',
       [String(nome).trim(), cursoId, serieMin, serieMax, disciplina_chave ? 1 : 0]
     );
-    return res.status(201).json({ id: r.insertId, message: 'Disciplina criada.' });
+    const values = classesSelecionadas.map((classe) => [r.insertId, classe]);
+    await connection.query(
+      'INSERT INTO disciplina_classes (disciplina_id, serie_classe) VALUES ?',
+      [values]
+    );
+    await connection.commit();
+    return res.status(201).json({ id: r.insertId, classes: classesSelecionadas, message: 'Disciplina criada.' });
   } catch (err) {
+    if (connection) {
+      try { await connection.rollback(); } catch (_) {}
+    }
     return handleDb(res, err);
+  } finally {
+    if (connection) connection.release();
   }
 };
 
