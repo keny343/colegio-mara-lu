@@ -159,6 +159,11 @@ async function main() {
       );
       disciplinaIds[nome] = r.insertId;
     }
+    await conn.query(
+      `INSERT IGNORE INTO disciplina_classes (disciplina_id, serie_classe)
+       VALUES ${[10, 11, 12, 13].map(() => '(?, ?)').join(', ')}`,
+      [10, 11, 12, 13].flatMap((classe) => [disciplinaIds[nome], classe])
+    );
   }
   resumo.push(`disciplinas: ${DISCIPLINAS.join(', ')}`);
 
