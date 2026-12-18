@@ -572,6 +572,9 @@ const atribuirProfessor = async (req, res) => {
     if (connection) {
       try { await connection.rollback(); } catch (_) {}
     }
+    if (err.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ message: 'Esta atribuição já existe para este professor, disciplina e turma.' });
+    }
     return handleDb(res, err);
   } finally {
     if (connection) connection.release();
