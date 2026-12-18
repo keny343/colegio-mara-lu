@@ -1,13 +1,15 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { ClipboardList, Save, RefreshCw, CheckCircle } from 'lucide-react';
+import { ClipboardList, Save, RefreshCw, CheckCircle, Search } from 'lucide-react';
 import api from '../services/api';
 import { podeAcederNotas, podeEditarNotas, isProfessor } from '../utils/roles';
 import { TRIMESTRES, mediaTrimestre, mediaAnual } from '../utils/notasPeriodos';
 import Toast, { useToast } from '../components/Toast.js';
-import { Button, EmptyState, FormField, Modal, Select, LoadingState } from '../components/ui';
+import { Button, EmptyState, FormField, Modal, Select, LoadingState, Input } from '../components/ui';
 import RelatorioNotasBotoes from '../components/RelatorioNotasBotoes';
 import './CoordenadorNotas.css';
+
+const normalizarNomeAluno = (valor) => String(valor || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLocaleLowerCase('pt-AO');
 
 function StatusPill({ status, fallback }) {
   const tones = {
@@ -50,6 +52,7 @@ export default function CoordenadorNotas({ modoProfessor = false }) {
   const [loadingDiscTurma, setLoadingDiscTurma] = useState(false);
   const [trimestreSelecionado, setTrimestreSelecionado] = useState('1');
   const [alunos, setAlunos] = useState([]);
+  const [buscaAluno, setBuscaAluno] = useState('');
   const [limites, setLimites] = useState({ min: 0, max: 20 });
   const [serieClasse, setSerieClasse] = useState(null);
   const [podeAlterarCoord, setPodeAlterarCoord] = useState(false);
@@ -241,6 +244,8 @@ export default function CoordenadorNotas({ modoProfessor = false }) {
   }, [turmaId, professor, user, atribuicoes, baseNotas]);
 
   const disciplinasDaTurma = disciplinas;
+  const alunosFiltrados = alunos.filter(a => !buscaAluno.trim() || normalizarNomeAluno(a.aluno_nome).includes(normalizarNomeAluno(buscaAluno)));
+  const pautaAlunosFiltrados = (pauta?.alunos || []).filter(a => !buscaAluno.trim() || normalizarNomeAluno(a.aluno_nome).includes(normalizarNomeAluno(buscaAluno)));
   const disciplinaSel = disciplinasDaTurma.find((d) => String(d.id) === String(disciplinaId));
 
   const carregarNotas = useCallback(async () => {
@@ -432,6 +437,24 @@ export default function CoordenadorNotas({ modoProfessor = false }) {
         )}
       </div>
 
+      {turmaId && disciplinaId && alunos.length > 0 && (
+        <div className="card notas-pesquisa-card">
+          <FormField label="Pesquisar aluno" htmlFor="notas-busca-aluno" className="notas-pesquisa-field">
+            <div className="notas-pesquisa-wrap">
+              <Search size={17} aria-hidden="true" />
+              <Input
+                id="notas-busca-aluno"
+                type="search"
+                value={buscaAluno}
+                onChange={e => setBuscaAluno(e.target.value)}
+                placeholder="Escreva o nome do aluno..."
+              />
+            </div>
+          </FormField>
+          <p className="notas-pesquisa-contagem">{alunosFiltrados.length} de {alunos.length} aluno(s)</p>
+        </div>
+      )}
+
       {turmaId && (
         <div className="card pauta-card">
           <RelatorioNotasBotoes
@@ -459,7 +482,7 @@ export default function CoordenadorNotas({ modoProfessor = false }) {
                 </tr>
               </thead>
               <tbody>
-                {pauta.alunos.map((a) => {
+                {pautaAlunosFiltrados.map((a) => {
                   const badges = {
                     aprovado: 'Aprovado',
                     aprovado_apos_recurso: 'Aprovado (recurso)',
@@ -578,7 +601,7 @@ export default function CoordenadorNotas({ modoProfessor = false }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {alunos.map((a) => {
+                  {alunosFiltrados.map((a) => {
                     const periodosAluno = form[a.matricula_id] || {};
                     const mediaTri = mediaTrimestre(periodosAluno, trim.parcial, trim.trimestral);
                     const celulas = [
@@ -639,7 +662,7 @@ export default function CoordenadorNotas({ modoProfessor = false }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {alunos.map((a) => (
+                  {alunosFiltrados.map((a) => (
                     <tr key={a.matricula_id}>
                       <td data-label="Aluno">{a.aluno_nome}</td>
                       <td className="td-center td-media" data-label="Média anual">{mediaAluno(a.matricula_id) ?? '—'}</td>
@@ -670,7 +693,7 @@ export default function CoordenadorNotas({ modoProfessor = false }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {alunos.map((a) => {
+                    {alunosFiltrados.map((a) => {
                       const av = a.avaliacao || {};
                       const statusBadges = {
                         aprovado: 'Aprovado',
