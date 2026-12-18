@@ -20,6 +20,16 @@ const statements = [
     ativo TINYINT(1) DEFAULT 1,
     FOREIGN KEY (curso_id) REFERENCES cursos(id) ON DELETE SET NULL
   )`,
+  `CREATE TABLE IF NOT EXISTS disciplina_classes (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    disciplina_id INT NOT NULL,
+    serie_classe INT NOT NULL,
+    criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_disciplina_classes_disciplina
+      FOREIGN KEY (disciplina_id) REFERENCES disciplinas(id) ON DELETE CASCADE,
+    CONSTRAINT uq_disciplina_classe UNIQUE (disciplina_id, serie_classe),
+    INDEX idx_disciplina_classes_serie (serie_classe)
+  ) ENGINE=InnoDB`,
   `CREATE TABLE IF NOT EXISTS turmas (
     id INT AUTO_INCREMENT PRIMARY KEY,
     nome VARCHAR(100) NOT NULL,
@@ -114,6 +124,15 @@ const seedCursos = `
     for (const sql of statements) {
       await db.query(sql);
     }
+    const classes = Array.from({ length: 14 }, (_, classe) => `SELECT ${classe} AS serie_classe`).join(' UNION ALL ');
+    await db.query(`
+      INSERT IGNORE INTO disciplina_classes (disciplina_id, serie_classe)
+      SELECT d.id, classes.serie_classe
+      FROM disciplinas d
+      CROSS JOIN (${classes}) AS classes
+      WHERE classes.serie_classe >= COALESCE(d.serie_min, 0)
+        AND classes.serie_classe <= COALESCE(d.serie_max, 13)
+    `);
     await db.query(seedCursos);
     console.log('OK: tabelas académicas verificadas/criadas; cursos iniciais garantidos.');
     process.exit(0);
