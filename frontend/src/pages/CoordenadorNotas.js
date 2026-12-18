@@ -9,7 +9,7 @@ import { Button, EmptyState, FormField, Modal, Select, LoadingState, Input } fro
 import RelatorioNotasBotoes from '../components/RelatorioNotasBotoes';
 import './CoordenadorNotas.css';
 
-const normalizarNomeAluno = (valor) => String(valor || '').normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').toLocaleLowerCase('pt-AO');
+const normalizarNomeAluno = (valor) => String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-AO');
 
 function StatusPill({ status, fallback }) {
   const tones = {
@@ -397,7 +397,7 @@ export default function CoordenadorNotas({ modoProfessor = false }) {
       <div className="card filtro-card">
         <div className="form-row">
           <FormField label="Turma *" htmlFor="cn-turma">
-            <Select id="cn-turma" value={turmaId} onChange={e => { setTurmaId(e.target.value); setDisciplinaId(''); }}>
+            <Select id="cn-turma" value={turmaId} onChange={e => { setTurmaId(e.target.value); setDisciplinaId(''); setBuscaAluno(''); }}>
               <option value="">Selecionar turma...</option>
               {turmas.map(t => (
                 <option key={t.id} value={t.id}>{t.nome} — {t.serie_classe}ª{t.curso_nome ? ` · ${t.curso_nome}` : ''} ({t.ano_letivo})</option>
@@ -408,7 +408,7 @@ export default function CoordenadorNotas({ modoProfessor = false }) {
             <Select
               id="cn-disciplina"
               value={disciplinaId}
-              onChange={e => setDisciplinaId(e.target.value)}
+              onChange={e => { setDisciplinaId(e.target.value); setBuscaAluno(''); }}
               disabled={!turmaId || loadingDiscTurma}
             >
               <option value="">
@@ -453,6 +453,9 @@ export default function CoordenadorNotas({ modoProfessor = false }) {
           </FormField>
           <p className="notas-pesquisa-contagem">{alunosFiltrados.length} de {alunos.length} aluno(s)</p>
         </div>
+      )}
+      {turmaId && disciplinaId && buscaAluno.trim() && alunosFiltrados.length === 0 && (
+        <p className="notas-sem-resultados">Nenhum aluno corresponde à pesquisa.</p>
       )}
 
       {turmaId && (
