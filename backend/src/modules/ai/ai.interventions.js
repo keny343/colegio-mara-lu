@@ -147,7 +147,8 @@ async function buildSnapshot(executor, quarterValue) {
          OR NOT EXISTS (
            SELECT 1 FROM disciplinas d
            WHERE d.ativo = 1
-             AND t.serie_classe BETWEEN COALESCE(d.serie_min, 0) AND COALESCE(d.serie_max, 13)
+             AND (NOT EXISTS (SELECT 1 FROM disciplina_classes dc0 WHERE dc0.disciplina_id = d.id)
+                  OR EXISTS (SELECT 1 FROM disciplina_classes dc WHERE dc.disciplina_id = d.id AND dc.serie_classe = t.serie_classe))
              AND (d.curso_id = t.curso_id OR d.curso_id IS NULL)
          )
        )`
