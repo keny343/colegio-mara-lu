@@ -8,6 +8,8 @@ import { normalizeSeriesName } from '../utils/serieName';
 import { Badge, Button, EmptyState, ErrorState, FormField, Input, LoadingState, Modal, Select } from '../components/ui';
 import './AdminPages.css';
 
+const normalizarPesquisa = (valor) => String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-AO');
+
 // ===== USUÁRIOS =====
 export function AdminUsuarios() {
   const { user } = useAuth();
