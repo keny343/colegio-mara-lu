@@ -350,3 +350,9 @@
   font-size: var(--text-xs);
   white-space: nowrap;
 }
+
+.notas-sem-resultados {
+  margin: 0 0 var(--space-4);
+  color: var(--cinza);
+  font-size: var(--text-sm);
+}
