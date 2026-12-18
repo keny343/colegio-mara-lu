@@ -6,6 +6,7 @@ DROP TABLE IF EXISTS materiais;
 DROP TABLE IF EXISTS faltas;
 DROP TABLE IF EXISTS notas;
 DROP TABLE IF EXISTS matriculas;
+DROP TABLE IF EXISTS disciplina_classes;
 DROP TABLE IF EXISTS turma_professores;
 DROP TABLE IF EXISTS turmas;
 DROP TABLE IF EXISTS disciplinas;
@@ -122,6 +123,17 @@ CREATE TABLE disciplinas (
   serie_max INT,
   ativo TINYINT(1) DEFAULT 1,
   FOREIGN KEY (curso_id) REFERENCES cursos(id) ON DELETE SET NULL
+);
+
+CREATE TABLE disciplina_classes (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  disciplina_id INT NOT NULL,
+  serie_classe INT NOT NULL,
+  criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_disciplina_classes_disciplina
+    FOREIGN KEY (disciplina_id) REFERENCES disciplinas(id) ON DELETE CASCADE,
+  CONSTRAINT uq_disciplina_classe UNIQUE (disciplina_id, serie_classe),
+  INDEX idx_disciplina_classes_serie (serie_classe)
 );
 
 CREATE TABLE turmas (
