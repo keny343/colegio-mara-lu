@@ -118,6 +118,17 @@ CREATE TABLE disciplinas (
   FOREIGN KEY (curso_id) REFERENCES cursos(id) ON DELETE SET NULL
 );
 
+CREATE TABLE disciplina_classes (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  disciplina_id INT NOT NULL,
+  serie_classe INT NOT NULL,
+  criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_disciplina_classes_disciplina
+    FOREIGN KEY (disciplina_id) REFERENCES disciplinas(id) ON DELETE CASCADE,
+  CONSTRAINT uq_disciplina_classe UNIQUE (disciplina_id, serie_classe),
+  INDEX idx_disciplina_classes_serie (serie_classe)
+);
+
 CREATE TABLE turmas (
   id INT AUTO_INCREMENT PRIMARY KEY,
   nome VARCHAR(100) NOT NULL,
@@ -134,6 +145,7 @@ CREATE TABLE turma_professores (
   turma_id INT NOT NULL,
   disciplina_id INT NOT NULL,
   professor_id INT NOT NULL,
+  CONSTRAINT uq_turma_disciplina_professor UNIQUE (turma_id, disciplina_id, professor_id),
   FOREIGN KEY (turma_id) REFERENCES turmas(id) ON DELETE CASCADE,
   FOREIGN KEY (disciplina_id) REFERENCES disciplinas(id) ON DELETE CASCADE,
   FOREIGN KEY (professor_id) REFERENCES usuarios(id) ON DELETE CASCADE

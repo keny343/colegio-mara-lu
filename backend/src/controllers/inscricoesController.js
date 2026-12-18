@@ -82,18 +82,29 @@ const cancelarInscricao = async (req, res) => {
 
 // Listar todas as inscrições
 const listarTodas = async (req, res) => {
-  const { status, ano_letivo, page = 1, limit = 20 } = req.query;
-  const offset = (page - 1) * limit;
+  const { status, ano_letivo, busca = '', page = 1, limit = 20 } = req.query;
+  const pageNumber = Math.max(1, parseInt(page, 10) || 1);
+  const pageSize = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
+  const offset = (pageNumber - 1) * pageSize;
   let where = '1=1';
   const params = [];
+  let scopeWhere = '1=1';
+  const scopeParams = [];
 
-  if (status)     { where += ' AND i.status = ?';     params.push(status); }
-  if (ano_letivo) { where += ' AND i.ano_letivo = ?';  params.push(ano_letivo); }
+  if (status) { where += ' AND i.status = ?'; params.push(status); }
+  if (ano_letivo) { where += ' AND CAST(i.ano_letivo AS CHAR) = ?'; params.push(String(ano_letivo)); }
+  if (String(busca).trim()) {
+    where += ' AND a.nome LIKE ?';
+    params.push(`%${String(busca).trim()}%`);
+  }
 
   if (req.user.role === 'coordenador' || (req.user.role === 'professor' && temEscopoCoordenacao(req.user))) {
     const filtro = filtroSqlSeriesCoordenador(req.user);
-    where += ` AND (${filtro.clause})`;
+    const clause = ` AND (${filtro.clause})`;
+    where += clause;
+    scopeWhere += clause;
     params.push(...filtro.params);
+    scopeParams.push(...filtro.params);
   }
 
   const baseFrom = `
@@ -119,16 +130,26 @@ const listarTodas = async (req, res) => {
       LEFT JOIN turmas t ON m.turma_id = t.id
       LEFT JOIN cursos mc ON t.curso_id = mc.id
       WHERE ${where}
-      ORDER BY i.data_inscricao DESC
+      ORDER BY a.nome ASC, i.data_inscricao DESC, i.id DESC
       LIMIT ? OFFSET ?
-    `, [...params, parseInt(limit), parseInt(offset)]);
+    `, [...params, pageSize, offset]);
 
     const [total] = await db.query(
       `SELECT COUNT(*) as total ${baseFrom} WHERE ${where}`,
       params
     );
+    const [anos] = await db.query(
+      `SELECT DISTINCT i.ano_letivo ${baseFrom} WHERE ${scopeWhere} ORDER BY i.ano_letivo DESC`,
+      scopeParams
+    );
 
-    return res.json({ data: rows, total: total[0].total, page: parseInt(page), limit: parseInt(limit) });
+    return res.json({
+      data: rows,
+      total: Number(total[0].total) || 0,
+      page: pageNumber,
+      limit: pageSize,
+      anos_letivos: anos.map(item => item.ano_letivo).filter(ano => ano != null),
+    });
   } catch (err) {
     console.error('[listarTodas] ERRO:', err.message);
     return res.status(500).json({ message: 'Erro ao buscar inscrições.' });

@@ -306,3 +306,53 @@
     padding: var(--space-3);
   }
 }
+
+
+.notas-pesquisa-card {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: var(--space-4) 0;
+  padding: var(--space-4);
+  border: 1px solid var(--borda);
+  border-radius: var(--radius-card);
+  background: var(--branco);
+}
+
+.notas-pesquisa-field {
+  flex: 1;
+  min-width: 240px;
+  margin: 0;
+}
+
+.notas-pesquisa-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.notas-pesquisa-wrap > svg {
+  position: absolute;
+  left: 12px;
+  color: var(--cinza);
+  pointer-events: none;
+}
+
+.notas-pesquisa-wrap input {
+  width: 100%;
+  padding-left: 38px;
+}
+
+.notas-pesquisa-contagem {
+  margin: 0 0 8px;
+  color: var(--cinza);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.notas-sem-resultados {
+  margin: 0 0 var(--space-4);
+  color: var(--cinza);
+  font-size: var(--text-sm);
+}

@@ -38,14 +38,14 @@ export default function AdminAcademico() {
   const [cursoEditId, setCursoEditId] = useState(null);
 
   const [cursoForm, setCursoForm] = useState({ nome: '', descricao: '' });
-  const [discForm, setDiscForm] = useState({ nome: '', curso_id: '', serie_min: '', serie_max: '', disciplina_chave: false });
+  const [discForm, setDiscForm] = useState({ nome: '', curso_id: '', classes: [], disciplina_chave: false });
   const [turmaForm, setTurmaForm] = useState({ nome: '', ano_letivo: new Date().getFullYear() + 1, serie_classe: '', curso_id: '', turno: 'manha' });
   const [turmaEditId, setTurmaEditId] = useState(null);
   const [turmaEditForm, setTurmaEditForm] = useState({ nome: '', turno: 'manha' });
   const [turmaEditModal, setTurmaEditModal] = useState(false);
   const [turmaEditSaving, setTurmaEditSaving] = useState(false);
 
-  const [atrib, setAtrib] = useState({ turma_id: '', disciplina_id: '', professor_id: '' });
+  const [atrib, setAtrib] = useState({ turma_ids: [], disciplina_id: '', professor_id: '' });
   const [horarios, setHorarios] = useState([]);
   const [alunosModal, setAlunosModal] = useState({ turma: null, alunos: [] });
   const [matriculaModal, setMatriculaModal] = useState(null);
@@ -65,23 +65,28 @@ export default function AdminAcademico() {
     return (usuarios || []).filter(u => u.role === 'professor' && Number(u.ativo) === 1);
   }, [usuarios]);
 
-  const turmaSelecionadaAtribuicao = useMemo(
-    () => turmas.find(t => Number(t.id) === Number(atrib.turma_id)) || null,
-    [turmas, atrib.turma_id]
+  const disciplinaSelecionadaAtribuicao = useMemo(
+    () => disciplinas.find(d => Number(d.id) === Number(atrib.disciplina_id)) || null,
+    [disciplinas, atrib.disciplina_id]
   );
 
-  const disciplinasElegiveisAtribuicao = useMemo(() => {
-    if (!turmaSelecionadaAtribuicao) return [];
-    const serie = Number(turmaSelecionadaAtribuicao.serie_classe);
-    return (disciplinas || []).filter((d) => {
-      const min = d.serie_min == null ? 0 : Number(d.serie_min);
-      const max = d.serie_max == null ? 13 : Number(d.serie_max);
-      const cursoCompativel = d.curso_id == null ||
-        (turmaSelecionadaAtribuicao.curso_id != null &&
-          Number(d.curso_id) === Number(turmaSelecionadaAtribuicao.curso_id));
-      return cursoCompativel && Number.isInteger(serie) && serie >= min && serie <= max;
+  const classesDisciplinaAtribuicao = useMemo(() => {
+    if (!disciplinaSelecionadaAtribuicao) return [];
+    return String(disciplinaSelecionadaAtribuicao.classes_csv || '')
+      .split(',')
+      .map(Number)
+      .filter(Number.isInteger);
+  }, [disciplinaSelecionadaAtribuicao]);
+
+  const turmasElegiveisAtribuicao = useMemo(() => {
+    if (!disciplinaSelecionadaAtribuicao) return [];
+    return (turmas || []).filter((turma) => {
+      const classeCompativel = classesDisciplinaAtribuicao.includes(Number(turma.serie_classe));
+      const cursoCompativel = disciplinaSelecionadaAtribuicao.curso_id == null ||
+        Number(disciplinaSelecionadaAtribuicao.curso_id) === Number(turma.curso_id);
+      return classeCompativel && cursoCompativel;
     });
-  }, [disciplinas, turmaSelecionadaAtribuicao]);
+  }, [turmas, disciplinaSelecionadaAtribuicao, classesDisciplinaAtribuicao]);
 
   const cursosUnicos = useMemo(() => {
     const map = new Map();
@@ -169,7 +174,7 @@ export default function AdminAcademico() {
       setCursoEditId(data?.id || null);
       setCursoForm({ nome: data?.nome || '', descricao: data?.descricao || '' });
     }
-    if (type === 'disciplina') setDiscForm({ nome: '', curso_id: '', serie_min: '', serie_max: '', disciplina_chave: false });
+    if (type === 'disciplina') setDiscForm({ nome: '', curso_id: '', classes: [], disciplina_chave: false });
     if (type === 'turma') setTurmaForm({ nome: '', ano_letivo: new Date().getFullYear() + 1, serie_classe: '', curso_id: '', turno: 'manha' });
   };
 
@@ -193,11 +198,11 @@ export default function AdminAcademico() {
       }
       if (modal?.type === 'disciplina') {
         if (!discForm.nome) return setErro('Nome da disciplina é obrigatório.');
+        if (!discForm.classes.length) return setErro('Seleccione pelo menos uma classe para esta disciplina.');
         await api.post('/staff/disciplinas', {
-          ...discForm,
+          nome: discForm.nome,
           curso_id: discForm.curso_id || null,
-          serie_min: discForm.serie_min ? Number(discForm.serie_min) : null,
-          serie_max: discForm.serie_max ? Number(discForm.serie_max) : null,
+          classes: discForm.classes.map(Number),
           disciplina_chave: !!discForm.disciplina_chave,
         });
       }
@@ -252,17 +257,17 @@ export default function AdminAcademico() {
     setErro('');
     setSaving(true);
     try {
-      if (!atrib.turma_id || !atrib.disciplina_id || !atrib.professor_id) {
-        setErro('Selecione turma, disciplina e professor.');
+      if (!atrib.turma_ids.length || !atrib.disciplina_id || !atrib.professor_id) {
+        setErro('Selecione a disciplina, o professor e pelo menos uma turma.');
         return;
       }
       await api.post('/staff/atribuir-professor', {
-        turma_id: Number(atrib.turma_id),
+        turma_ids: atrib.turma_ids.map(Number),
         disciplina_id: Number(atrib.disciplina_id),
         professor_id: Number(atrib.professor_id),
       });
-      setAtrib({ turma_id: '', disciplina_id: '', professor_id: '' });
-      showToast('Professor atribuído com sucesso! O professor recebeu uma notificação.', 'success');
+      setAtrib({ turma_ids: [], disciplina_id: '', professor_id: '' });
+      showToast('Professor atribuído às turmas selecionadas com sucesso!', 'success');
       await loadAll();
     } catch (err) {
       const msg = err.response?.data?.message || 'Erro ao atribuir.';
@@ -456,7 +461,7 @@ export default function AdminAcademico() {
                   <tr key={d.id}>
                     <td data-label="Disciplina"><strong>{d.nome}</strong></td>
                     <td data-label="Curso">{d.curso_nome || 'Geral'}</td>
-                    <td className="text-cinza" data-label="Classe">{d.serie_min || '—'} até {d.serie_max || '—'}</td>
+                    <td className="text-cinza" data-label="Classe">{String(d.classes_csv || '').split(',').filter(Boolean).map(n => Number(n) === 0 ? 'Pré' : `${n}ª`).join(', ') || '—'}</td>
                     <td style={{ textAlign: 'center' }} data-label="Chave">
                       <button
                         type="button"
@@ -610,55 +615,83 @@ export default function AdminAcademico() {
       {tab === 'atribuir' && (
         <div className="card">
           <h3 className="card-table-title atribuir-title">Atribuir professor</h3>
+          <p className="text-cinza">
+            Escolha a disciplina e o professor. Depois seleccione explicitamente as turmas
+            onde o professor irá leccionar. Pode atribuir mais de um professor à mesma disciplina e turma.
+          </p>
           <div className="form-row">
-            <FormField label="Turma" htmlFor="aa-atrib-turma">
-              <Select id="aa-atrib-turma" value={atrib.turma_id} onChange={e => setAtrib({ ...atrib, turma_id: e.target.value, disciplina_id: '' })}>
-                <option value="">Selecionar...</option>
-                {turmas.map(t => <option key={t.id} value={t.id}>{t.nome} — {t.serie_classe}ª ({t.ano_letivo})</option>)}
-              </Select>
-            </FormField>
             <FormField label="Disciplina" htmlFor="aa-atrib-disc">
               <Select
                 id="aa-atrib-disc"
                 value={atrib.disciplina_id}
-                onChange={e => setAtrib({ ...atrib, disciplina_id: e.target.value })}
-                disabled={!turmaSelecionadaAtribuicao}
+                onChange={e => setAtrib({ ...atrib, disciplina_id: e.target.value, turma_ids: [] })}
               >
-                <option value="">{turmaSelecionadaAtribuicao ? 'Selecionar...' : 'Seleccione primeiro a turma'}</option>
-                {disciplinasElegiveisAtribuicao.map(d => (
+                <option value="">Selecionar disciplina...</option>
+                {disciplinas.map(d => (
                   <option key={d.id} value={d.id}>
                     {d.nome}{d.curso_nome ? ` — ${d.curso_nome}` : ''}
                   </option>
                 ))}
               </Select>
-              {turmaSelecionadaAtribuicao && disciplinasElegiveisAtribuicao.length === 0 && (
-                <div className="atrib-aviso">
-                  Não existem disciplinas activas compatíveis com o curso e a classe desta turma. Verifique o currículo antes de atribuir um professor.
-                </div>
-              )}
             </FormField>
-          </div>
-          <div className="form-row">
             <FormField label="Professor" htmlFor="aa-atrib-prof">
               <Select id="aa-atrib-prof" value={atrib.professor_id} onChange={e => setAtrib({ ...atrib, professor_id: e.target.value })}>
-                <option value="">Selecionar...</option>
+                <option value="">Selecionar professor...</option>
                 {professores.map(p => <option key={p.id} value={p.id}>{p.nome} ({p.email})</option>)}
               </Select>
               {professores.length === 0 && (
-                <div className="atrib-aviso">
-                  Ainda não existem usuários do tipo <strong>professor</strong>. Vamos adicionar isso no “Usuários”.
-                </div>
+                <div className="atrib-aviso">Ainda não existem professores activos. Adicione-os na secção “Utilizadores”.</div>
               )}
             </FormField>
           </div>
+
+          {disciplinaSelecionadaAtribuicao && (
+            <div className="atrib-turmas">
+              <h4>Turmas compatíveis</h4>
+              <p className="text-cinza">
+                Classes configuradas: {classesDisciplinaAtribuicao.map(n => n === 0 ? 'Pré-escolar' : `${n}ª`).join(', ') || 'Nenhuma — execute a migração de classes.'}
+              </p>
+              {turmasElegiveisAtribuicao.length === 0 ? (
+                <div className="atrib-aviso">Não existem turmas activas compatíveis com as classes e o curso desta disciplina.</div>
+              ) : (
+                classesDisciplinaAtribuicao.map(classe => {
+                  const turmasDaClasse = turmasElegiveisAtribuicao.filter(t => Number(t.serie_classe) === classe);
+                  if (!turmasDaClasse.length) return null;
+                  return (
+                    <div className="atrib-classe-grupo" key={classe}>
+                      <strong>{classe === 0 ? 'Pré-escolar' : `${classe}ª classe`}</strong>
+                      <div className="atrib-turmas-lista">
+                        {turmasDaClasse.map(t => (
+                          <label className="check-label" key={t.id}>
+                            <input
+                              type="checkbox"
+                              checked={atrib.turma_ids.includes(String(t.id)) || atrib.turma_ids.includes(Number(t.id))}
+                              onChange={e => setAtrib(current => ({
+                                ...current,
+                                turma_ids: e.target.checked
+                                  ? [...current.turma_ids, String(t.id)]
+                                  : current.turma_ids.filter(id => Number(id) !== Number(t.id)),
+                              }))}
+                            />
+                            {t.nome} ({t.ano_letivo}){t.curso_nome ? ` — ${t.curso_nome}` : ''}
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          )}
+
           <Button
             variant="primary"
             icon={<Save size={16} />}
             loading={saving}
-            disabled={!turmaSelecionadaAtribuicao || !atrib.disciplina_id || !atrib.professor_id || disciplinasElegiveisAtribuicao.length === 0}
+            disabled={!atrib.turma_ids.length || !atrib.disciplina_id || !atrib.professor_id || turmasElegiveisAtribuicao.length === 0}
             onClick={salvarAtribuicao}
           >
-            {saving ? 'Salvando...' : 'Atribuir'}
+            {saving ? 'Salvando...' : `Atribuir às ${atrib.turma_ids.length} turma(s)`}
           </Button>
         </div>
       )}
@@ -903,13 +936,26 @@ export default function AdminAcademico() {
                   {cursosUnicos.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
                 </Select>
               </FormField>
-              <div className="form-row">
-                <FormField label="Classe mínima" htmlFor="aa-disc-min">
-                  <Input id="aa-disc-min" type="number" min={1} max={13} value={discForm.serie_min} onChange={e => setDiscForm({ ...discForm, serie_min: e.target.value })} />
-                </FormField>
-                <FormField label="Classe máxima" htmlFor="aa-disc-max">
-                  <Input id="aa-disc-max" type="number" min={1} max={13} value={discForm.serie_max} onChange={e => setDiscForm({ ...discForm, serie_max: e.target.value })} />
-                </FormField>
+              <div className="form-group">
+                <label>Classes em que a disciplina será leccionada *</label>
+                <div className="disc-classes-grid">
+                  {CLASSES_PADRAO.map(classe => (
+                    <label className="check-label" key={classe.value}>
+                      <input
+                        type="checkbox"
+                        checked={discForm.classes.includes(classe.value)}
+                        onChange={e => setDiscForm(current => ({
+                          ...current,
+                          classes: e.target.checked
+                            ? [...current.classes, classe.value].sort((a, b) => a - b)
+                            : current.classes.filter(value => value !== classe.value),
+                        }))}
+                      />
+                      {classe.label}
+                    </label>
+                  ))}
+                </div>
+                <div className="form-hint">Seleccione apenas as classes em que esta disciplina faz parte do currículo. Não é necessário seleccionar classes intermédias.</div>
               </div>
               <div className="form-group">
                 <label className="check-label">

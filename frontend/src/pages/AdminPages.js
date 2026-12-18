@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, Plus, Edit2, Trash2, Save, ToggleLeft, ToggleRight } from 'lucide-react';
+import { BookOpen, Plus, Edit2, Trash2, Save, ToggleLeft, ToggleRight, Search } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { useConfirm } from '../contexts/ConfirmContext';
@@ -8,11 +8,14 @@ import { normalizeSeriesName } from '../utils/serieName';
 import { Badge, Button, EmptyState, ErrorState, FormField, Input, LoadingState, Modal, Select } from '../components/ui';
 import './AdminPages.css';
 
+const normalizarPesquisa = (valor) => String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-AO');
+
 // ===== USUÁRIOS =====
 export function AdminUsuarios() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
   const [usuarios, setUsuarios] = useState([]);
+  const [buscaUsuarios, setBuscaUsuarios] = useState('');
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState(false);
   const [editModal, setEditModal] = useState(null); // user object
@@ -179,12 +182,33 @@ export function AdminUsuarios() {
   if (loading) return <LoadingState />;
   if (erroCarregar) return <ErrorState error={erroCarregar} onRetry={carregar} />;
 
-  const roleBadge = (r) => (
-    r === 'admin' ? <Badge tone="red">Admin</Badge> :
-    r === 'coordenador' ? <Badge tone="yellow">Coordenador</Badge> :
-    r === 'professor' ? <Badge tone="blue">Professor</Badge> :
-    <Badge tone="gray">Aluno</Badge>
-  );
+  const categoriaUsuario = (u) => {
+    if (u.role === 'admin') return 'admin';
+    if (u.role === 'coordenador' || (u.role === 'professor' && (u.curso_coordenado || u.nivel_coordenado))) return 'coordenador';
+    if (u.role === 'professor') return 'professor';
+    return 'aluno';
+  };
+
+  const gruposUsuarios = [
+    { id: 'admin', titulo: 'Administradores' },
+    { id: 'coordenador', titulo: 'Coordenadores' },
+    { id: 'professor', titulo: 'Professores' },
+    { id: 'aluno', titulo: 'Alunos' },
+  ].map(grupo => ({
+    ...grupo,
+    lista: usuarios
+      .filter(u => categoriaUsuario(u) === grupo.id)
+      .filter(u => !buscaUsuarios.trim() || normalizarPesquisa(u.nome).includes(normalizarPesquisa(buscaUsuarios)))
+      .sort((a, b) => String(a.nome || '').localeCompare(String(b.nome || ''), 'pt', { sensitivity: 'base' })),
+  })).filter(grupo => grupo.lista.length > 0);
+
+  const roleBadge = (u) => {
+    const categoria = categoriaUsuario(u);
+    return categoria === 'admin' ? <Badge tone="red">Admin</Badge> :
+      categoria === 'coordenador' ? <Badge tone="yellow">Coordenador</Badge> :
+      categoria === 'professor' ? <Badge tone="blue">Professor</Badge> :
+      <Badge tone="gray">Aluno</Badge>;
+  };
 
   return (
     <div className="page-container">
@@ -200,6 +224,22 @@ export function AdminUsuarios() {
         {isAdmin && (
           <Button variant="primary" icon={<Plus size={18} />} onClick={abrirNovo}>Novo usuário</Button>
         )}
+      </div>
+
+      <div className="card filters-card usuarios-filtros-card">
+        <FormField label="Pesquisar utilizador" htmlFor="usuarios-busca" className="usuarios-busca-field">
+          <div className="usuarios-busca-wrap">
+            <Search size={17} aria-hidden="true" />
+            <Input
+              id="usuarios-busca"
+              type="search"
+              value={buscaUsuarios}
+              onChange={e => setBuscaUsuarios(e.target.value)}
+              placeholder="Comece a escrever um nome..."
+            />
+          </div>
+        </FormField>
+        <p className="usuarios-resultado">{buscaUsuarios.trim() ? `${gruposUsuarios.reduce((s, g) => s + g.lista.length, 0)} resultado(s)` : `${usuarios.length} utilizador(es)`}</p>
       </div>
 
       <div className="card ap-tabela-card">
@@ -218,48 +258,61 @@ export function AdminUsuarios() {
               </tr>
             </thead>
             <tbody>
-              {usuarios.map(u => (
-                <tr key={u.id}>
-                  <td data-label="Nome"><strong>{u.nome}</strong></td>
-                  <td data-label="E-mail"><span className="cell-clamp-email">{u.email}</span></td>
-                  <td className="col-hide-lg" data-label="Telefone">{u.telefone || '—'}</td>
-                  <td className="col-hide-md" data-label="BI">{u.cpf || '—'}</td>
-                  <td data-label="Tipo">
-                    {roleBadge(u.role)}
-                    {(u.curso_coordenado || u.nivel_coordenado) && (
-                      <div className="ap-coord-info">{u.nivel_coordenado || u.curso_coordenado}</div>
-                    )}
-                  </td>
-                  <td className="ap-data col-hide-lg" data-label="Cadastro">{new Date(u.criado_em).toLocaleDateString('pt-AO')}</td>
-                  <td data-label="Status">
-                    <Badge tone={u.ativo ? 'green' : 'red'}>{u.ativo ? 'Ativo' : 'Inativo'}</Badge>
-                  </td>
-                  <td className="td-actions" data-label="Ações">
-                    <div className="ap-acoes">
-                      {isAdmin && (
-                        <Button variant="ghost" size="sm" iconOnly icon={<Edit2 size={15} />} onClick={() => abrirEditar(u)} aria-label="Editar" title="Editar" />
-                      )}
-                      {isAdmin && ['professor', 'coordenador'].includes(u.role) && (
-                        <Button variant="outline" size="sm" type="button" onClick={() => abrirCoordenador(u)} title="Designar coordenador" aria-label="Designar coordenador">
-                          Coord.
-                        </Button>
-                      )}
-                      {isAdmin && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          iconOnly
-                          icon={u.ativo ? <ToggleLeft size={16} /> : <ToggleRight size={16} />}
-                          onClick={() => toggleAtivo(u)}
-                          disabled={saving}
-                          aria-label={u.ativo ? 'Desativar' : 'Ativar'}
-                          title={u.ativo ? 'Desativar' : 'Ativar'}
-                        />
-                      )}
-                    </div>
-                  </td>
-                </tr>
+              {gruposUsuarios.map(grupo => (
+                <React.Fragment key={grupo.id}>
+                  <tr className="usuarios-grupo-linha">
+                    <td colSpan={8}>
+                      <span>{grupo.titulo}</span>
+                      <span className="usuarios-grupo-contagem">{grupo.lista.length}</span>
+                    </td>
+                  </tr>
+                  {grupo.lista.map(u => (
+                    <tr key={u.id}>
+                      <td data-label="Nome"><strong>{u.nome}</strong></td>
+                      <td data-label="E-mail"><span className="cell-clamp-email">{u.email}</span></td>
+                      <td className="col-hide-lg" data-label="Telefone">{u.telefone || '—'}</td>
+                      <td className="col-hide-md" data-label="BI">{u.cpf || '—'}</td>
+                      <td data-label="Tipo">
+                        {roleBadge(u)}
+                        {(u.curso_coordenado || u.nivel_coordenado) && (
+                          <div className="ap-coord-info">{u.nivel_coordenado || u.curso_coordenado}</div>
+                        )}
+                      </td>
+                      <td className="ap-data col-hide-lg" data-label="Cadastro">{u.criado_em ? new Date(u.criado_em).toLocaleDateString('pt-AO') : '—'}</td>
+                      <td data-label="Status">
+                        <Badge tone={u.ativo ? 'green' : 'red'}>{u.ativo ? 'Ativo' : 'Inativo'}</Badge>
+                      </td>
+                      <td className="td-actions" data-label="Ações">
+                        <div className="ap-acoes">
+                          {isAdmin && (
+                            <Button variant="ghost" size="sm" iconOnly icon={<Edit2 size={15} />} onClick={() => abrirEditar(u)} aria-label="Editar" title="Editar" />
+                          )}
+                          {isAdmin && ['professor', 'coordenador'].includes(u.role) && (
+                            <Button variant="outline" size="sm" type="button" onClick={() => abrirCoordenador(u)} title="Designar coordenador" aria-label="Designar coordenador">
+                              Coord.
+                            </Button>
+                          )}
+                          {isAdmin && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              iconOnly
+                              icon={u.ativo ? <ToggleLeft size={16} /> : <ToggleRight size={16} />}
+                              onClick={() => toggleAtivo(u)}
+                              disabled={saving}
+                              aria-label={u.ativo ? 'Desativar' : 'Ativar'}
+                              title={u.ativo ? 'Desativar' : 'Ativar'}
+                            />
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </React.Fragment>
               ))}
+              {gruposUsuarios.length === 0 && (
+                <tr><td colSpan={8} className="usuarios-sem-resultados">Nenhum utilizador corresponde à pesquisa.</td></tr>
+              )}
             </tbody>
           </table>
         </div>

@@ -111,8 +111,8 @@ async function loadCatalog() {
     LEFT JOIN cursos c ON c.id = t.curso_id
     INNER JOIN disciplinas d ON d.ativo = 1
       AND (d.curso_id IS NULL OR d.curso_id = t.curso_id)
-      AND (d.serie_min IS NULL OR t.serie_classe >= d.serie_min)
-      AND (d.serie_max IS NULL OR t.serie_classe <= d.serie_max)
+      AND (NOT EXISTS (SELECT 1 FROM disciplina_classes dc0 WHERE dc0.disciplina_id = d.id)
+           OR EXISTS (SELECT 1 FROM disciplina_classes dc WHERE dc.disciplina_id = d.id AND dc.serie_classe = t.serie_classe))
     LEFT JOIN turma_professores tp ON tp.turma_id = t.id AND tp.disciplina_id = d.id
     WHERE t.ativo = 1 ORDER BY t.id, d.id, tp.professor_id
   `);

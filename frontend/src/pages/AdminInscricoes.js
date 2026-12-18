@@ -1,13 +1,13 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Eye, CheckCircle } from 'lucide-react';
+import { Eye, CheckCircle, Search } from 'lucide-react';
 import api from '../services/api';
 import { normalizeSeriesName } from '../utils/serieName';
 import { turnoLabel } from '../utils/turnos';
 import { fileUrl } from '../services/fileUrl';
 import Toast, { useToast } from '../components/Toast';
 import {
-  Badge, Button, ErrorState, FormField, Select, Textarea, Modal,
+  Badge, Button, ErrorState, FormField, Select, Textarea, Modal, Input,
   DataTable, Pagination, LoadingState,
 } from '../components/ui';
 import './AdminInscricoes.css';
@@ -51,6 +51,7 @@ export default function AdminInscricoes() {
   const [searchParams] = useSearchParams();
   const [inscricoes, setInscricoes] = useState([]);
   const [total, setTotal] = useState(0);
+  const [anosLetivos, setAnosLetivos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [erroCarregar, setErroCarregar] = useState(null);
   const [filtros, setFiltros] = useState({ status: searchParams.get('status') || '', ano_letivo: '', busca: '', page: 1 });
@@ -67,15 +68,20 @@ export default function AdminInscricoes() {
     const params = new URLSearchParams();
     if (filtros.status) params.set('status', filtros.status);
     if (filtros.ano_letivo) params.set('ano_letivo', filtros.ano_letivo);
+    if (filtros.busca.trim()) params.set('busca', filtros.busca.trim());
     params.set('page', filtros.page);
     params.set('limit', 15);
     api.get(`/admin/inscricoes?${params}`).then(r => {
       setInscricoes(r.data.data);
       setTotal(r.data.total);
+      setAnosLetivos(Array.isArray(r.data.anos_letivos) ? r.data.anos_letivos : []);
     }).catch(err => setErroCarregar(err)).finally(() => setLoading(false));
   }, [filtros]);
 
-  useEffect(() => { carregar(); }, [carregar]);
+  useEffect(() => {
+    const timer = setTimeout(() => carregar(), 300);
+    return () => clearTimeout(timer);
+  }, [carregar]);
 
   const verDetalhe = async (id) => {
     const r = await api.get(`/admin/inscricoes/${id}`);
@@ -198,6 +204,12 @@ export default function AdminInscricoes() {
 
       <div className="card filters-card">
         <div className="filters-row">
+          <FormField label="Pesquisar aluno" htmlFor="filtro-busca" className="filter-field filter-search-field">
+            <div className="filter-search-wrap">
+              <Search size={17} aria-hidden="true" />
+              <Input id="filtro-busca" type="search" value={filtros.busca} placeholder="Escreva o nome do aluno..." onChange={(e) => setFiltros({ ...filtros, busca: e.target.value, page: 1 })} />
+            </div>
+          </FormField>
           <FormField label="Status" htmlFor="filtro-status" className="filter-field">
             <Select id="filtro-status" value={filtros.status} onChange={(e) => setFiltros({ ...filtros, status: e.target.value, page: 1 })}>
               <option value="">Todos os status</option>
@@ -207,8 +219,7 @@ export default function AdminInscricoes() {
           <FormField label="Ano Letivo" htmlFor="filtro-ano" className="filter-field">
             <Select id="filtro-ano" value={filtros.ano_letivo} onChange={(e) => setFiltros({ ...filtros, ano_letivo: e.target.value, page: 1 })}>
               <option value="">Todos os anos</option>
-              <option value="2025">2025</option>
-              <option value="2026">2026</option>
+              {anosLetivos.map(ano => <option key={ano} value={String(ano)}>{ano}</option>)}
             </Select>
           </FormField>
           <Button variant="outline" onClick={() => setFiltros({ status: '', ano_letivo: '', busca: '', page: 1 })}>

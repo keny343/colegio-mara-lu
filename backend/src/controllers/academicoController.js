@@ -54,7 +54,7 @@ const verificarAcessoTurmaStaff = async (user, turma) => {
 const handleDb = (res, err) => {
   if (err.code === 'ER_NO_SUCH_TABLE') {
     return res.status(503).json({
-      message: 'Tabelas académicas em falta. Execute: node backend/scripts/migrate-academico.js',
+      message: 'Estrutura académica em falta. Execute na pasta backend: node scripts/migrate-academico.js.',
       detail: err.message,
     });
   }
@@ -100,7 +100,9 @@ const listarDisciplinas = async (req, res) => {
   try {
     await ensureDisciplinaChaveSchema();
     const [rows] = await db.query(
-      `SELECT d.*, c.nome as curso_nome
+      `SELECT d.*, c.nome as curso_nome,
+              (SELECT GROUP_CONCAT(dc.serie_classe ORDER BY dc.serie_classe SEPARATOR ',')
+                 FROM disciplina_classes dc WHERE dc.disciplina_id = d.id) AS classes_csv
        FROM disciplinas d
        LEFT JOIN cursos c ON d.curso_id = c.id
        WHERE d.ativo = 1
@@ -111,33 +113,38 @@ const listarDisciplinas = async (req, res) => {
 };
 
 const criarDisciplina = async (req, res) => {
+  let connection;
   try {
     await ensureDisciplinaChaveSchema();
-    const { nome, curso_id, serie_min, serie_max, disciplina_chave } = req.body;
+    const { nome, curso_id, serie_min, serie_max, classes, disciplina_chave } = req.body;
     if (!nome || !String(nome).trim()) {
       return res.status(400).json({ message: 'Nome da disciplina é obrigatório.' });
     }
 
     const cursoId = curso_id == null || curso_id === '' ? null : Number(curso_id);
-    const serieMin = serie_min == null || serie_min === '' ? null : Number(serie_min);
-    const serieMax = serie_max == null || serie_max === '' ? null : Number(serie_max);
-
     if (cursoId != null && (!Number.isInteger(cursoId) || cursoId <= 0)) {
       return res.status(400).json({ message: 'Seleccione um curso válido.' });
     }
-    if (serieMin != null && (!Number.isInteger(serieMin) || serieMin < 0 || serieMin > 13)) {
-      return res.status(400).json({ message: 'A classe mínima deve estar entre 0 e 13.' });
-    }
-    if (serieMax != null && (!Number.isInteger(serieMax) || serieMax < 0 || serieMax > 13)) {
-      return res.status(400).json({ message: 'A classe máxima deve estar entre 0 e 13.' });
+
+    let classesSelecionadas;
+    if (Array.isArray(classes)) {
+      classesSelecionadas = [...new Set(classes.map(Number))].sort((a, b) => a - b);
+      if (!classesSelecionadas.length ||
+          classesSelecionadas.some((classe) => !Number.isInteger(classe) || classe < 0 || classe > 13)) {
+        return res.status(400).json({ message: 'Seleccione pelo menos uma classe válida (0 a 13).' });
+      }
+    } else {
+      const min = serie_min == null || serie_min === '' ? 0 : Number(serie_min);
+      const max = serie_max == null || serie_max === '' ? 13 : Number(serie_max);
+      if (![min, max].every(Number.isInteger) || min < 0 || max > 13 || min > max) {
+        return res.status(400).json({ message: 'Intervalo de classes inválido.' });
+      }
+      classesSelecionadas = Array.from({ length: max - min + 1 }, (_, i) => min + i);
     }
 
-    const escopoNovo = { curso_id: cursoId, serie_min: serieMin, serie_max: serieMax };
-    const minAplicavel = serieMin == null ? 0 : serieMin;
-    const maxAplicavel = serieMax == null ? 13 : serieMax;
-    if (minAplicavel > maxAplicavel) {
-      return res.status(400).json({ message: 'A classe mínima não pode ser superior à classe máxima.' });
-    }
+    const serieMin = Math.min(...classesSelecionadas);
+    const serieMax = Math.max(...classesSelecionadas);
+    const escopoNovo = { curso_id: cursoId, serie_min: serieMin, serie_max: serieMax, classes: classesSelecionadas };
 
     let cursoNome = null;
     if (cursoId != null) {
@@ -149,20 +156,20 @@ const criarDisciplina = async (req, res) => {
       cursoNome = curso.nome;
     }
 
-    if (req.user.role !== 'admin') {
-      const discCtx = { serie_min: serieMin, serie_max: serieMax };
-      if (!disciplinaNoAmbitoCoordenador(req.user, discCtx, cursoNome)) {
-        return res.status(403).json({
-          message: 'Só pode criar disciplinas para classes/cursos do seu âmbito de coordenação.',
-        });
-      }
+    if (req.user.role !== 'admin' &&
+        !disciplinaNoAmbitoCoordenador(req.user, { ...escopoNovo }, cursoNome)) {
+      return res.status(403).json({
+        message: 'Só pode criar disciplinas para classes/cursos do seu âmbito de coordenação.',
+      });
     }
 
     const nomeNormalizado = normalizarDisciplinaNome(nome);
     const [candidatasDuplicadas] = await db.query(
-      `SELECT id, nome, curso_id, serie_min, serie_max
-       FROM disciplinas
-       WHERE ativo = 1 AND LOWER(TRIM(nome)) = LOWER(TRIM(?))`,
+      `SELECT d.id, d.nome, d.curso_id, d.serie_min, d.serie_max,
+              (SELECT GROUP_CONCAT(dc.serie_classe ORDER BY dc.serie_classe SEPARATOR ',')
+                 FROM disciplina_classes dc WHERE dc.disciplina_id = d.id) AS classes_csv
+       FROM disciplinas d
+       WHERE d.ativo = 1 AND LOWER(TRIM(d.nome)) = LOWER(TRIM(?))`,
       [String(nome).trim()]
     );
     const duplicada = candidatasDuplicadas.find((d) =>
@@ -171,17 +178,30 @@ const criarDisciplina = async (req, res) => {
     );
     if (duplicada) {
       return res.status(409).json({
-        message: `Já existe uma disciplina com o nome "${duplicada.nome}" num curso/classe com âmbito sobreposto. Disciplinas com o mesmo nome podem existir em cursos diferentes quando os seus âmbitos não se cruzam.`,
+        message: `Já existe uma disciplina com o nome "${duplicada.nome}" num curso/classe com âmbito sobreposto.`,
       });
     }
 
-    const [r] = await db.query(
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+    const [r] = await connection.query(
       'INSERT INTO disciplinas (nome, curso_id, serie_min, serie_max, disciplina_chave) VALUES (?,?,?,?,?)',
       [String(nome).trim(), cursoId, serieMin, serieMax, disciplina_chave ? 1 : 0]
     );
-    return res.status(201).json({ id: r.insertId, message: 'Disciplina criada.' });
+    const values = classesSelecionadas.map((classe) => [r.insertId, classe]);
+    await connection.query(
+      'INSERT INTO disciplina_classes (disciplina_id, serie_classe) VALUES ?',
+      [values]
+    );
+    await connection.commit();
+    return res.status(201).json({ id: r.insertId, classes: classesSelecionadas, message: 'Disciplina criada.' });
   } catch (err) {
+    if (connection) {
+      try { await connection.rollback(); } catch (_) {}
+    }
     return handleDb(res, err);
+  } finally {
+    if (connection) connection.release();
   }
 };
 
@@ -257,9 +277,11 @@ const atualizarDisciplina = async (req, res) => {
 
     const nomeNormalizado = normalizarDisciplinaNome(proposta.nome);
     const [candidatasDuplicadas] = await db.query(
-      `SELECT id, nome, curso_id, serie_min, serie_max
-       FROM disciplinas
-       WHERE ativo = 1 AND id <> ? AND LOWER(TRIM(nome)) = LOWER(TRIM(?))`,
+      `SELECT d.id, d.nome, d.curso_id, d.serie_min, d.serie_max,
+              (SELECT GROUP_CONCAT(dc.serie_classe ORDER BY dc.serie_classe SEPARATOR ',')
+                 FROM disciplina_classes dc WHERE dc.disciplina_id = d.id) AS classes_csv
+       FROM disciplinas d
+       WHERE d.ativo = 1 AND d.id <> ? AND LOWER(TRIM(d.nome)) = LOWER(TRIM(?))`,
       [id, proposta.nome]
     );
     const duplicada = candidatasDuplicadas.find((d) =>
@@ -377,7 +399,9 @@ const atualizarTurma = async (req, res) => {
 
     if (escopoAlterado) {
       const [disciplinasAtribuidas] = await db.query(
-        `SELECT d.id, d.nome, d.curso_id, d.serie_min, d.serie_max
+        `SELECT d.id, d.nome, d.curso_id, d.serie_min, d.serie_max,
+                (SELECT GROUP_CONCAT(dc.serie_classe ORDER BY dc.serie_classe SEPARATOR ',')
+                   FROM disciplina_classes dc WHERE dc.disciplina_id = d.id) AS classes_csv
          FROM turma_professores tp
          INNER JOIN disciplinas d ON d.id = tp.disciplina_id AND d.ativo = 1
          WHERE tp.turma_id = ?`,
@@ -436,29 +460,26 @@ const criarTurma = async (req, res) => {
 
 // ===== ATRIBUIR PROFESSOR (admin ou coordenador no âmbito) =====
 const atribuirProfessor = async (req, res) => {
+  let connection;
   try {
-    const turmaId = Number(req.body.turma_id);
     const disciplinaId = Number(req.body.disciplina_id);
     const professorId = Number(req.body.professor_id);
-    if (![turmaId, disciplinaId, professorId].every((id) => Number.isInteger(id) && id > 0)) {
-      return res.status(400).json({ message: 'Turma, disciplina e professor são obrigatórios e devem ser válidos.' });
-    }
+    const rawTurmas = Array.isArray(req.body.turma_ids)
+      ? req.body.turma_ids
+      : [req.body.turma_id];
+    const turmaIds = [...new Set(rawTurmas.map(Number))];
 
-    const [[turma]] = await db.query(
-      `SELECT t.*, c.nome AS curso_nome
-       FROM turmas t
-       LEFT JOIN cursos c ON c.id = t.curso_id
-       WHERE t.id = ? AND t.ativo = 1 LIMIT 1`,
-      [turmaId]
-    );
-    if (!turma) return res.status(404).json({ message: 'Turma não encontrada ou inactiva.' });
-
-    if (req.user.role !== 'admin' && !coordenadorPodeGerirTurma(req.user, turma)) {
-      return res.status(403).json({ message: 'Só pode atribuir professores em turmas do seu ciclo ou curso.' });
+    if (!Number.isInteger(disciplinaId) || disciplinaId <= 0 ||
+        !Number.isInteger(professorId) || professorId <= 0 ||
+        !turmaIds.length ||
+        turmaIds.some((id) => !Number.isInteger(id) || id <= 0)) {
+      return res.status(400).json({ message: 'Seleccione uma disciplina, um professor e pelo menos uma turma válida.' });
     }
 
     const [[disciplina]] = await db.query(
-      `SELECT d.*, c.nome AS curso_disciplina_nome
+      `SELECT d.*, c.nome AS curso_disciplina_nome,
+              (SELECT GROUP_CONCAT(dc.serie_classe ORDER BY dc.serie_classe SEPARATOR ',')
+                 FROM disciplina_classes dc WHERE dc.disciplina_id = d.id) AS classes_csv
        FROM disciplinas d
        LEFT JOIN cursos c ON c.id = d.curso_id
        WHERE d.id = ? AND d.ativo = 1 LIMIT 1`,
@@ -466,70 +487,97 @@ const atribuirProfessor = async (req, res) => {
     );
     if (!disciplina) return res.status(404).json({ message: 'Disciplina não encontrada ou inactiva.' });
 
+    const classesConfiguradas = disciplina.classes_csv == null
+      ? null
+      : String(disciplina.classes_csv).split(',').map(Number);
+    if (!classesConfiguradas || !classesConfiguradas.length) {
+      return res.status(409).json({
+        message: 'Esta disciplina ainda não tem classes explícitas configuradas. Execute a migração de classes das disciplinas.',
+      });
+    }
+
     const [[professor]] = await db.query(
-      `SELECT id FROM usuarios
-       WHERE id = ? AND role = 'professor' AND ativo = 1 LIMIT 1`,
+      `SELECT id FROM usuarios WHERE id = ? AND role = 'professor' AND ativo = 1 LIMIT 1`,
       [professorId]
     );
     if (!professor) {
       return res.status(400).json({ message: 'O utilizador seleccionado não é um professor activo.' });
     }
 
-    const compatibilidade = verificarCompatibilidadeDisciplinaTurma(disciplina, turma);
-    if (!compatibilidade.ok) {
-      const motivos = [];
-      if (!compatibilidade.cursoCompativel) {
-        motivos.push(
-          `a disciplina pertence ao curso "${disciplina.curso_disciplina_nome || disciplina.curso_id}", enquanto a turma pertence ao curso "${turma.curso_nome || turma.curso_id || 'não definido'}"`
-        );
+    const placeholders = turmaIds.map(() => '?').join(',');
+    const [turmas] = await db.query(
+      `SELECT t.*, c.nome AS curso_nome
+       FROM turmas t LEFT JOIN cursos c ON c.id = t.curso_id
+       WHERE t.ativo = 1 AND t.id IN (${placeholders})`,
+      turmaIds
+    );
+    if (turmas.length !== turmaIds.length) {
+      return res.status(404).json({ message: 'Uma ou mais turmas não existem ou estão inactivas.' });
+    }
+
+    for (const turma of turmas) {
+      if (req.user.role !== 'admin' && !coordenadorPodeGerirTurma(req.user, turma)) {
+        return res.status(403).json({ message: `Não tem permissão para gerir a turma "${turma.nome}".` });
       }
-      if (!compatibilidade.classeCompativel) {
-        const min = disciplina.serie_min == null ? 0 : Number(disciplina.serie_min);
-        const max = disciplina.serie_max == null ? 13 : Number(disciplina.serie_max);
-        motivos.push(
-          `a disciplina está configurada para as classes ${min} a ${max}, mas a turma é da classe ${turma.serie_classe}`
-        );
+      const compatibilidade = verificarCompatibilidadeDisciplinaTurma(disciplina, turma);
+      if (!compatibilidade.ok) {
+        const motivo = !compatibilidade.cursoCompativel
+          ? `curso incompatível com "${disciplina.curso_disciplina_nome || disciplina.curso_id}"`
+          : `classe ${turma.serie_classe} não configurada para esta disciplina`;
+        return res.status(422).json({
+          code: 'DISCIPLINA_TURMA_INCOMPATIVEL',
+          message: `Não é possível atribuir "${disciplina.nome}" à turma "${turma.nome}": ${motivo}.`,
+        });
       }
-      return res.status(422).json({
-        code: 'DISCIPLINA_TURMA_INCOMPATIVEL',
-        message: `Não é possível atribuir "${disciplina.nome}" à turma "${turma.nome}": ${motivos.join('; ')}.`,
+    }
+
+    const [existentes] = await db.query(
+      `SELECT turma_id FROM turma_professores
+       WHERE professor_id = ? AND disciplina_id = ? AND turma_id IN (${placeholders})`,
+      [professorId, disciplinaId, ...turmaIds]
+    );
+    if (existentes.length) {
+      const jaAtribuidas = new Set(existentes.map((row) => Number(row.turma_id)));
+      const nomes = turmas.filter((turma) => jaAtribuidas.has(Number(turma.id))).map((turma) => turma.nome);
+      return res.status(409).json({
+        message: `Este professor já está atribuído a "${disciplina.nome}" nas turmas: ${nomes.join(', ')}.`,
       });
     }
 
-    const [jaExiste] = await db.query(
-      'SELECT id, professor_id FROM turma_professores WHERE turma_id = ? AND disciplina_id = ? LIMIT 1',
-      [turmaId, disciplinaId]
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+    const values = turmaIds.map((turmaId) => [turmaId, disciplinaId, professorId]);
+    await connection.query(
+      'INSERT INTO turma_professores (turma_id, disciplina_id, professor_id) VALUES ?',
+      [values]
     );
-    if (jaExiste.length > 0) {
-      if (String(jaExiste[0].professor_id) === String(professorId)) {
-        return res.status(409).json({ message: 'Este professor já está atribuído a esta disciplina nesta turma.' });
-      }
-      await db.query(
-        'UPDATE turma_professores SET professor_id = ? WHERE turma_id = ? AND disciplina_id = ?',
-        [professorId, turmaId, disciplinaId]
-      );
-    } else {
-      await db.query(
-        'INSERT INTO turma_professores (turma_id, disciplina_id, professor_id) VALUES (?,?,?)',
-        [turmaId, disciplinaId, professorId]
-      );
+    await connection.commit();
+
+    for (const turma of turmas) {
+      try {
+        await db.query(
+          'INSERT INTO notificacoes (usuario_id, titulo, mensagem, tipo) VALUES (?, ?, ?, ?)',
+          [professorId, 'Nova atribuição',
+            `Foi-lhe atribuída a disciplina "${disciplina.nome}" na turma ${turma.nome} (${turma.serie_classe}ª classe).`,
+            'atribuicao']
+        );
+      } catch (_) { /* notificação opcional */ }
     }
 
-    try {
-      await db.query(
-        `INSERT INTO notificacoes (usuario_id, titulo, mensagem, tipo) VALUES (?, ?, ?, ?)`,
-        [
-          professorId,
-          'Nova atribuição',
-          `Foi-lhe atribuída a disciplina "${disciplina.nome}" na turma ${turma.nome} (${turma.serie_classe}ª classe).`,
-          'atribuicao',
-        ]
-      );
-    } catch (_) { /* notificação opcional; a atribuição já foi validada e guardada */ }
-
-    return res.status(201).json({ message: 'Professor atribuído com sucesso.' });
+    return res.status(201).json({
+      message: `Professor atribuído com sucesso a ${turmas.length} turma(s).`,
+      turmas: turmas.map(({ id, nome, serie_classe }) => ({ id, nome, serie_classe })),
+    });
   } catch (err) {
+    if (connection) {
+      try { await connection.rollback(); } catch (_) {}
+    }
+    if (err.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ message: 'Esta atribuição já existe para este professor, disciplina e turma.' });
+    }
     return handleDb(res, err);
+  } finally {
+    if (connection) connection.release();
   }
 };
 

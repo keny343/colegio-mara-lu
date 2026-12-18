@@ -335,11 +335,21 @@ const situacaoComConfig = (periodos, serieClasse, config, notaFinal, notaChamada
 const disciplinaNoAmbitoCoordenador = (user, disciplina, cursoNomeDisciplina) => {
   if (!user || user.role === 'admin') return true;
   if (!temEscopoCoordenacao(user)) return false;
-  const smin = disciplina.serie_min != null ? Number(disciplina.serie_min) : 0;
-  const smax = disciplina.serie_max != null ? Number(disciplina.serie_max) : 13;
   const cursoNome = cursoNomeDisciplina || null;
-  for (let s = smin; s <= smax; s++) {
-    if (coordenadorPodeGerirTurma(user, { serie_classe: s, curso_nome: cursoNome })) return true;
+  const classes = Array.isArray(disciplina.classes)
+    ? disciplina.classes.map(Number)
+    : (disciplina.classes_csv != null
+      ? String(disciplina.classes_csv).split(',').map(Number)
+      : null);
+  const classesAplicaveis = classes && classes.length
+    ? classes
+    : Array.from(
+      { length: (disciplina.serie_max == null ? 13 : Number(disciplina.serie_max)) -
+        (disciplina.serie_min == null ? 0 : Number(disciplina.serie_min)) + 1 },
+      (_, i) => (disciplina.serie_min == null ? 0 : Number(disciplina.serie_min)) + i
+    );
+  for (const serie of classesAplicaveis) {
+    if (coordenadorPodeGerirTurma(user, { serie_classe: serie, curso_nome: cursoNome })) return true;
   }
   return false;
 };
@@ -358,14 +368,22 @@ const verificarCompatibilidadeDisciplinaTurma = (disciplina, turma) => {
     ? Number(disciplina.serie_max)
     : 13;
 
-  const classeCompativel = Number.isInteger(serie) &&
-    Number.isInteger(serieMin) &&
-    Number.isInteger(serieMax) &&
-    serieMin >= 0 &&
-    serieMax <= 13 &&
-    serieMin <= serieMax &&
-    serie >= serieMin &&
-    serie <= serieMax;
+  const classesConfiguradas = Array.isArray(disciplina && disciplina.classes)
+    ? disciplina.classes.map(Number)
+    : (disciplina && disciplina.classes_csv != null
+      ? String(disciplina.classes_csv).split(',').map(Number)
+      : null);
+  const classeCompativel = Number.isInteger(serie) && (
+    classesConfiguradas && classesConfiguradas.length
+      ? classesConfiguradas.includes(serie)
+      : Number.isInteger(serieMin) &&
+        Number.isInteger(serieMax) &&
+        serieMin >= 0 &&
+        serieMax <= 13 &&
+        serieMin <= serieMax &&
+        serie >= serieMin &&
+        serie <= serieMax
+  );
 
   const cursoCompativel = !disciplina || disciplina.curso_id == null ||
     (turma && turma.curso_id != null &&
@@ -394,13 +412,23 @@ const escoposDisciplinaSobrepostos = (a, b) => {
     b.curso_id == null ||
     Number(a.curso_id) === Number(b.curso_id);
 
+  const classesA = a && Array.isArray(a.classes) ? a.classes.map(Number) :
+    (a && a.classes_csv != null ? String(a.classes_csv).split(',').map(Number) : null);
+  const classesB = b && Array.isArray(b.classes) ? b.classes.map(Number) :
+    (b && b.classes_csv != null ? String(b.classes_csv).split(',').map(Number) : null);
   const aMin = a && a.serie_min != null && a.serie_min !== '' ? Number(a.serie_min) : 0;
   const aMax = a && a.serie_max != null && a.serie_max !== '' ? Number(a.serie_max) : 13;
   const bMin = b && b.serie_min != null && b.serie_min !== '' ? Number(b.serie_min) : 0;
   const bMax = b && b.serie_max != null && b.serie_max !== '' ? Number(b.serie_max) : 13;
   const faixasValidas = [aMin, aMax, bMin, bMax].every(Number.isInteger) &&
     aMin <= aMax && bMin <= bMax;
-  const classesSobrepostas = faixasValidas && aMin <= bMax && bMin <= aMax;
+  const classesSobrepostas = classesA && classesA.length && classesB && classesB.length
+    ? classesA.some((classe) => classesB.includes(classe))
+    : classesA && classesA.length
+      ? classesA.some((classe) => classe >= bMin && classe <= bMax)
+      : classesB && classesB.length
+        ? classesB.some((classe) => classe >= aMin && classe <= aMax)
+        : faixasValidas && aMin <= bMax && bMin <= aMax;
 
   return cursoSobreposto && classesSobrepostas;
 };

@@ -105,6 +105,42 @@ describe('curriculum and teacher assignment compatibility', () => {
     });
   });
 
+
+  test('disciplina com classes explícitas rejeita classes intermédias não seleccionadas', () => {
+    const result = verificarCompatibilidadeDisciplinaTurma(
+      { curso_id: null, serie_min: 3, serie_max: 9, classes: [3, 9] },
+      { curso_id: 2, serie_classe: 6 }
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      cursoCompativel: true,
+      classeCompativel: false,
+      motivos: ['classe'],
+    });
+  });
+
+  test('a compatibilidade também reconhece a lista de classes devolvida pela API', () => {
+    expect(verificarCompatibilidadeDisciplinaTurma(
+      { curso_id: null, serie_min: 3, serie_max: 9, classes_csv: '3,9' },
+      { curso_id: 1, serie_classe: 9 }
+    ).ok).toBe(true);
+    expect(verificarCompatibilidadeDisciplinaTurma(
+      { curso_id: null, serie_min: 3, serie_max: 9, classes_csv: '3,9' },
+      { curso_id: 1, serie_classe: 6 }
+    ).ok).toBe(false);
+  });
+
+  test('disciplinas homónimas só colidem quando partilham uma classe explícita', () => {
+    expect(escoposDisciplinaSobrepostos(
+      { curso_id: 2, serie_min: 3, serie_max: 9, classes: [3, 9] },
+      { curso_id: 2, serie_min: 4, serie_max: 8, classes: [4, 8] }
+    )).toBe(false);
+    expect(escoposDisciplinaSobrepostos(
+      { curso_id: 2, serie_min: 3, serie_max: 9, classes: [3, 9] },
+      { curso_id: 2, serie_min: 4, serie_max: 9, classes: [4, 9] }
+    )).toBe(true);
+  });
+
   test('uma disciplina específica só pode ser atribuída ao mesmo curso', () => {
     const result = verificarCompatibilidadeDisciplinaTurma(
       { curso_id: 1, serie_min: 10, serie_max: 13 },
