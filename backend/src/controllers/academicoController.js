@@ -456,29 +456,26 @@ const criarTurma = async (req, res) => {
 
 // ===== ATRIBUIR PROFESSOR (admin ou coordenador no âmbito) =====
 const atribuirProfessor = async (req, res) => {
+  let connection;
   try {
-    const turmaId = Number(req.body.turma_id);
     const disciplinaId = Number(req.body.disciplina_id);
     const professorId = Number(req.body.professor_id);
-    if (![turmaId, disciplinaId, professorId].every((id) => Number.isInteger(id) && id > 0)) {
-      return res.status(400).json({ message: 'Turma, disciplina e professor são obrigatórios e devem ser válidos.' });
-    }
+    const rawTurmas = Array.isArray(req.body.turma_ids)
+      ? req.body.turma_ids
+      : [req.body.turma_id];
+    const turmaIds = [...new Set(rawTurmas.map(Number))];
 
-    const [[turma]] = await db.query(
-      `SELECT t.*, c.nome AS curso_nome
-       FROM turmas t
-       LEFT JOIN cursos c ON c.id = t.curso_id
-       WHERE t.id = ? AND t.ativo = 1 LIMIT 1`,
-      [turmaId]
-    );
-    if (!turma) return res.status(404).json({ message: 'Turma não encontrada ou inactiva.' });
-
-    if (req.user.role !== 'admin' && !coordenadorPodeGerirTurma(req.user, turma)) {
-      return res.status(403).json({ message: 'Só pode atribuir professores em turmas do seu ciclo ou curso.' });
+    if (!Number.isInteger(disciplinaId) || disciplinaId <= 0 ||
+        !Number.isInteger(professorId) || professorId <= 0 ||
+        !turmaIds.length ||
+        turmaIds.some((id) => !Number.isInteger(id) || id <= 0)) {
+      return res.status(400).json({ message: 'Seleccione uma disciplina, um professor e pelo menos uma turma válida.' });
     }
 
     const [[disciplina]] = await db.query(
-      `SELECT d.*, c.nome AS curso_disciplina_nome
+      `SELECT d.*, c.nome AS curso_disciplina_nome,
+              (SELECT GROUP_CONCAT(dc.serie_classe ORDER BY dc.serie_classe SEPARATOR ',')
+                 FROM disciplina_classes dc WHERE dc.disciplina_id = d.id) AS classes_csv
        FROM disciplinas d
        LEFT JOIN cursos c ON c.id = d.curso_id
        WHERE d.id = ? AND d.ativo = 1 LIMIT 1`,
@@ -486,70 +483,94 @@ const atribuirProfessor = async (req, res) => {
     );
     if (!disciplina) return res.status(404).json({ message: 'Disciplina não encontrada ou inactiva.' });
 
+    const classesConfiguradas = disciplina.classes_csv == null
+      ? null
+      : String(disciplina.classes_csv).split(',').map(Number);
+    if (!classesConfiguradas || !classesConfiguradas.length) {
+      return res.status(409).json({
+        message: 'Esta disciplina ainda não tem classes explícitas configuradas. Execute a migração de classes das disciplinas.',
+      });
+    }
+
     const [[professor]] = await db.query(
-      `SELECT id FROM usuarios
-       WHERE id = ? AND role = 'professor' AND ativo = 1 LIMIT 1`,
+      `SELECT id FROM usuarios WHERE id = ? AND role = 'professor' AND ativo = 1 LIMIT 1`,
       [professorId]
     );
     if (!professor) {
       return res.status(400).json({ message: 'O utilizador seleccionado não é um professor activo.' });
     }
 
-    const compatibilidade = verificarCompatibilidadeDisciplinaTurma(disciplina, turma);
-    if (!compatibilidade.ok) {
-      const motivos = [];
-      if (!compatibilidade.cursoCompativel) {
-        motivos.push(
-          `a disciplina pertence ao curso "${disciplina.curso_disciplina_nome || disciplina.curso_id}", enquanto a turma pertence ao curso "${turma.curso_nome || turma.curso_id || 'não definido'}"`
-        );
+    const placeholders = turmaIds.map(() => '?').join(',');
+    const [turmas] = await db.query(
+      `SELECT t.*, c.nome AS curso_nome
+       FROM turmas t LEFT JOIN cursos c ON c.id = t.curso_id
+       WHERE t.ativo = 1 AND t.id IN (${placeholders})`,
+      turmaIds
+    );
+    if (turmas.length !== turmaIds.length) {
+      return res.status(404).json({ message: 'Uma ou mais turmas não existem ou estão inactivas.' });
+    }
+
+    for (const turma of turmas) {
+      if (req.user.role !== 'admin' && !coordenadorPodeGerirTurma(req.user, turma)) {
+        return res.status(403).json({ message: `Não tem permissão para gerir a turma "${turma.nome}".` });
       }
-      if (!compatibilidade.classeCompativel) {
-        const min = disciplina.serie_min == null ? 0 : Number(disciplina.serie_min);
-        const max = disciplina.serie_max == null ? 13 : Number(disciplina.serie_max);
-        motivos.push(
-          `a disciplina está configurada para as classes ${min} a ${max}, mas a turma é da classe ${turma.serie_classe}`
-        );
+      const compatibilidade = verificarCompatibilidadeDisciplinaTurma(disciplina, turma);
+      if (!compatibilidade.ok) {
+        const motivo = !compatibilidade.cursoCompativel
+          ? `curso incompatível com "${disciplina.curso_disciplina_nome || disciplina.curso_id}"`
+          : `classe ${turma.serie_classe} não configurada para esta disciplina`;
+        return res.status(422).json({
+          code: 'DISCIPLINA_TURMA_INCOMPATIVEL',
+          message: `Não é possível atribuir "${disciplina.nome}" à turma "${turma.nome}": ${motivo}.`,
+        });
       }
-      return res.status(422).json({
-        code: 'DISCIPLINA_TURMA_INCOMPATIVEL',
-        message: `Não é possível atribuir "${disciplina.nome}" à turma "${turma.nome}": ${motivos.join('; ')}.`,
+    }
+
+    const [existentes] = await db.query(
+      `SELECT turma_id FROM turma_professores
+       WHERE professor_id = ? AND disciplina_id = ? AND turma_id IN (${placeholders})`,
+      [professorId, disciplinaId, ...turmaIds]
+    );
+    if (existentes.length) {
+      const jaAtribuidas = new Set(existentes.map((row) => Number(row.turma_id)));
+      const nomes = turmas.filter((turma) => jaAtribuidas.has(Number(turma.id))).map((turma) => turma.nome);
+      return res.status(409).json({
+        message: `Este professor já está atribuído a "${disciplina.nome}" nas turmas: ${nomes.join(', ')}.`,
       });
     }
 
-    const [jaExiste] = await db.query(
-      'SELECT id, professor_id FROM turma_professores WHERE turma_id = ? AND disciplina_id = ? LIMIT 1',
-      [turmaId, disciplinaId]
+    connection = await db.getConnection();
+    await connection.beginTransaction();
+    const values = turmaIds.map((turmaId) => [turmaId, disciplinaId, professorId]);
+    await connection.query(
+      'INSERT INTO turma_professores (turma_id, disciplina_id, professor_id) VALUES ?',
+      [values]
     );
-    if (jaExiste.length > 0) {
-      if (String(jaExiste[0].professor_id) === String(professorId)) {
-        return res.status(409).json({ message: 'Este professor já está atribuído a esta disciplina nesta turma.' });
-      }
-      await db.query(
-        'UPDATE turma_professores SET professor_id = ? WHERE turma_id = ? AND disciplina_id = ?',
-        [professorId, turmaId, disciplinaId]
-      );
-    } else {
-      await db.query(
-        'INSERT INTO turma_professores (turma_id, disciplina_id, professor_id) VALUES (?,?,?)',
-        [turmaId, disciplinaId, professorId]
-      );
+    await connection.commit();
+
+    for (const turma of turmas) {
+      try {
+        await db.query(
+          'INSERT INTO notificacoes (usuario_id, titulo, mensagem, tipo) VALUES (?, ?, ?, ?)',
+          [professorId, 'Nova atribuição',
+            `Foi-lhe atribuída a disciplina "${disciplina.nome}" na turma ${turma.nome} (${turma.serie_classe}ª classe).`,
+            'atribuicao']
+        );
+      } catch (_) { /* notificação opcional */ }
     }
 
-    try {
-      await db.query(
-        `INSERT INTO notificacoes (usuario_id, titulo, mensagem, tipo) VALUES (?, ?, ?, ?)`,
-        [
-          professorId,
-          'Nova atribuição',
-          `Foi-lhe atribuída a disciplina "${disciplina.nome}" na turma ${turma.nome} (${turma.serie_classe}ª classe).`,
-          'atribuicao',
-        ]
-      );
-    } catch (_) { /* notificação opcional; a atribuição já foi validada e guardada */ }
-
-    return res.status(201).json({ message: 'Professor atribuído com sucesso.' });
+    return res.status(201).json({
+      message: `Professor atribuído com sucesso a ${turmas.length} turma(s).`,
+      turmas: turmas.map(({ id, nome, serie_classe }) => ({ id, nome, serie_classe })),
+    });
   } catch (err) {
+    if (connection) {
+      try { await connection.rollback(); } catch (_) {}
+    }
     return handleDb(res, err);
+  } finally {
+    if (connection) connection.release();
   }
 };
 
