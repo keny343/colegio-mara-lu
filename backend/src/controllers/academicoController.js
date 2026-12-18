@@ -277,9 +277,11 @@ const atualizarDisciplina = async (req, res) => {
 
     const nomeNormalizado = normalizarDisciplinaNome(proposta.nome);
     const [candidatasDuplicadas] = await db.query(
-      `SELECT id, nome, curso_id, serie_min, serie_max
-       FROM disciplinas
-       WHERE ativo = 1 AND id <> ? AND LOWER(TRIM(nome)) = LOWER(TRIM(?))`,
+      `SELECT d.id, d.nome, d.curso_id, d.serie_min, d.serie_max,
+              (SELECT GROUP_CONCAT(dc.serie_classe ORDER BY dc.serie_classe SEPARATOR ',')
+                 FROM disciplina_classes dc WHERE dc.disciplina_id = d.id) AS classes_csv
+       FROM disciplinas d
+       WHERE d.ativo = 1 AND d.id <> ? AND LOWER(TRIM(d.nome)) = LOWER(TRIM(?))`,
       [id, proposta.nome]
     );
     const duplicada = candidatasDuplicadas.find((d) =>
@@ -397,7 +399,9 @@ const atualizarTurma = async (req, res) => {
 
     if (escopoAlterado) {
       const [disciplinasAtribuidas] = await db.query(
-        `SELECT d.id, d.nome, d.curso_id, d.serie_min, d.serie_max
+        `SELECT d.id, d.nome, d.curso_id, d.serie_min, d.serie_max,
+                (SELECT GROUP_CONCAT(dc.serie_classe ORDER BY dc.serie_classe SEPARATOR ',')
+                   FROM disciplina_classes dc WHERE dc.disciplina_id = d.id) AS classes_csv
          FROM turma_professores tp
          INNER JOIN disciplinas d ON d.id = tp.disciplina_id AND d.ativo = 1
          WHERE tp.turma_id = ?`,
