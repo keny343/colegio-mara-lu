@@ -54,7 +54,7 @@ const verificarAcessoTurmaStaff = async (user, turma) => {
 const handleDb = (res, err) => {
   if (err.code === 'ER_NO_SUCH_TABLE') {
     return res.status(503).json({
-      message: 'Tabelas académicas em falta. Execute: node backend/scripts/migrate-academico.js',
+      message: 'Estrutura académica em falta. Execute as migrações: node backend/scripts/migrate-academico.js e npm run migrate:disciplina-classes (na pasta backend).',
       detail: err.message,
     });
   }
