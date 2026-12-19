@@ -156,6 +156,19 @@ const criarDisciplina = async (req, res) => {
       cursoNome = curso.nome;
     }
 
+    const classesIncompativeis = cursoId == null
+      ? classesSelecionadas.some((classe) => classe > 9)
+      : classesSelecionadas.some((classe) =>
+          classe < 10 || classe > 13 || (classe === 13 && !normalizarDisciplinaNome(cursoNome).includes('inform'))
+        );
+    if (classesIncompativeis) {
+      return res.status(400).json({
+        message: cursoId == null
+          ? 'Disciplinas sem curso só podem ser associadas da Pré-escolar à 9.ª classe.'
+          : 'Cursos seleccionados só podem usar da 10.ª à 12.ª classe; a 13.ª classe é exclusiva do curso técnico de Informática.',
+      });
+    }
+
     if (req.user.role !== 'admin' &&
         !disciplinaNoAmbitoCoordenador(req.user, { ...escopoNovo }, cursoNome)) {
       return res.status(403).json({
