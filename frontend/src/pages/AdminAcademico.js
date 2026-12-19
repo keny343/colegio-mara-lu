@@ -931,15 +931,33 @@ export default function AdminAcademico() {
                 <Input id="aa-disc-nome" value={discForm.nome} onChange={e => setDiscForm({ ...discForm, nome: e.target.value })} required />
               </FormField>
               <FormField label="Curso (opcional)" htmlFor="aa-disc-curso">
-                <Select id="aa-disc-curso" value={discForm.curso_id} onChange={e => setDiscForm({ ...discForm, curso_id: e.target.value })}>
-                  <option value="">Geral</option>
+                <Select id="aa-disc-curso" value={discForm.curso_id} onChange={e => {
+                  const cursoId = e.target.value;
+                  const curso = cursosUnicos.find(c => String(c.id) === String(cursoId));
+                  const isCursoTecnico = normalizarNome(curso?.nome || '').includes('inform');
+                  setDiscForm(current => ({
+                    ...current,
+                    curso_id: cursoId,
+                    classes: current.classes.filter(classe =>
+                      cursoId
+                        ? (classe >= 10 && classe <= 12) || (classe === 13 && isCursoTecnico)
+                        : classe >= 0 && classe <= 9
+                    ),
+                  }));
+                }}>
+                  <option value="">Geral (Pré-escolar à 9.ª classe)</option>
                   {cursosUnicos.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
                 </Select>
               </FormField>
               <div className="form-group">
                 <label>Classes em que a disciplina será leccionada *</label>
                 <div className="disc-classes-grid">
-                  {CLASSES_PADRAO.map(classe => (
+                  {CLASSES_PADRAO.filter(classe => {
+                    const curso = cursosUnicos.find(c => String(c.id) === String(discForm.curso_id));
+                    if (!discForm.curso_id) return classe.value >= 0 && classe.value <= 9;
+                    const isCursoTecnico = normalizarNome(curso?.nome || '').includes('inform');
+                    return (classe.value >= 10 && classe.value <= 12) || (classe.value === 13 && isCursoTecnico);
+                  }).map(classe => (
                     <label className="check-label" key={classe.value}>
                       <input
                         type="checkbox"
