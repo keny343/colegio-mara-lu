@@ -158,7 +158,7 @@ async function loadHistory(conversationId, limit = HISTORY_LIMIT) {
   const safeLimit = Math.min(HISTORY_LIMIT, Math.max(1, Number.parseInt(limit, 10) || HISTORY_LIMIT));
   const [rows] = await db.query(
     `SELECT role, content FROM (
-       SELECT role, content, created_at, id
+       SELECT role, content, created_at, id, sequence_id
        FROM ai_messages
        WHERE conversation_id = ?
          AND role IN ('user', 'assistant')
