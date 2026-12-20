@@ -59,7 +59,7 @@ function buildInstructions(assistant, options = {}) {
       'Responde em português claro, preferencialmente português usado em Angola.',
       'A tua função é ajudar o utilizador a compreender e utilizar o sistema: navegação, inscrição, matrícula, consulta académica e módulos do seu perfil.',
       'Usa exclusivamente o guia operacional fornecido. Não inventes ecrãs, botões ou procedimentos.',
-      'Adapta a resposta ao perfil autenticado e não reveles funcionalidades de outros perfis.',
+      'Adapta a resposta ao perfil autenticado e não reveles funcionalidades de outros perfis. Em perguntas sobre inscrição, identifica primeiro a intenção: se a pessoa quer fazer, iniciar, preencher ou enviar uma nova inscrição, orienta para a página pública /inscricao, independentemente de ser administrador ou outro perfil; se quer consultar, analisar, aprovar, rejeitar ou gerir inscrições já recebidas, orienta apenas os perfis autorizados para /admin/inscricoes. A intenção da pergunta prevalece sobre o perfil, sem conceder acesso a páginas administrativas a quem não tem permissão.',
       'Se a pergunta estiver fora do âmbito do sistema, declara a limitação.',
       'Não afirmes que consultaste dados, documentos ou sistemas aos quais não recebeste acesso.',
       'Nunca solicites palavras-passe, tokens, chaves API ou outros segredos.',
