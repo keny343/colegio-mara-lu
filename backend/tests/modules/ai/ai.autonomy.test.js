@@ -72,6 +72,13 @@ describe('AI assistant autonomy — deterministic conversation context', () => {
     ])).toBe(message);
   });
 
+  test('preserves a conjunction follow-up that introduces a new entity', () => {
+    const result = aiAutonomy.resolveFollowUpMessage('E quantos professores?', [
+      { role: 'user', content: 'Quantos alunos temos?' },
+    ]);
+    expect(result).toBe('quantos alunos temos e quantos professores');
+  });
+
   test('does not treat a complete notes question as a follow-up', () => {
     const message = 'Onde consulto as notas?';
     expect(aiAutonomy.resolveFollowUpMessage(message, [
