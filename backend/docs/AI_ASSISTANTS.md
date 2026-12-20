@@ -22,16 +22,17 @@ Interface administrativa com os três assistentes: `/admin/assistentes-ia` (apen
 5. O pedido é registado em `ai_request_audit`, sem conteúdo da mensagem.
 6. A reserva e a liquidação são registadas em `ai_usage_reservations` e `ai_usage_ledger`.
 
-O histórico usado como contexto é carregado do servidor; mensagens de sistema ou papéis enviados pelo browser não são aceites como contexto.
+O histórico usado como contexto é carregado do servidor; mensagens de sistema ou papéis enviados pelo browser não são aceites como contexto. A recuperação e a reconstrução do histórico usam `sequence_id` (ordem de inserção), nunca UUID aleatórios para desempatar timestamps.
 
 ## Migração SQL
 
-Migração idempotente: `backend/migrations/ai/001_ai_assistants.sql`.
+Migrações: `backend/migrations/ai/001_ai_assistants.sql` e `backend/migrations/ai/003_ai_message_sequence.sql`.
 
 - Cria as seis tabelas necessárias se ainda não existirem.
 - Cria a tabela de auditoria já com as colunas `model` e `reserved_usd`.
 - Insere o orçamento inicial de US$5 apenas se o registo `id = 1` não existir.
-- Não apaga nem substitui dados existentes. Em bases antigas, verificar as colunas antes de executar qualquer `ALTER TABLE` manual.
+- Não apaga nem substitui dados existentes. A migração `003` adiciona `sequence_id` auto-incremental a `ai_messages` para preservar a ordem exacta de inserção mesmo quando várias mensagens partilham o mesmo segundo em `created_at`.
+- Executar `003_ai_message_sequence.sql` uma única vez depois da migração inicial. Não voltar a executar se a coluna `sequence_id` já existir.
 
 ## Integração OpenAI
 
