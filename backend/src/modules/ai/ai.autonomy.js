@@ -46,7 +46,13 @@ function isFollowUpMessage(message) {
   const normalized = normalizeText(message);
   if (!normalized || normalized.length > 140 || !FOLLOW_UP_PREFIX.test(normalized)) return false;
 
-  // Perguntas que já identificam um novo assunto não devem herdar o contexto anterior.
+  // Conjunções como "E..." assinalam continuação mesmo quando nomeiam
+  // uma entidade nova ("E quantos professores?"). Já "Onde consulto as notas?"
+  // é uma pergunta completa e não deve herdar o tema anterior.
+  if (/^(?:e|entao|agora|tambem|nesse|nessa|neste|nesta|por que|porque)\b/.test(normalized)) {
+    return true;
+  }
+
   const independentTopic = /\b(?:nota|notas|avaliacao|avaliacoes|falta|faltas|matricula|matriculas|aluno|alunos|professor|professores|turma|turmas|disciplina|disciplinas|curso|cursos|senha|palavra passe|credencial|inscricao|inscricoes|propina|pagamento|horario|horarios)\b/;
   return !independentTopic.test(normalized);
 }
