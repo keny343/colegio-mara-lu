@@ -3,7 +3,7 @@ const db = require('../../config/database');
 const PERIODS = ['1PP', '1PT', '2PP', '2PT', '3PP', '3PT'];
 
 const BASE_RULES = [
-  'Os períodos académicos configurados no sistema são 1PP, 1PT, 2PP, 2PT, 3PP e 3PT.',
+  'Os períodos académicos configurados no sistema são 1PP, 1PT, 2PP, 3PP e 3PT.',
   'O sistema organiza os seis períodos em três trimestres: parcial e trimestral em cada trimestre.',
   'Na 1.ª à 6.ª classe, a escala de notas é de 0 a 10 e a classificação mínima de aprovação por disciplina é 5.',
   'Na 7.ª à 13.ª classe, a escala de notas é de 0 a 20 e a classificação mínima de aprovação por disciplina é 10.',
@@ -79,7 +79,7 @@ async function getInstitutionalContext() {
           : '');
       const course = row.curso_nome ? ` — curso: ${row.curso_nome}` : '';
       const key = Number(row.disciplina_chave) === 1 ? ' [disciplina-chave]' : '';
-      return `- ${row.nome}${course}${range}${key}`;
+      return `- ${row.nome}${course}${classes}${key}`;
     },
     7000
   );
