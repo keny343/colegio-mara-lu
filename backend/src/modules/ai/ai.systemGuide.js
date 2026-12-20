@@ -15,7 +15,7 @@ const ROLE_GUIDES = Object.freeze({
   aluno: [
     'Perfil autenticado: aluno.',
     'Módulos disponíveis no Portal (/portal): notas e desempenho, faltas, materiais didácticos, plano curricular, calendário, mensagens, documentos, notificações, perfil, gestão de alunos associados e inscrições.',
-    'Inscrição pública: /inscricao. Depois de criada, o aluno acompanha o estado em /portal/inscricoes.',
+    'Inscrição pública: /inscricao. O formulário pede primeiro nome, último nome, BI, data de nascimento, cópia/foto do BI, classe pretendida e ano lectivo. Nacionalidade, telefone de emergência, nome da mãe e nome do pai são campos apresentados no formulário. A partir da 2.ª classe, também exige nome do encarregado e certificado/boletim da classe anterior. Depois de enviar, a secretaria analisa o pedido; a conta fica inactiva até à aprovação. Depois de aprovada, o aluno pode aceder ao Portal e acompanhar a inscrição em /portal/inscricoes.',
     'Consulta de notas e faltas: Portal → secções de desempenho académico e faltas.',
     'Materiais e plano curricular: /portal/materiais e /portal/plano-curricular.',
     'Não tem acesso às páginas /admin nem aos assistentes Institucional e BI. Pode utilizar o Assistente Geral em /assistente.',
@@ -38,7 +38,7 @@ const ROLE_GUIDES = Object.freeze({
   admin: [
     'Perfil autenticado: administrador.',
     'Painel e indicadores gerais: /admin.',
-    'Inscrições recebidas, análise, aprovação/rejeição e consulta do estado: /admin/inscricoes.',
+    'Inscrições recebidas, análise dos dados e documentos, aprovação/rejeição e consulta do estado: /admin/inscricoes. Esta rota é para gerir pedidos já submetidos, não para iniciar uma nova inscrição.',
     'Matrículas, cursos, disciplinas, turmas e horários: /admin/academico.',
     'Lançamento e consulta de notas: /admin/notas, respeitando as permissões configuradas.',
     'Utilizadores e contas: /admin/usuarios. Séries/classes: /admin/series.',
@@ -120,26 +120,39 @@ function buildGeneralMockReply(userRole, message) {
     if (role === 'aluno') {
       return 'Para acompanhar o estado da sua inscrição, abra /portal/inscricoes (Minhas Inscrições). Consulte o estado apresentado no respectivo pedido. Se precisar de esclarecimentos sobre a análise, contacte a secretaria.';
     }
-    return 'Para acompanhar o estado das inscrições recebidas, abra /admin/inscricoes. Consulte a lista de pedidos e o estado actualizado de cada processo; quando necessário, abra o registo para analisar os dados e documentos. Após a aprovação, a matrícula é tratada em /admin/academico.';
+    if (role === 'admin' || role === 'coordenador') {
+      return 'Para acompanhar as inscrições recebidas pelo colégio, abra /admin/inscricoes. Consulte a lista de pedidos e o estado actualizado de cada processo; quando necessário, abra o registo para analisar os dados e documentos. Após a aprovação, a matrícula é tratada em /admin/academico.';
+    }
+    return 'Para esclarecer o estado de uma inscrição, contacte a secretaria do colégio. A área administrativa de inscrições não está disponível para o seu perfil.';
   }
 
   if (/\binscri/.test(normalized)) {
-    if (role === 'aluno') {
+    const asksToSubmit = /\b(?:como faco|como fazer|quero fazer|pretendo fazer|realizar|efectuar|efetuar|criar|submeter|enviar|nova)\b/.test(normalized);
+    const asksToManage = /\b(?:gerir|gestionar|administrar|aprovar|rejeitar|analisar|actualizar|atualizar|inscricoes recebidas|pedidos recebidos|lista de inscricoes)\b/.test(normalized);
+
+    if (asksToSubmit || (!asksToManage && role === 'aluno')) {
       return [
-        'Para efectuar uma inscrição, aceda a /inscricao e preencha o formulário público.',
-        'Depois de submeter, acompanhe o estado em /portal/inscricoes (Minhas Inscrições).',
-        'A matrícula académica é um processo posterior, tratado pela administração/coordenação no módulo Académico.',
+        'Para realizar uma nova inscrição de aluno, abra a página pública /inscricao (também disponível no botão “Fazer inscrição” da página inicial).',
+        'Preencha o primeiro nome, último nome, número do BI e data de nascimento; anexe uma cópia ou fotografia do BI.',
+        'Seleccione a classe pretendida e o ano lectivo. O formulário também apresenta campos de nacionalidade, telefone de emergência e nomes dos pais.',
+        'A partir da 2.ª classe, indique o nome do encarregado e anexe o certificado ou boletim de notas da classe anterior.',
+        'No fim, carregue em “Enviar inscrição”. A secretaria irá analisar os dados e documentos; a conta fica inactiva até à aprovação.',
+        'Depois da aprovação, o aluno poderá aceder ao Portal. Para acompanhamento, consulte /portal/inscricoes quando o acesso estiver disponível.',
       ].join(' ');
     }
-    return [
-      'Para gerir inscrições recebidas, abra /admin/inscricoes.',
-      'Aí a equipa pode consultar os pedidos, analisar os dados e documentos e actualizar o estado conforme as opções disponíveis.',
-      'Depois da aprovação, o processo de matrícula e atribuição de turma é tratado em /admin/academico.',
-    ].join(' ');
+
+    if (asksToManage || role === 'admin' || role === 'coordenador') {
+      return [
+        'Para gerir inscrições já submetidas, abra /admin/inscricoes.',
+        'Aí a equipa autorizada pode consultar os pedidos, analisar os dados e documentos e actualizar o estado conforme as opções disponíveis.',
+        'Depois da aprovação, o processo de matrícula e atribuição de turma é tratado em /admin/academico.',
+      ].join(' ');
+    }
+
+    return 'Para iniciar uma nova inscrição, utilize a página pública /inscricao. Para dúvidas sobre o processo, contacte a secretaria do colégio.';
   }
 
-  if (/\bmatricul/.test(normalized)) {
-    if (role === 'aluno') {
+  if (role === 'aluno') {
       return 'A matrícula académica é tratada pela administração/coordenação depois da aprovação da inscrição. Pode acompanhar a sua situação no Portal (/portal) ou contactar a secretaria se precisar de confirmação.';
     }
     return [
