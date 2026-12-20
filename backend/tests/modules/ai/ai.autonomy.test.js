@@ -10,6 +10,15 @@ describe('AI assistant autonomy — deterministic conversation context', () => {
     expect(result).toContain('onde acompanho');
   });
 
+  test('recognises a follow-up without an initial conjunction', () => {
+    const result = aiAutonomy.resolveFollowUpMessage(
+      'onde acompanho',
+      [{ role: 'user', content: 'Como faço uma inscrição?' }]
+    );
+    expect(result).toContain('inscricao');
+    expect(result).toContain('onde acompanho');
+  });
+
   test('replaces an earlier trimester when the follow-up specifies a new one', () => {
     const result = aiAutonomy.resolveFollowUpMessage(
       'E no 2.º trimestre?',
@@ -57,5 +66,7 @@ describe('AI assistant autonomy — deterministic conversation context', () => {
   test('does not invent context when there is no previous user message', () => {
     expect(aiAutonomy.resolveFollowUpMessage('E no segundo trimestre?', []))
       .toBe('E no segundo trimestre?');
+    expect(aiAutonomy.resolveFollowUpMessage('Onde acompanho?', []))
+      .toBe('Onde acompanho?');
   });
 });
