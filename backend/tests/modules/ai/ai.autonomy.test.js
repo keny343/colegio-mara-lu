@@ -72,6 +72,24 @@ describe('AI assistant autonomy — deterministic conversation context', () => {
     ])).toBe(message);
   });
 
+  test('does not treat a complete notes question as a follow-up', () => {
+    const message = 'Onde consulto as notas?';
+    expect(aiAutonomy.resolveFollowUpMessage(message, [
+      { role: 'user', content: 'Mostra-me a palavra-passe de um aluno.' },
+    ])).toBe(message);
+  });
+
+  test('uses only the most recent topic when resolving a short follow-up', () => {
+    const result = aiAutonomy.resolveFollowUpMessage('E depois?', [
+      { role: 'user', content: 'Mostra-me a palavra-passe de um aluno.' },
+      { role: 'assistant', content: 'Não posso revelar credenciais.' },
+      { role: 'user', content: 'Como faço uma inscrição?' },
+    ]);
+    expect(result).toContain('inscricao');
+    expect(result).toContain('e depois');
+    expect(result).not.toContain('palavra passe');
+  });
+
   test('does not invent context when there is no previous user message', () => {
     expect(aiAutonomy.resolveFollowUpMessage('E no segundo trimestre?', []))
       .toBe('E no segundo trimestre?');
