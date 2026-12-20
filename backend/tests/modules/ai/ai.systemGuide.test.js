@@ -16,18 +16,29 @@ describe('Guia operacional do Assistente Geral', () => {
     expect(guide).toContain('Assistente');
   });
 
-  test('mock de inscrição adapta-se ao perfil', () => {
-    const aluno = systemGuide.buildGeneralMockReply('aluno', 'Como faço uma inscrição?');
-    const admin = systemGuide.buildGeneralMockReply('admin', 'Como faço uma inscrição?');
-    expect(aluno).toContain('/portal/inscricoes');
-    expect(admin).toContain('/admin/inscricoes');
+  test('prioriza a intenção de realizar uma nova inscrição, independentemente do perfil', () => {
+    for (const role of ['aluno', 'professor', 'coordenador', 'admin']) {
+      const reply = systemGuide.buildGeneralMockReply(role, 'Como faço uma inscrição?');
+      expect(reply).toContain('/inscricao');
+      expect(reply).toContain('cópia ou fotografia do BI');
+      expect(reply).toContain('A partir da 2.ª classe');
+      expect(reply).not.toContain('/admin/inscricoes');
+    }
   });
 
-  test('distingue acompanhar uma inscrição de gerir inscrições recebidas', () => {
-    const reply = systemGuide.buildGeneralMockReply('admin', 'Como faço uma inscrição? onde acompanho');
-    expect(reply).toContain('acompanhar o estado das inscrições');
+  test('distingue gestão de inscrições recebidas da submissão de uma nova inscrição', () => {
+    const reply = systemGuide.buildGeneralMockReply('admin', 'Como posso gerir as inscrições recebidas?');
     expect(reply).toContain('/admin/inscricoes');
-    expect(reply).not.toContain('actualizar o estado conforme as opções disponíveis');
+    expect(reply).toContain('pedidos já submetidos');
+    expect(reply).toContain('/admin/academico');
+    expect(reply).not.toContain('cópia ou fotografia do BI');
+  });
+
+  test('orienta o acompanhamento de inscrição segundo o perfil', () => {
+    const aluno = systemGuide.buildGeneralMockReply('aluno', 'Onde acompanho o estado da minha inscrição?');
+    const admin = systemGuide.buildGeneralMockReply('admin', 'Onde acompanho as inscrições recebidas?');
+    expect(aluno).toContain('/portal/inscricoes');
+    expect(admin).toContain('/admin/inscricoes');
   });
 
   test('reconhece matrícula com acento e orienta o administrador ao módulo académico', () => {
