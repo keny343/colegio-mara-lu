@@ -89,7 +89,7 @@ async function getConversation(user, conversationId) {
     `SELECT id, role, content, mode, status, meta_json AS metaJson, created_at AS createdAt
      FROM ai_messages
      WHERE conversation_id = ?
-     ORDER BY created_at ASC
+     ORDER BY sequence_id ASC
      LIMIT ${CONVERSATION_MESSAGE_LIMIT}`,
     [conversationId]
   );
