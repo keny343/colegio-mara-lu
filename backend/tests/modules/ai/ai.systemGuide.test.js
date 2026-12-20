@@ -23,6 +23,13 @@ describe('Guia operacional do Assistente Geral', () => {
     expect(admin).toContain('/admin/inscricoes');
   });
 
+  test('distingue acompanhar uma inscrição de gerir inscrições recebidas', () => {
+    const reply = systemGuide.buildGeneralMockReply('admin', 'Como faço uma inscrição? onde acompanho');
+    expect(reply).toContain('acompanhar o estado das inscrições');
+    expect(reply).toContain('/admin/inscricoes');
+    expect(reply).not.toContain('actualizar o estado conforme as opções disponíveis');
+  });
+
   test('reconhece matrícula com acento e orienta o administrador ao módulo académico', () => {
     const reply = systemGuide.buildGeneralMockReply('admin', 'Como faço uma matrícula?');
     expect(reply).toContain('/admin/academico');
