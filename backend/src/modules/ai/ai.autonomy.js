@@ -42,28 +42,45 @@ function appendFollowUp(context, followUp) {
  * pela ordem em que ocorreram. Assim, vários seguimentos não perdem a intenção
  * inicial e substituem apenas o filtro explicitamente alterado.
  */
+function isFollowUpMessage(message) {
+  const normalized = normalizeText(message);
+  if (!normalized || normalized.length > 140 || !FOLLOW_UP_PREFIX.test(normalized)) return false;
+
+  // Perguntas que já identificam um novo assunto não devem herdar o contexto anterior.
+  const independentTopic = /\b(?:nota|notas|avaliacao|avaliacoes|falta|faltas|matricula|matriculas|aluno|alunos|professor|professores|turma|turmas|disciplina|disciplinas|curso|cursos|senha|palavra passe|credencial|inscricao|inscricoes|propina|pagamento|horario|horarios)\b/;
+  return !independentTopic.test(normalized);
+}
+
 function resolveFollowUpMessage(message, history) {
   const current = normalizeText(message);
-  if (!current || current.length > 140 || !FOLLOW_UP_PREFIX.test(current)) {
-    return String(message || '').trim();
+  if (!isFollowUpMessage(current)) return String(message || '').trim();
+
+  const userMessages = Array.isArray(history)
+    ? history.filter((item) =>
+        item && item.role === 'user' &&
+        typeof item.content === 'string' && item.content.trim()
+      )
+    : [];
+
+  if (!userMessages.length) return String(message || '').trim();
+
+  // Reconstitui apenas a sequência contígua do assunto mais recente.
+  // Mensagens anteriores de outros assuntos nunca entram no novo contexto.
+  const sequence = [];
+  for (let index = userMessages.length - 1; index >= 0; index -= 1) {
+    const prior = normalizeText(userMessages[index].content);
+    if (!prior) continue;
+    sequence.push(prior);
+    if (!isFollowUpMessage(prior)) break;
   }
 
-  let context = '';
-  if (Array.isArray(history)) {
-    for (const item of history) {
-      if (!item || item.role !== 'user' || typeof item.content !== 'string' || !item.content.trim()) {
-        continue;
-      }
-      const priorMessage = normalizeText(item.content);
-      if (!priorMessage) continue;
-      context = !context || !FOLLOW_UP_PREFIX.test(priorMessage)
-        ? priorMessage
-        : appendFollowUp(context, priorMessage);
-    }
+  const ordered = sequence.reverse();
+  let context = ordered.shift() || '';
+  for (const priorFollowUp of ordered) {
+    context = appendFollowUp(context, priorFollowUp);
   }
 
   if (!context) return String(message || '').trim();
-
   const previous = stripSupersededScopes(context, current);
   if (!previous || previous === current) return String(message || '').trim();
   return (previous + ' ' + current).replace(/\s+/g, ' ').trim().slice(0, 500);
