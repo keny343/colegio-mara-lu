@@ -116,6 +116,13 @@ function buildGeneralMockReply(userRole, message) {
     return 'No Portal (/portal), consulte apenas os seus próprios dados e informações académicas. Para dados de outro aluno, não posso fornecer informação privada.';
   }
 
+  if (/\b(?:onde acompanho|como acompanho|acompanhar o estado|acompanhar a inscricao)\b/.test(normalized) && /\binscri/.test(normalized)) {
+    if (role === 'aluno') {
+      return 'Para acompanhar o estado da sua inscrição, abra /portal/inscricoes (Minhas Inscrições). Consulte o estado apresentado no respectivo pedido. Se precisar de esclarecimentos sobre a análise, contacte a secretaria.';
+    }
+    return 'Para acompanhar o estado das inscrições recebidas, abra /admin/inscricoes. Consulte a lista de pedidos e o estado actualizado de cada processo; quando necessário, abra o registo para analisar os dados e documentos. Após a aprovação, a matrícula é tratada em /admin/academico.';
+  }
+
   if (/\binscri/.test(normalized)) {
     if (role === 'aluno') {
       return [
