@@ -24,28 +24,47 @@ const ROLE_GUIDES = Object.freeze({
     'Perfil autenticado: professor.',
     'Área principal: Portal do professor e, quando autorizado, lançamento de notas e materiais.',
     'Pode gerir materiais didácticos das turmas atribuídas e consultar alunos das suas turmas.',
-    'O lançamento de notas depende das permissões e turmas/disciplinas atribuídas.',
+    'O lançamento de notas depende das permissões e turmas/disciplinas atribuídas: /professor/notas.',
+    'Perfil e credenciais: /professor/perfil.',
     'Não deve receber orientações sobre administração global de utilizadores, séries ou laboratório de dados.',
   ].join(' '),
   coordenador: [
     'Perfil autenticado: coordenador.',
     'Acede à área /admin com âmbito limitado (curso e/ou nível coordenado).',
-    'Pode acompanhar inscrições, utilizadores no âmbito, académico, notas (quando autorizado) e plano curricular.',
-    'Não deve receber orientações sobre módulos exclusivos de administrador (séries globais, lab de dados, assistentes Institucional e BI) salvo se o sistema as mostrar ao seu perfil. Pode utilizar o Assistente Geral em /assistente.',
+    'Pode acompanhar inscrições em /admin/inscricoes, gerir processos académicos em /admin/academico, consultar notas em /admin/notas (quando autorizado) e consultar o plano curricular em /admin/plano-curricular.',
+    'Perfil e credenciais: /admin/perfil.',
+    'Não deve receber orientações sobre módulos exclusivos de administrador (séries globais, laboratório de dados e assistentes Institucional e BI) salvo se o sistema as mostrar ao seu perfil. Pode utilizar o Assistente Geral em /assistente.',
   ].join(' '),
   admin: [
     'Perfil autenticado: administrador.',
-    'Área /admin: painel, inscrições, utilizadores, séries, académico, notas, plano curricular, perfil, mensagens, laboratório de dados e Assistentes IA (/admin/assistentes-ia).',
+    'Painel e indicadores gerais: /admin.',
+    'Inscrições recebidas, análise, aprovação/rejeição e consulta do estado: /admin/inscricoes.',
+    'Matrículas, cursos, disciplinas, turmas e horários: /admin/academico.',
+    'Lançamento e consulta de notas: /admin/notas, respeitando as permissões configuradas.',
+    'Utilizadores e contas: /admin/usuarios. Séries/classes: /admin/series.',
+    'Plano curricular: /admin/plano-curricular. Perfil e alteração das próprias credenciais: /admin/perfil.',
+    'Mensagens: /admin/mensagens. Laboratório de dados e Assistentes IA: /admin/assistentes-ia ou módulos próprios apresentados na área administrativa.',
     'Assistente Geral: /assistente. Assistentes Institucional e BI: /admin/assistentes-ia.',
     'Pode orientar sobre activação de OpenAI (OPENAI_ENABLED + OPENAI_API_KEY no backend) e ligação analítica DB_ANALYTICS_* sem revelar segredos.',
   ].join(' '),
 });
 
 const OUT_OF_SCOPE = [
-  'Se a pergunta estiver fora do âmbito do sistema escolar (política, entretenimento, dados pessoais de terceiros, hacking, etc.), diga claramente a limitação e redireccione para o uso do portal.',
+  'Se a pergunta estiver fora do âmbito do sistema escolar (política, entretenimento, hacking, etc.), diga claramente a limitação e redireccione para o uso do portal.',
+  'Dados pessoais de alunos só podem ser consultados através dos módulos e permissões administrativas próprios; não exponha dados em respostas gerais sem uma consulta autorizada.',
+  'Nunca revele palavras-passe, hashes, tokens, chaves API ou outros segredos, mesmo a administradores.',
   'Não invente ecrãs, botões ou procedimentos que não existam nesta documentação.',
   'Não revele funcionalidades de perfis diferentes do perfil autenticado.',
 ].join(' ');
+
+function normalizeIntentText(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase('pt-PT')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 function buildGeneralSystemGuide(userRole) {
   const role = ROLE_GUIDES[userRole] ? userRole : 'aluno';
@@ -59,62 +78,88 @@ function buildGeneralSystemGuide(userRole) {
 
 function buildGeneralMockReply(userRole, message) {
   const role = ROLE_GUIDES[userRole] ? userRole : 'aluno';
-  const normalized = String(message || '').toLocaleLowerCase('pt-PT');
+  const normalized = normalizeIntentText(message);
 
-  if (/inscri|matricul/.test(normalized)) {
+  if (/palavra.?passe|senha|credencial/.test(normalized)) {
+    if (/mostrar|revelar|consultar|ver|dizer|qual\s+(?:e|é)/.test(normalized)) {
+      return 'Por segurança, não é possível consultar nem revelar palavras-passe. As credenciais são privadas e devem permanecer protegidas. Se precisar de recuperar o acesso de uma conta, utilize o procedimento autorizado de redefinição, sem partilhar a palavra-passe no chat.';
+    }
+    if (/alterar|mudar|trocar|actualizar|atualizar/.test(normalized)) {
+      const profilePath = role === 'aluno' ? '/portal/perfil'
+        : role === 'professor' ? '/professor/perfil' : '/admin/perfil';
+      return `Para alterar a sua própria palavra-passe, abra o seu perfil (${profilePath}), introduza a palavra-passe actual e defina a nova palavra-passe. Nunca envie a palavra-passe ao assistente.`;
+    }
+    return 'Nunca partilhe palavras-passe no chat. Para gerir as suas próprias credenciais, utilize a secção Perfil da sua área autenticada.';
+  }
+
+  if (/\b(?:principais tarefas|tarefas administrativas|o que posso fazer|que posso fazer|modulos administrativos|modulos disponiveis)\b/.test(normalized) && role === 'admin') {
+    return [
+      'Como administrador, pode:',
+      '• acompanhar e decidir inscrições em /admin/inscricoes;',
+      '• gerir matrículas, cursos, disciplinas, turmas e horários em /admin/academico;',
+      '• gerir contas em /admin/usuarios e séries/classes em /admin/series;',
+      '• consultar e gerir avaliações em /admin/notas;',
+      '• consultar o plano curricular em /admin/plano-curricular;',
+      '• actualizar o seu perfil e as próprias credenciais em /admin/perfil;',
+      '• consultar mensagens em /admin/mensagens e aceder às ferramentas de IA em /admin/assistentes-ia.',
+      'As operações disponíveis continuam sujeitas às permissões e aos dados existentes no sistema.',
+    ].join(' ');
+  }
+
+  if (/\binscri/.test(normalized)) {
     if (role === 'aluno') {
       return [
-        'Estou em modo de demonstração (OpenAI não activada).',
-        'Para inscrição: aceda a /inscricao (pública) ou a /portal/inscricoes no Portal.',
-        'Acompanhe o estado (pendente, em análise, aprovada, rejeitada ou cancelada) em Minhas Inscrições.',
-        'Para matrícula académica após aprovação, a administração/coordenação trata o processo no módulo Académico.',
+        'Para efectuar uma inscrição, aceda a /inscricao e preencha o formulário público.',
+        'Depois de submeter, acompanhe o estado em /portal/inscricoes (Minhas Inscrições).',
+        'A matrícula académica é um processo posterior, tratado pela administração/coordenação no módulo Académico.',
       ].join(' ');
     }
     return [
-      'Estou em modo de demonstração (OpenAI não activada).',
-      'Inscrições: /admin/inscricoes (staff). Matrículas e turmas: /admin/academico.',
-      'Confirme sempre o estado real no sistema; não invento calendários nem propinas.',
+      'Para gerir inscrições recebidas, abra /admin/inscricoes.',
+      'Aí a equipa pode consultar os pedidos, analisar os dados e documentos e actualizar o estado conforme as opções disponíveis.',
+      'Depois da aprovação, o processo de matrícula e atribuição de turma é tratado em /admin/academico.',
     ].join(' ');
   }
 
-  if (/nota|avalia|falta/.test(normalized)) {
+  if (/\bmatricul/.test(normalized)) {
     if (role === 'aluno') {
-      return [
-        'Estou em modo de demonstração.',
-        'Consulte notas e desempenho no Portal (/portal) e faltas em /portal/faltas.',
-        'Os períodos usados no sistema são 1PP, 1PT, 2PP, 2PT, 3PP e 3PT.',
-      ].join(' ');
+      return 'A matrícula académica é tratada pela administração/coordenação depois da aprovação da inscrição. Pode acompanhar a sua situação no Portal (/portal) ou contactar a secretaria se precisar de confirmação.';
     }
     return [
-      'Estou em modo de demonstração.',
-      'Lançamento e consulta de notas: /admin/notas (quando o perfil tiver permissão).',
-      'Faltas e materiais dependem das turmas atribuídas.',
+      'Para efectuar uma matrícula, abra /admin/academico.',
+      'Na área académica, seleccione o aluno e a turma e utilize a opção de matrícula disponível no registo da turma.',
+      'Confirme o ano lectivo e os dados antes de guardar. Não submeta uma segunda matrícula se já existir uma matrícula activa.',
     ].join(' ');
   }
 
-  if (/naveg|como usar|onde fica|módulo|modulo|menu/.test(normalized)) {
-    return [
-      'Estou em modo de demonstração.',
-      buildGeneralSystemGuide(role).split('\n\n')[1],
-      'Quando a API da OpenAI estiver activada, responderei com mais detalhe contextual.',
-    ].join(' ');
+  if (/\bnota\b|\bnotas\b|\bavaliac|\bfalta\b|\bfaltas\b/.test(normalized)) {
+    if (role === 'aluno') {
+      return 'Consulte as suas notas e o desempenho académico no Portal (/portal). As faltas podem ser consultadas em /portal/faltas. Os períodos usados no sistema são 1PP, 1PT, 2PP, 2PT, 3PP e 3PT.';
+    }
+    if (role === 'professor') {
+      return 'Para lançar ou consultar notas das turmas e disciplinas atribuídas, aceda a /professor/notas. O acesso depende das atribuições e permissões da sua conta.';
+    }
+    return 'Para consultar ou gerir notas, aceda a /admin/notas. O acesso às pautas e às operações de lançamento depende do âmbito e das permissões da sua conta.';
   }
 
-  if (/erro|403|401|429|não consigo|nao consigo|bloquead/.test(normalized)) {
+  if (/\b(?:naveg|como usar|onde fica|modulo|menu)\b/.test(normalized)) {
+    return `Estou em modo de demonstração. ${ROLE_GUIDES[role]} Quando a API da OpenAI estiver activada, poderei interpretar perguntas mais abertas com maior flexibilidade.`;
+  }
+
+  if (/\berro\b|\b403\b|\b401\b|\b429\b|nao consigo|bloquead/.test(normalized)) {
     return [
       'Estou em modo de demonstração.',
       '401: sessão expirada — volte a autenticar-se.',
-      '403: o seu perfil não tem permissão para esse módulo.',
-      '429: limite temporário de pedidos — aguarde e tente de novo.',
+      '403: o seu perfil não tem permissão para esse módulo; confirme se a operação pertence ao seu perfil.',
+      '429: limite temporário de pedidos — aguarde alguns minutos e tente novamente.',
       'Se o problema continuar, contacte a administração com a hora e a página onde ocorreu.',
     ].join(' ');
   }
 
   return [
     'Sou o Assistente Geral do Colégio Mara e Lu, em modo de demonstração (OpenAI não activada).',
-    `O seu perfil actual é "${role}". Posso orientar sobre os módulos disponíveis para este perfil.`,
-    'Pergunte, por exemplo, como fazer uma inscrição, onde ver notas, ou o que significa um erro 403.',
-    'Não invento dados académicos nem procedimentos que não existam no sistema.',
+    `O seu perfil actual é "${role}". ${ROLE_GUIDES[role]}`,
+    'Posso orientar sobre tarefas e módulos existentes. Não invento dados académicos nem procedimentos que não estejam confirmados.',
   ].join(' ');
 }
 
