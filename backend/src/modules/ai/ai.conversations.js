@@ -163,10 +163,10 @@ async function loadHistory(conversationId, limit = HISTORY_LIMIT) {
        WHERE conversation_id = ?
          AND role IN ('user', 'assistant')
          AND status IN ('sent', 'completed')
-       ORDER BY created_at DESC, id DESC
+       ORDER BY sequence_id DESC
        LIMIT ${safeLimit}
      ) recent
-     ORDER BY created_at ASC, id ASC`,
+     ORDER BY sequence_id ASC`,
     [conversationId]
   );
   return rows.map((row) => ({
