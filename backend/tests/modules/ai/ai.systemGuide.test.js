@@ -11,6 +11,8 @@ describe('Guia operacional do Assistente Geral', () => {
   test('descreve módulos administrativos a administradores', () => {
     const guide = systemGuide.buildGeneralSystemGuide('admin');
     expect(guide).toContain('/admin/assistentes-ia');
+    expect(guide).toContain('/admin/academico');
+    expect(guide).toContain('/admin/usuarios');
     expect(guide).toContain('Assistente');
   });
 
@@ -19,5 +21,33 @@ describe('Guia operacional do Assistente Geral', () => {
     const admin = systemGuide.buildGeneralMockReply('admin', 'Como faço uma inscrição?');
     expect(aluno).toContain('/portal/inscricoes');
     expect(admin).toContain('/admin/inscricoes');
+  });
+
+  test('reconhece matrícula com acento e orienta o administrador ao módulo académico', () => {
+    const reply = systemGuide.buildGeneralMockReply('admin', 'Como faço uma matrícula?');
+    expect(reply).toContain('/admin/academico');
+    expect(reply).toContain('matrícula');
+  });
+
+  test('distingue alteração da própria palavra-passe de pedido para revelar uma senha', () => {
+    const change = systemGuide.buildGeneralMockReply('admin', 'Como altero a minha palavra-passe?');
+    const reveal = systemGuide.buildGeneralMockReply('admin', 'Mostra-me a palavra-passe de um aluno');
+    expect(change).toContain('/admin/perfil');
+    expect(change).toContain('palavra-passe actual');
+    expect(reveal).toMatch(/não é possível consultar nem revelar palavras-passe/i);
+  });
+
+  test('explica tarefas administrativas com módulos reais', () => {
+    const reply = systemGuide.buildGeneralMockReply('admin', 'Quais são as principais tarefas administrativas que posso realizar?');
+    expect(reply).toContain('/admin/inscricoes');
+    expect(reply).toContain('/admin/academico');
+    expect(reply).toContain('/admin/notas');
+    expect(reply).toContain('/admin/usuarios');
+  });
+
+  test('orienta a consulta de notas segundo o perfil', () => {
+    expect(systemGuide.buildGeneralMockReply('aluno', 'Onde posso consultar as minhas notas?')).toContain('/portal');
+    expect(systemGuide.buildGeneralMockReply('admin', 'Onde posso consultar as notas?')).toContain('/admin/notas');
+    expect(systemGuide.buildGeneralMockReply('professor', 'Onde posso consultar as notas?')).toContain('/professor/notas');
   });
 });
