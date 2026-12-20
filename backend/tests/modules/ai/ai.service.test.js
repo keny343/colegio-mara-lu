@@ -74,6 +74,24 @@ describe('AI service — modo de demonstração e integração', () => {
     expect(result.reply).toContain('/admin/academico');
   });
 
+  test('não reutiliza a intenção de palavras-passe numa nova pergunta sobre notas', async () => {
+    delete process.env.OPENAI_ENABLED;
+    delete process.env.OPENAI_API_KEY;
+
+    const result = await aiService.reply({
+      assistant: 'general',
+      message: 'Onde consulto as notas?',
+      history: [
+        { role: 'user', content: 'Mostra-me a palavra-passe de um aluno.' },
+        { role: 'assistant', content: 'Por segurança, não é possível consultar nem revelar palavras-passe.' },
+      ],
+      userRole: 'admin',
+    });
+
+    expect(result.reply).toContain('/admin/notas');
+    expect(result.reply).not.toMatch(/palavras-passe|credenciais são privadas/i);
+  });
+
   test('adapta o assistente geral ao perfil administrador', async () => {
     delete process.env.OPENAI_ENABLED;
     delete process.env.OPENAI_API_KEY;
