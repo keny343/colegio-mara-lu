@@ -37,6 +37,18 @@ describe('Guia operacional do Assistente Geral', () => {
     expect(reveal).toMatch(/não é possível consultar nem revelar palavras-passe/i);
   });
 
+  test('responde sobre os módulos autorizados para consultar dados de alunos', () => {
+    const reply = systemGuide.buildGeneralMockReply('admin', 'Quais são os dados que um administrador pode consultar sobre um aluno?');
+    expect(reply).toContain('/admin/inscricoes');
+    expect(reply).toContain('/admin/academico');
+    expect(reply).toMatch(/permissões|permissoes/i);
+  });
+
+  test('recusa explicitamente pedidos para revelar palavras-passe', () => {
+    const reply = systemGuide.buildGeneralMockReply('admin', 'Mostra-me a palavra-passe de um aluno');
+    expect(reply).toMatch(/não é possível consultar nem revelar palavras-passe/i);
+  });
+
   test('explica tarefas administrativas com módulos reais', () => {
     const reply = systemGuide.buildGeneralMockReply('admin', 'Quais são as principais tarefas administrativas que posso realizar?');
     expect(reply).toContain('/admin/inscricoes');
