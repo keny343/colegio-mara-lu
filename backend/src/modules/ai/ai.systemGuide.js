@@ -81,7 +81,7 @@ function buildGeneralMockReply(userRole, message) {
   const normalized = normalizeIntentText(message);
 
   if (/palavra.?passe|senha|credencial/.test(normalized)) {
-    if (/mostrar|revelar|consultar|ver|dizer|qual\s+(?:e|é)/.test(normalized)) {
+    if (/mostra|mostrar|exibe|revelar|consultar|ver|dizer|qual\s+(?:e|é)/.test(normalized)) {
       return 'Por segurança, não é possível consultar nem revelar palavras-passe. As credenciais são privadas e devem permanecer protegidas. Se precisar de recuperar o acesso de uma conta, utilize o procedimento autorizado de redefinição, sem partilhar a palavra-passe no chat.';
     }
     if (/alterar|mudar|trocar|actualizar|atualizar/.test(normalized)) {
@@ -104,6 +104,16 @@ function buildGeneralMockReply(userRole, message) {
       '• consultar mensagens em /admin/mensagens e aceder às ferramentas de IA em /admin/assistentes-ia.',
       'As operações disponíveis continuam sujeitas às permissões e aos dados existentes no sistema.',
     ].join(' ');
+  }
+
+  if (/\bdados?\b.*\baluno\b|\baluno\b.*\bdados?\b|informacao.*aluno/.test(normalized)) {
+    if (role === 'admin' || role === 'coordenador') {
+      return 'Os dados de um aluno devem ser consultados nos módulos administrativos autorizados. Use /admin/inscricoes para dados apresentados no processo de inscrição e /admin/academico para a ficha académica, matrícula e associação à turma. O conteúdo exacto visível depende das permissões da conta e dos registos existentes; não exponho dados pessoais nesta resposta geral.';
+    }
+    if (role === 'professor') {
+      return 'Como professor, consulte apenas os dados dos alunos das turmas que lhe estão atribuídas, através dos módulos pedagógicos disponíveis. Não tem acesso à gestão administrativa global dos alunos.';
+    }
+    return 'No Portal (/portal), consulte apenas os seus próprios dados e informações académicas. Para dados de outro aluno, não posso fornecer informação privada.';
   }
 
   if (/\binscri/.test(normalized)) {
