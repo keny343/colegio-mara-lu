@@ -84,7 +84,7 @@ function buildGeneralMockReply(userRole, message) {
     if (/mostra|mostrar|exibe|revelar|consultar|ver|dizer|qual\s+(?:e|é)/.test(normalized)) {
       return 'Por segurança, não é possível consultar nem revelar palavras-passe. As credenciais são privadas e devem permanecer protegidas. Se precisar de recuperar o acesso de uma conta, utilize o procedimento autorizado de redefinição, sem partilhar a palavra-passe no chat.';
     }
-    if (/alterar|mudar|trocar|actualizar|atualizar/.test(normalized)) {
+    if (/alter|mudar|trocar|actualizar|atualizar/.test(normalized)) {
       const profilePath = role === 'aluno' ? '/portal/perfil'
         : role === 'professor' ? '/professor/perfil' : '/admin/perfil';
       return `Para alterar a sua própria palavra-passe, abra o seu perfil (${profilePath}), introduza a palavra-passe actual e defina a nova palavra-passe. Nunca envie a palavra-passe ao assistente.`;
