@@ -135,7 +135,7 @@ CREATE TABLE turmas (
   ano_letivo YEAR NOT NULL,
   serie_classe INT NOT NULL,
   curso_id INT,
-  turno ENUM('manhã','tarde','noite') DEFAULT 'manhã',
+  turno ENUM('manha','tarde','noite') DEFAULT 'manha',
   ativo TINYINT(1) DEFAULT 1,
   FOREIGN KEY (curso_id) REFERENCES cursos(id) ON DELETE SET NULL
 );

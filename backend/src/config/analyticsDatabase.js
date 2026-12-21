@@ -17,6 +17,18 @@ const CONFIG_MESSAGES = Object.freeze({
   ANALYTICS_TLS_CA_INVALID: 'DB_ANALYTICS_SSL_CA não contém um certificado PEM válido.',
 });
 
+// O TiDB Cloud acrescenta um prefixo do cluster ao nome das contas
+// ("4fKq2abc.colegio_bi"). O prefixo é aceite; o nome da conta continua fixo.
+const CLUSTER_USER_PREFIX = /^[A-Za-z0-9]+\./;
+
+function analyticsBaseUser(user) {
+  return String(user || '').trim().replace(CLUSTER_USER_PREFIX, '').toLocaleLowerCase('en-US');
+}
+
+function isAllowedAnalyticsUser(user) {
+  return analyticsBaseUser(user) === REQUIRED_ANALYTICS_USER;
+}
+
 let pool = null;
 let poolKey = null;
 
@@ -42,7 +54,7 @@ function validateSettings(settings) {
   }
   const port = Number(settings.port);
   if (!Number.isInteger(port) || port < 1 || port > 65535) return 'ANALYTICS_INVALID_PORT';
-  if (String(settings.user).toLocaleLowerCase('en-US') !== REQUIRED_ANALYTICS_USER) {
+  if (!isAllowedAnalyticsUser(settings.user)) {
     return 'ANALYTICS_FORBIDDEN_USER';
   }
   if (settings.ca) {
@@ -114,6 +126,8 @@ async function close() {
 module.exports = {
   REQUIRED_ANALYTICS_USER,
   ANALYTICS_DATABASE,
+  analyticsBaseUser,
+  isAllowedAnalyticsUser,
   isConfigured,
   configurationError,
   validateSettings,

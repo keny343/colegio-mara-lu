@@ -24,7 +24,7 @@ function summarizeConfig(settings, configurationError) {
     port: Number(settings.port) || null,
     user: settings.user || null,
     expectedUser: analyticsDb.REQUIRED_ANALYTICS_USER,
-    userMatchesExpected: String(settings.user || '').toLocaleLowerCase('en-US') === analyticsDb.REQUIRED_ANALYTICS_USER,
+    userMatchesExpected: analyticsDb.isAllowedAnalyticsUser(settings.user),
     database: analyticsDb.ANALYTICS_DATABASE,
     // Nunca se devolve a palavra-passe; só propriedades que denunciam erros de cópia.
     passwordSet: password.length > 0,
@@ -201,7 +201,7 @@ async function runDiagnostics({ env = process.env, createConnection = mysql.crea
       if (identity.databaseName !== analyticsDb.ANALYTICS_DATABASE) {
         result.hints.push(`A sessão está na base "${identity.databaseName}" em vez de defaultdb.`);
       }
-      if (matched.user !== analyticsDb.REQUIRED_ANALYTICS_USER) {
+      if (!analyticsDb.isAllowedAnalyticsUser(matched.user)) {
         result.hints.push(`A conta autenticada é "${matched.user}" e não colegio_bi.`);
       }
     }

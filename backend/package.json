@@ -10,7 +10,8 @@
     "test:watch": "jest --watch",
     "seed:demo": "node scripts/seed-demo.js",
     "migrate:disciplina-classes": "node scripts/migrate-disciplina-classes.js",
-    "migrate:academico": "node scripts/migrate-academico.js"
+    "migrate:academico": "node scripts/migrate-academico.js",
+    "db:bootstrap": "node scripts/bootstrap-database.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.108.2",
