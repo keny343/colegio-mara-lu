@@ -58,6 +58,26 @@ describe('AI service — modo de demonstração e integração', () => {
     expect(result.reply).toContain('/portal/inscricoes');
   });
 
+  test('continua o tema da inscrição depois de um cumprimento (perfil admin)', async () => {
+    delete process.env.OPENAI_ENABLED;
+    delete process.env.OPENAI_API_KEY;
+
+    const result = await aiService.reply({
+      assistant: 'general',
+      message: 'E onde acompanho?',
+      history: [
+        { role: 'user', content: 'Como faço uma inscrição?' },
+        { role: 'assistant', content: 'Abra /inscricao.' },
+        { role: 'user', content: 'ola' },
+        { role: 'assistant', content: 'Olá!' },
+      ],
+      userRole: 'admin',
+    });
+
+    expect(result.reply).toContain('/admin/inscricoes');
+    expect(result.reply).not.toContain('/admin/usuarios');
+  });
+
   test('mantém o contexto quando o seguimento não começa por conjunção', async () => {
     delete process.env.OPENAI_ENABLED;
     delete process.env.OPENAI_API_KEY;

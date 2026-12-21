@@ -3,6 +3,15 @@
  * Usada pelo Assistente Geral para orientar utilizadores sem inventar módulos.
  */
 
+const aiAutonomy = require('./ai.autonomy');
+
+const ROLE_LABELS = Object.freeze({
+  aluno: 'aluno',
+  professor: 'professor',
+  coordenador: 'coordenador',
+  admin: 'administrador',
+});
+
 const COMMON_GUIDE = [
   'O Colégio Mara e Lu usa um portal web com autenticação por email e palavra-passe.',
   'Após o login, o utilizador é encaminhado para o Portal do aluno ou para a área administrativa/staff, consoante o perfil.',
@@ -79,6 +88,13 @@ function buildGeneralSystemGuide(userRole) {
 function buildGeneralMockReply(userRole, message) {
   const role = ROLE_GUIDES[userRole] ? userRole : 'aluno';
   const normalized = normalizeIntentText(message);
+
+  if (aiAutonomy.isSmallTalk(message)) {
+    const greeting = /obrigad|valeu/.test(normalized)
+      ? 'De nada.'
+      : 'Olá! Sou o Assistente Geral do Colégio Mara e Lu.';
+    return `${greeting} Posso ajudar com inscrições, matrículas, notas, faltas, mensagens e outros módulos do seu perfil (${ROLE_LABELS[role]}). Em que posso ajudar?`;
+  }
 
   if (/palavra.?passe|senha|credencial/.test(normalized)) {
     if (/mostra|mostrar|exibe|revelar|consultar|ver|dizer|qual\s+(?:e|é)/.test(normalized)) {

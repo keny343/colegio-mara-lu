@@ -17,6 +17,14 @@ const TRIMESTER_SCOPE = /\b(?:(?:no|na|do|da|ate(?: ao| o)?)\s+)?(?:primeiro|pri
 const CLASS_SCOPE = /\b(?:(?:classe|serie)\s+\d{1,2}|\d{1,2}\s*(?:a|o)?\s*(?:classe|serie)|(?:primeira|primeiro|segunda|segundo|terceira|terceiro|quarta|quarto|quinta|quinto|sexta|sexto|setima|setimo|oitava|oitavo|nona|nono|decima|decimo|decima primeira|decima segunda|decima terceira)\s+classe)\b/;
 const TURMA_SCOPE = /\bturma\s+[a-z0-9]+(?:\s+[a-z])?\b/;
 
+// Cumprimentos e reacções curtas não abrem nem fecham um assunto: um
+// seguimento depois de "olá" ou "obrigado" continua o tema anterior.
+const SMALL_TALK = /^(?:ola|oi|bom dia|boa tarde|boa noite|hey|hello|ok|okay|certo|entendi|percebi|obrigad[oa]|muito obrigad[oa]|valeu|fixe|beleza|tudo bem|como estas|como esta)(?:\s+(?:assistente|obrigad[oa]|tudo bem))*$/;
+
+function isSmallTalk(message) {
+  return SMALL_TALK.test(normalizeText(message));
+}
+
 function removeScope(previous, current, pattern) {
   if (!pattern.test(current)) return previous;
   return previous.replace(new RegExp(pattern.source, 'g'), ' ').replace(/\s+/g, ' ').trim();
@@ -75,7 +83,7 @@ function resolveFollowUpMessage(message, history) {
   const sequence = [];
   for (let index = userMessages.length - 1; index >= 0; index -= 1) {
     const prior = normalizeText(userMessages[index].content);
-    if (!prior) continue;
+    if (!prior || isSmallTalk(prior)) continue;
     sequence.push(prior);
     if (!isFollowUpMessage(prior)) break;
   }
@@ -94,5 +102,6 @@ function resolveFollowUpMessage(message, history) {
 
 module.exports = {
   normalizeText,
+  isSmallTalk,
   resolveFollowUpMessage,
 };

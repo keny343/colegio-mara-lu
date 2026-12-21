@@ -80,4 +80,16 @@ describe('Guia operacional do Assistente Geral', () => {
     expect(systemGuide.buildGeneralMockReply('admin', 'Onde posso consultar as notas?')).toContain('/admin/notas');
     expect(systemGuide.buildGeneralMockReply('professor', 'Onde posso consultar as notas?')).toContain('/professor/notas');
   });
+
+  test('responde a cumprimentos de forma curta, sem listar todas as rotas', () => {
+    const reply = systemGuide.buildGeneralMockReply('admin', 'ola');
+    expect(reply).toContain('Olá!');
+    expect(reply).toContain('administrador');
+    expect(reply).not.toContain('/admin/usuarios');
+    expect(reply.length).toBeLessThan(250);
+  });
+
+  test('agradecimentos recebem resposta curta', () => {
+    expect(systemGuide.buildGeneralMockReply('aluno', 'Obrigado')).toMatch(/^De nada\./);
+  });
 });

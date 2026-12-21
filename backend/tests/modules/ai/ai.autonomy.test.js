@@ -103,4 +103,25 @@ describe('AI assistant autonomy — deterministic conversation context', () => {
     expect(aiAutonomy.resolveFollowUpMessage('Onde acompanho?', []))
       .toBe('Onde acompanho?');
   });
+
+  test('ignora cumprimentos entre a pergunta e o seguimento', () => {
+    const history = [
+      { role: 'user', content: 'Como faço uma inscrição?' },
+      { role: 'assistant', content: 'Abra /inscricao.' },
+      { role: 'user', content: 'olá' },
+      { role: 'assistant', content: 'Olá!' },
+      { role: 'user', content: 'Obrigado!' },
+      { role: 'assistant', content: 'De nada.' },
+    ];
+    expect(aiAutonomy.resolveFollowUpMessage('E onde acompanho?', history))
+      .toBe('como faco uma inscricao e onde acompanho');
+  });
+
+  test('reconhece conversa de circunstância sem a confundir com perguntas', () => {
+    expect(aiAutonomy.isSmallTalk('Olá')).toBe(true);
+    expect(aiAutonomy.isSmallTalk('Bom dia!')).toBe(true);
+    expect(aiAutonomy.isSmallTalk('muito obrigado')).toBe(true);
+    expect(aiAutonomy.isSmallTalk('Olá, como faço uma inscrição?')).toBe(false);
+    expect(aiAutonomy.isSmallTalk('ok, e as notas?')).toBe(false);
+  });
 });
