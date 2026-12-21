@@ -4,9 +4,9 @@ const aiMetrics = require('./ai.metrics');
 const aiService = require('./ai.service');
 const aiAutonomy = require('./ai.autonomy');
 const aiInsights = require('./ai.insights');
+const aiClient = require('./ai.client');
 
 const MAX_OUTPUT_TOKENS = aiBudget.MAX_OUTPUT_TOKENS;
-const OPENAI_TIMEOUT_MS = 30000;
 
 function formatMetricContext(payload) {
   const lines = [
@@ -165,86 +165,61 @@ async function interpretWithOpenAI(message, history, payload, userId = null) {
   });
   const reservationId = await aiBudget.reserveBudget(reservedCost, { assistant: 'bi', userId, model });
 
+  let response;
   try {
-    const response = await globalThis.fetch('https://api.openai.com/v1/responses', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model,
-        instructions,
-        input: [...cleanHistory, { role: 'user', content: message }],
-        max_output_tokens: MAX_OUTPUT_TOKENS,
-        store: false,
-      }),
-      signal: AbortSignal.timeout(OPENAI_TIMEOUT_MS),
-    });
-
-    if (!response.ok) {
-      await aiBudget.settleBudget(reservationId, reservedCost, { estimated: true });
-      const error = new Error('O serviço de IA não conseguiu interpretar os indicadores.');
-      error.status = response.status === 429 ? 503 : 502;
-      throw error;
-    }
-
-    const body = await response.json();
-    const output = aiService.extractOutputText(body);
-    if (!output) {
-      await aiBudget.settleBudget(reservationId, reservedCost, { estimated: true });
-      const error = new Error('O serviço de IA devolveu uma interpretação vazia.');
-      error.status = 502;
-      throw error;
-    }
-
-    const actualCost = body.usage
-      ? aiBudget.calculateActualCost(
-          {
-            inputTokens: body.usage.input_tokens,
-            outputTokens: body.usage.output_tokens,
-          },
-          model
-        )
-      : reservedCost;
-
-    await aiBudget.settleBudget(
-      reservationId,
-      actualCost == null ? reservedCost : actualCost,
-      {
-        usage: body.usage
-          ? {
-              inputTokens: Number(body.usage.input_tokens) || 0,
-              outputTokens: Number(body.usage.output_tokens) || 0,
-            }
-          : null,
-        estimated: !body.usage,
-      }
-    );
-
-    return {
-      reply: output,
-      mode: 'openai',
+    response = await aiClient.createResponse({
       model,
-      usage: body.usage
-        ? {
-            inputTokens: Number(body.usage.input_tokens) || 0,
-            outputTokens: Number(body.usage.output_tokens) || 0,
-            totalTokens: Number(body.usage.total_tokens) || 0,
-          }
-        : null,
-      costUsd: actualCost == null ? reservedCost : actualCost,
-      reservedUsd: reservedCost,
-    };
+      instructions,
+      input: [...cleanHistory, { role: 'user', content: message }],
+      maxOutputTokens: MAX_OUTPUT_TOKENS,
+    });
   } catch (error) {
-    if (error.status) throw error;
     try {
-      await aiBudget.settleBudget(reservationId, reservedCost, { estimated: true });
+      if (error.billable === false) {
+        await aiBudget.releaseBudget(reservationId);
+      } else if (error.usage) {
+        const failedUsage = {
+          inputTokens: Number(error.usage.input_tokens) || 0,
+          outputTokens: Number(error.usage.output_tokens) || 0,
+        };
+        await aiBudget.settleBudget(
+          reservationId,
+          aiBudget.calculateActualCost(failedUsage, model),
+          { usage: failedUsage, estimated: false }
+        );
+      } else {
+        await aiBudget.settleBudget(reservationId, reservedCost, { estimated: true });
+      }
     } catch (_) {
       // Mantém a reserva se a liquidação falhar.
     }
     throw error;
   }
+
+  const usage = response.usage
+    ? {
+        inputTokens: Number(response.usage.input_tokens) || 0,
+        outputTokens: Number(response.usage.output_tokens) || 0,
+        totalTokens: Number(response.usage.total_tokens) || 0,
+      }
+    : null;
+  const actualCost = usage ? aiBudget.calculateActualCost(usage, model) : reservedCost;
+
+  await aiBudget.settleBudget(reservationId, actualCost, {
+    usage: usage
+      ? { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens }
+      : null,
+    estimated: !usage,
+  });
+
+  return {
+    reply: response.text,
+    mode: 'openai',
+    model,
+    usage,
+    costUsd: actualCost,
+    reservedUsd: reservedCost,
+  };
 }
 
 async function reply({ message, history, userId = null }) {

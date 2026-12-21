@@ -143,7 +143,7 @@ function buildGeneralMockReply(userRole, message) {
 
     if (asksToManage || role === 'admin' || role === 'coordenador') {
       return [
-        'Para gerir inscrições já submetidas, abra /admin/inscricoes.',
+        'Para gerir inscrições recebidas (pedidos já submetidos), abra /admin/inscricoes.',
         'Aí a equipa autorizada pode consultar os pedidos, analisar os dados e documentos e actualizar o estado conforme as opções disponíveis.',
         'Depois da aprovação, o processo de matrícula e atribuição de turma é tratado em /admin/academico.',
       ].join(' ');
@@ -152,7 +152,8 @@ function buildGeneralMockReply(userRole, message) {
     return 'Para iniciar uma nova inscrição, utilize a página pública /inscricao. Para dúvidas sobre o processo, contacte a secretaria do colégio.';
   }
 
-  if (role === 'aluno') {
+  if (/\bmatricul/.test(normalized)) {
+    if (role === 'aluno') {
       return 'A matrícula académica é tratada pela administração/coordenação depois da aprovação da inscrição. Pode acompanhar a sua situação no Portal (/portal) ou contactar a secretaria se precisar de confirmação.';
     }
     return [

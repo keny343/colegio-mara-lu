@@ -2,6 +2,7 @@ const aiBudget = require('./ai.budget');
 const institutionalKnowledge = require('./ai.institutional');
 const systemGuide = require('./ai.systemGuide');
 const aiAutonomy = require('./ai.autonomy');
+const aiClient = require('./ai.client');
 
 const ASSISTANTS = Object.freeze({
   general: {
@@ -21,7 +22,6 @@ const ASSISTANTS = Object.freeze({
 const MAX_MESSAGE_LENGTH = 4000;
 const DEFAULT_MODEL = 'gpt-6-luna';
 const MAX_OUTPUT_TOKENS = aiBudget.MAX_OUTPUT_TOKENS;
-const OPENAI_TIMEOUT_MS = 30000;
 
 function normalizeMessage(message) {
   if (typeof message !== 'string') return '';
@@ -209,79 +209,47 @@ function buildMockReply(assistant, message, institutionalContext = '', userRole 
   throw new Error('Assistente não suportado.');
 }
 
-function extractOutputText(payload) {
-  if (typeof payload.output_text === 'string' && payload.output_text.trim()) {
-    return payload.output_text.trim();
-  }
-
-  const parts = [];
-  for (const item of Array.isArray(payload.output) ? payload.output : []) {
-    if (item.type !== 'message' || !Array.isArray(item.content)) continue;
-    for (const content of item.content) {
-      if (content.type === 'output_text' && typeof content.text === 'string') {
-        parts.push(content.text);
-      }
-    }
-  }
-
-  return parts.join('\n').trim();
+function buildFullInstructions(assistant, { userRole, institutionalContext } = {}) {
+  if (assistant !== 'institutional') return buildInstructions(assistant, { userRole });
+  return [
+    buildInstructions(assistant, { userRole }),
+    institutionalKnowledge.buildRoleGuidance(userRole),
+    'CONTEXTO INSTITUCIONAL ACTUALIZADO:',
+    institutionalContext || 'Não foi possível obter contexto institucional dinâmico nesta chamada.',
+  ].join('\n\n');
 }
 
-async function requestOpenAI(assistant, message, history, options = {}) {
-  const model = process.env.OPENAI_MODEL || DEFAULT_MODEL;
-  const instructions = assistant === 'institutional'
-    ? [
-        buildInstructions(assistant, options),
-        institutionalKnowledge.buildRoleGuidance(options.userRole),
-        'CONTEXTO INSTITUCIONAL ACTUALIZADO:',
-        options.institutionalContext || 'Não foi possível obter contexto institucional dinâmico nesta chamada.',
-      ].join('\n\n')
-    : buildInstructions(assistant, options);
-  const response = await globalThis.fetch('https://api.openai.com/v1/responses', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model,
-      instructions,
-      input: [...history, { role: 'user', content: message }],
-      max_output_tokens: MAX_OUTPUT_TOKENS,
-      store: false,
-    }),
-    signal: AbortSignal.timeout(OPENAI_TIMEOUT_MS),
-  });
-
-  if (!response.ok) {
-    const error = new Error('O serviço de IA não conseguiu processar o pedido.');
-    error.status = response.status === 429 ? 503 : 502;
-    throw error;
-  }
-
-  const payload = await response.json();
-  const output = extractOutputText(payload);
-
-  if (!output) {
-    const error = new Error('O serviço de IA devolveu uma resposta vazia.');
-    error.status = 502;
-    throw error;
-  }
-
+function toUsage(raw) {
+  if (!raw) return null;
   return {
-    assistant: ASSISTANTS[assistant],
-    mode: 'openai',
-    reply: output,
-    model,
-    usageRaw: payload.usage || null,
-    usage: payload.usage
-      ? {
-          inputTokens: Number(payload.usage.input_tokens) || 0,
-          outputTokens: Number(payload.usage.output_tokens) || 0,
-          totalTokens: Number(payload.usage.total_tokens) || 0,
-        }
-      : null,
+    inputTokens: Number(raw.input_tokens) || 0,
+    outputTokens: Number(raw.output_tokens) || 0,
+    totalTokens: Number(raw.total_tokens) || 0,
   };
+}
+
+// Fecha a reserva de um pedido falhado. Se a base de dados falhar, a reserva
+// fica activa: é mais seguro do que subcontabilizar.
+async function closeFailedReservation(reservationId, reservedCost, model, error) {
+  try {
+    if (error.billable === false) {
+      await aiBudget.releaseBudget(reservationId);
+      return;
+    }
+    const usage = toUsage(error.usage);
+    if (usage) {
+      await aiBudget.settleBudget(
+        reservationId,
+        aiBudget.calculateActualCost(usage, model),
+        { usage, estimated: false }
+      );
+      return;
+    }
+    // Timeout ou erro do fornecedor: não há prova de que não houve consumo.
+    await aiBudget.settleBudget(reservationId, reservedCost, { estimated: true });
+  } catch (_) {
+    // A reserva mantém-se.
+  }
 }
 
 async function reply({ assistant, message, history, userRole, userId = null }) {
@@ -338,14 +306,8 @@ async function reply({ assistant, message, history, userRole, userId = null }) {
       throw error;
     }
 
-    const instructionText = assistant === 'institutional'
-      ? [
-          buildInstructions(assistant, { userRole }),
-          institutionalKnowledge.buildRoleGuidance(userRole),
-          institutionalContext,
-        ].join('\n')
-      : buildInstructions(assistant, { userRole });
-    const inputChars = instructionText.length +
+    const instructions = buildFullInstructions(assistant, { userRole, institutionalContext });
+    const inputChars = instructions.length +
       cleanMessage.length +
       cleanHistory.reduce((total, item) => total + item.content.length, 0);
     const reservedCost = aiBudget.estimateCostUsd({
@@ -355,42 +317,29 @@ async function reply({ assistant, message, history, userRole, userId = null }) {
     });
     const reservationId = await aiBudget.reserveBudget(reservedCost, { assistant, userId, model });
 
-    let result;
+    let response;
     try {
-      result = await requestOpenAI(assistant, cleanMessage, cleanHistory, {
-        userRole,
-        institutionalContext,
+      response = await aiClient.createResponse({
+        model,
+        instructions,
+        input: [...cleanHistory, { role: 'user', content: cleanMessage }],
+        maxOutputTokens: MAX_OUTPUT_TOKENS,
       });
     } catch (requestError) {
-      // Um timeout ou erro de rede não prova que a OpenAI não processou o pedido.
-      // Contabilizamos a reserva para evitar devolver ao saldo um custo incerto.
-      try {
-        await aiBudget.settleBudget(reservationId, reservedCost, { estimated: true });
-      } catch (_) {
-        // Se a base de dados estiver indisponível, mantemos a reserva activa.
-        // Não a libertar é mais seguro do que subcontabilizar uma chamada possível.
-      }
+      await closeFailedReservation(reservationId, reservedCost, model, requestError);
       throw requestError;
     }
 
-    const actualCost = result.usageRaw
-      ? aiBudget.calculateActualCost({
-          inputTokens: result.usageRaw.input_tokens,
-          outputTokens: result.usageRaw.output_tokens,
-        }, model)
-      : reservedCost;
+    const usage = toUsage(response.usage);
+    const actualCost = usage ? aiBudget.calculateActualCost(usage, model) : reservedCost;
 
     try {
-      await aiBudget.settleBudget(
-        reservationId,
-        actualCost == null ? reservedCost : actualCost,
-        {
-          usage: result.usage
-            ? { inputTokens: result.usage.inputTokens, outputTokens: result.usage.outputTokens }
-            : null,
-          estimated: !result.usageRaw,
-        }
-      );
+      await aiBudget.settleBudget(reservationId, actualCost, {
+        usage: usage
+          ? { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens }
+          : null,
+        estimated: !usage,
+      });
     } catch (_) {
       // A chamada foi bem-sucedida. Nunca libertar a reserva se a gravação do
       // custo falhar; a reserva permanece como protecção temporária do orçamento.
@@ -401,10 +350,13 @@ async function reply({ assistant, message, history, userRole, userId = null }) {
       throw error;
     }
 
-    delete result.usageRaw;
     return {
-      ...result,
-      costUsd: actualCost == null ? reservedCost : actualCost,
+      assistant: ASSISTANTS[assistant],
+      mode: 'openai',
+      reply: response.text,
+      model,
+      usage,
+      costUsd: actualCost,
       reservedUsd: reservedCost,
     };
   } catch (cause) {
@@ -414,6 +366,8 @@ async function reply({ assistant, message, history, userRole, userId = null }) {
         : cause.message || 'Falha ao contactar o serviço de IA.'
     );
     error.status = Number.isInteger(cause.status) ? cause.status : 503;
+    // O controlador regista este código na auditoria (o DOMException usa números).
+    if (typeof cause.code === 'string') error.code = cause.code;
     throw error;
   }
 }
@@ -426,6 +380,6 @@ module.exports = {
   buildMockReply,
   buildInstructions,
   isOpenAIEnabled,
-  extractOutputText,
+  extractOutputText: aiClient.extractOutputText,
   reply,
 };

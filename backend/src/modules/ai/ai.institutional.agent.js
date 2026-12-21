@@ -3,11 +3,11 @@ const aiBudget = require('./ai.budget');
 const aiService = require('./ai.service');
 const aiDatabase = require('./ai.database');
 const aiAutonomy = require('./ai.autonomy');
+const aiClient = require('./ai.client');
 
 const MAX_MESSAGE_LENGTH = 4000;
 const MAX_HISTORY_ITEMS = 10;
 const MAX_OUTPUT_TOKENS = 400;
-const OPENAI_TIMEOUT_MS = 30000;
 
 function normalizeHistory(history) {
   if (!Array.isArray(history)) return [];
@@ -29,62 +29,6 @@ function isOpenAIEnabled() {
   return process.env.OPENAI_ENABLED === 'true' &&
     Boolean(process.env.OPENAI_API_KEY) &&
     typeof globalThis.fetch === 'function';
-}
-
-function extractOutputText(payload) {
-  if (typeof payload.output_text === 'string' && payload.output_text.trim()) {
-    return payload.output_text.trim();
-  }
-  const parts = [];
-  for (const item of Array.isArray(payload.output) ? payload.output : []) {
-    if (item.type !== 'message' || !Array.isArray(item.content)) continue;
-    for (const content of item.content) {
-      if (content.type === 'output_text' && typeof content.text === 'string') {
-        parts.push(content.text);
-      }
-    }
-  }
-  return parts.join('\n').trim();
-}
-
-async function callModel({ model, instructions, input }) {
-  const response = await globalThis.fetch('https://api.openai.com/v1/responses', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model,
-      instructions,
-      input,
-      max_output_tokens: MAX_OUTPUT_TOKENS,
-      store: false,
-    }),
-    signal: AbortSignal.timeout(OPENAI_TIMEOUT_MS),
-  });
-
-  if (!response.ok) {
-    const error = new Error('O serviço de IA não conseguiu processar a consulta institucional.');
-    error.status = response.status === 429 ? 503 : 502;
-    throw error;
-  }
-
-  const payload = await response.json();
-  const output = extractOutputText(payload);
-  if (!output) {
-    const error = new Error('O serviço de IA devolveu uma resposta vazia.');
-    error.status = 502;
-    throw error;
-  }
-  return {
-    output,
-    usage: {
-      inputTokens: Number(payload.usage && payload.usage.input_tokens) || 0,
-      outputTokens: Number(payload.usage && payload.usage.output_tokens) || 0,
-      totalTokens: Number(payload.usage && payload.usage.total_tokens) || 0,
-    },
-  };
 }
 
 function parsePlannedSql(output) {
@@ -160,18 +104,42 @@ async function answerWithDatabase(message, history, userId = null) {
   });
   const reservationId = await aiBudget.reserveBudget(reservationCost, { assistant: 'institutional', userId, model });
 
-  let usage = { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
+  const usage = { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
+  const addUsage = (raw) => {
+    usage.inputTokens += Number(raw?.input_tokens) || 0;
+    usage.outputTokens += Number(raw?.output_tokens) || 0;
+    usage.totalTokens += Number(raw?.total_tokens) || 0;
+  };
+  // Verdadeiro enquanto há uma chamada cujo consumo ainda é desconhecido.
+  let unknownUsage = false;
+  const callModel = async (request) => {
+    unknownUsage = true;
+    try {
+      const response = await aiClient.createResponse({
+        model,
+        maxOutputTokens: MAX_OUTPUT_TOKENS,
+        ...request,
+      });
+      addUsage(response.usage);
+      unknownUsage = !response.usage;
+      return response;
+    } catch (error) {
+      if (error.billable === false) unknownUsage = false;
+      else if (error.usage) {
+        addUsage(error.usage);
+        unknownUsage = false;
+      }
+      throw error;
+    }
+  };
+
   try {
     const planned = await callModel({
-      model,
       instructions: plannerInstructions,
       input: questionInput,
     });
-    usage.inputTokens += planned.usage.inputTokens;
-    usage.outputTokens += planned.usage.outputTokens;
-    usage.totalTokens += planned.usage.totalTokens;
 
-    const sql = parsePlannedSql(planned.output);
+    const sql = parsePlannedSql(planned.text);
     if (!sql.trim()) {
       const error = new Error('Não encontrei informação suficiente na base de dados para responder a essa pergunta.');
       error.status = 422;
@@ -185,7 +153,6 @@ async function answerWithDatabase(message, history, userId = null) {
     }).slice(0, 24000);
 
     const answer = await callModel({
-      model,
       instructions: [
         'És o Assistente Institucional do Colégio Mara e Lu.',
         'Responde em português claro, preferencialmente português usado em Angola.',
@@ -204,9 +171,6 @@ async function answerWithDatabase(message, history, userId = null) {
         ].join('\n\n'),
       }],
     });
-    usage.inputTokens += answer.usage.inputTokens;
-    usage.outputTokens += answer.usage.outputTokens;
-    usage.totalTokens += answer.usage.totalTokens;
 
     const actualCost = aiBudget.calculateActualCost(usage, model);
     await aiBudget.settleBudget(
@@ -218,7 +182,7 @@ async function answerWithDatabase(message, history, userId = null) {
     return {
       assistant: aiService.ASSISTANTS.institutional,
       mode: 'openai',
-      reply: answer.output,
+      reply: answer.text,
       model,
       usage,
       costUsd: actualCost == null ? reservationCost : actualCost,
@@ -229,10 +193,19 @@ async function answerWithDatabase(message, history, userId = null) {
       },
     };
   } catch (cause) {
-    // Uma falha depois de uma chamada ao modelo pode ter gerado consumo.
-    // Contabilizamos conservadoramente a reserva em vez de a libertar.
     try {
-      await aiBudget.settleBudget(reservationId, reservationCost, { estimated: true });
+      if (unknownUsage) {
+        // Sem prova do consumo, cobra-se a reserva.
+        await aiBudget.settleBudget(reservationId, reservationCost, { estimated: true });
+      } else if (usage.totalTokens > 0) {
+        await aiBudget.settleBudget(
+          reservationId,
+          aiBudget.calculateActualCost(usage, model),
+          { usage, estimated: false }
+        );
+      } else {
+        await aiBudget.releaseBudget(reservationId);
+      }
     } catch (_) {
       // Mantém-se a reserva activa se não for possível registar o custo.
     }
@@ -311,7 +284,7 @@ module.exports = {
   sendInstitutionalMessage,
   normalizeHistory,
   isOpenAIEnabled,
-  extractOutputText,
+  extractOutputText: aiClient.extractOutputText,
   parsePlannedSql,
   buildSchemaText,
   answerWithDatabase,
