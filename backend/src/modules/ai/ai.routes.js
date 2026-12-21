@@ -10,6 +10,7 @@ const {
   createConversation,
   deleteConversation,
   getBiDiagnostics,
+  getEngineDiagnostics,
 } = require('./ai.controller');
 const {
   listPlans,
@@ -69,6 +70,9 @@ const assistantDiagnosticsLimiter = createAssistantLimiter({
 
 // Diagnóstico da ligação analítica BI: apenas administradores.
 router.get('/bi/diagnostics', requireAssistant('bi'), assistantDiagnosticsLimiter, getBiDiagnostics);
+
+// Diagnóstico do motor de IA partilhado (configuração, modelo e preços): apenas administradores.
+router.get('/engine/diagnostics', adminMiddleware, assistantDiagnosticsLimiter, getEngineDiagnostics);
 
 // Planos de intervenção: leitura e alterações têm orçamentos separados.
 // Consultas de lista/detalhe/actualização da página não consomem o limite

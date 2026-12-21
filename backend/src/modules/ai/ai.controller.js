@@ -3,6 +3,7 @@ const aiBudget = require('./ai.budget');
 const aiAudit = require('./ai.audit');
 const aiConversations = require('./ai.conversations');
 const aiAccess = require('./ai.access');
+const aiEngine = require('./ai.engine');
 const analyticsDb = require('../../config/analyticsDatabase');
 
 const GENERIC_ERROR = {
@@ -310,6 +311,33 @@ async function getUsage(req, res) {
   }
 }
 
+// Estado do motor de IA (apenas administradores). Nunca devolve segredos:
+// só indica se a chave existe. Com ?probe=1, confirma junto da OpenAI que a
+// chave é aceite e que o modelo existe, sem consumir tokens.
+async function getEngineDiagnostics(req, res) {
+  const probe = req.query?.probe === '1' || req.query?.probe === 'true';
+  try {
+    const engine = await aiEngine.getStatus({ probe });
+    const healthy = engine.mode === 'openai' &&
+      engine.modelPriced &&
+      (!probe || engine.provider.status === 'ok');
+    return res.status(healthy || engine.mode === 'mock' ? 200 : 503).json({
+      success: true,
+      data: {
+        status: engine.mode === 'mock' ? 'mock' : healthy ? 'ok' : 'degraded',
+        checkedAt: new Date().toISOString(),
+        engine,
+      },
+    });
+  } catch (error) {
+    console.error('[AI] Falha no diagnóstico do motor:', error.code || error.message);
+    return res.status(503).json({
+      success: false,
+      message: 'Não foi possível verificar o motor de IA.',
+    });
+  }
+}
+
 function conversationHandler(action, fallback, okStatus = 200) {
   return async (req, res) => {
     try {
@@ -360,6 +388,7 @@ module.exports = {
   sendMessage,
   getUsage,
   getBiDiagnostics,
+  getEngineDiagnostics,
   listConversations,
   getConversation,
   createConversation,

@@ -1,8 +1,8 @@
-const aiBudget = require('./ai.budget');
 const institutionalKnowledge = require('./ai.institutional');
 const systemGuide = require('./ai.systemGuide');
 const aiAutonomy = require('./ai.autonomy');
 const aiClient = require('./ai.client');
+const aiEngine = require('./ai.engine');
 
 const ASSISTANTS = Object.freeze({
   general: {
@@ -19,38 +19,16 @@ const ASSISTANTS = Object.freeze({
   },
 });
 
-const MAX_MESSAGE_LENGTH = 4000;
-const DEFAULT_MODEL = 'gpt-6-luna';
-const MAX_OUTPUT_TOKENS = aiBudget.MAX_OUTPUT_TOKENS;
+const MAX_MESSAGE_LENGTH = aiEngine.MAX_MESSAGE_LENGTH;
 
 function normalizeMessage(message) {
   if (typeof message !== 'string') return '';
   return message.trim();
 }
 
-function normalizeHistory(history) {
-  if (!Array.isArray(history)) return [];
-  return history
-    .filter((item) =>
-      item &&
-      (item.role === 'user' || item.role === 'assistant') &&
-      typeof item.content === 'string' &&
-      item.content.trim()
-    )
-    .slice(-10)
-    .map((item) => ({
-      role: item.role,
-      content: item.content.trim().slice(0, MAX_MESSAGE_LENGTH),
-    }));
-}
-
-function isOpenAIEnabled() {
-  return (
-    process.env.OPENAI_ENABLED === 'true' &&
-    Boolean(process.env.OPENAI_API_KEY) &&
-    typeof globalThis.fetch === 'function'
-  );
-}
+// Mantidos por compatibilidade: a implementação vive no motor partilhado.
+const normalizeHistory = (history) => aiEngine.normalizeHistory(history);
+const isOpenAIEnabled = () => aiEngine.isEnabled();
 
 function buildInstructions(assistant, options = {}) {
   if (assistant === 'general') {
@@ -219,39 +197,6 @@ function buildFullInstructions(assistant, { userRole, institutionalContext } = {
   ].join('\n\n');
 }
 
-function toUsage(raw) {
-  if (!raw) return null;
-  return {
-    inputTokens: Number(raw.input_tokens) || 0,
-    outputTokens: Number(raw.output_tokens) || 0,
-    totalTokens: Number(raw.total_tokens) || 0,
-  };
-}
-
-// Fecha a reserva de um pedido falhado. Se a base de dados falhar, a reserva
-// fica activa: é mais seguro do que subcontabilizar.
-async function closeFailedReservation(reservationId, reservedCost, model, error) {
-  try {
-    if (error.billable === false) {
-      await aiBudget.releaseBudget(reservationId);
-      return;
-    }
-    const usage = toUsage(error.usage);
-    if (usage) {
-      await aiBudget.settleBudget(
-        reservationId,
-        aiBudget.calculateActualCost(usage, model),
-        { usage, estimated: false }
-      );
-      return;
-    }
-    // Timeout ou erro do fornecedor: não há prova de que não houve consumo.
-    await aiBudget.settleBudget(reservationId, reservedCost, { estimated: true });
-  } catch (_) {
-    // A reserva mantém-se.
-  }
-}
-
 async function reply({ assistant, message, history, userRole, userId = null }) {
   if (!ASSISTANTS[assistant]) {
     const error = new Error('Assistente não suportado.');
@@ -297,78 +242,25 @@ async function reply({ assistant, message, history, userRole, userId = null }) {
   }
 
   try {
-    const cleanHistory = normalizeHistory(history);
-    const model = process.env.OPENAI_MODEL || DEFAULT_MODEL;
-    const pricing = aiBudget.getModelPricing(model);
-    if (!pricing) {
-      const error = new Error('O modelo configurado não está autorizado no controlo de custos.');
-      error.status = 503;
-      throw error;
-    }
-
     const instructions = buildFullInstructions(assistant, { userRole, institutionalContext });
-    const inputChars = instructions.length +
-      cleanMessage.length +
-      cleanHistory.reduce((total, item) => total + item.content.length, 0);
-    const reservedCost = aiBudget.estimateCostUsd({
-      inputChars,
-      outputTokens: MAX_OUTPUT_TOKENS,
-      model,
+    const response = await aiEngine.respond({
+      assistant,
+      userId,
+      instructions,
+      input: [...normalizeHistory(history), { role: 'user', content: cleanMessage }],
     });
-    const reservationId = await aiBudget.reserveBudget(reservedCost, { assistant, userId, model });
-
-    let response;
-    try {
-      response = await aiClient.createResponse({
-        model,
-        instructions,
-        input: [...cleanHistory, { role: 'user', content: cleanMessage }],
-        maxOutputTokens: MAX_OUTPUT_TOKENS,
-      });
-    } catch (requestError) {
-      await closeFailedReservation(reservationId, reservedCost, model, requestError);
-      throw requestError;
-    }
-
-    const usage = toUsage(response.usage);
-    const actualCost = usage ? aiBudget.calculateActualCost(usage, model) : reservedCost;
-
-    try {
-      await aiBudget.settleBudget(reservationId, actualCost, {
-        usage: usage
-          ? { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens }
-          : null,
-        estimated: !usage,
-      });
-    } catch (_) {
-      // A chamada foi bem-sucedida. Nunca libertar a reserva se a gravação do
-      // custo falhar; a reserva permanece como protecção temporária do orçamento.
-      const error = new Error(
-        'A resposta foi processada, mas não foi possível confirmar o registo do consumo. Tente novamente mais tarde.'
-      );
-      error.status = 503;
-      throw error;
-    }
 
     return {
       assistant: ASSISTANTS[assistant],
       mode: 'openai',
       reply: response.text,
-      model,
-      usage,
-      costUsd: actualCost,
-      reservedUsd: reservedCost,
+      model: response.model,
+      usage: response.usage,
+      costUsd: response.costUsd,
+      reservedUsd: response.reservedUsd,
     };
   } catch (cause) {
-    const error = new Error(
-      cause.name === 'TimeoutError' || cause.name === 'AbortError'
-        ? 'O serviço de IA demorou demasiado tempo a responder. Tente novamente.'
-        : cause.message || 'Falha ao contactar o serviço de IA.'
-    );
-    error.status = Number.isInteger(cause.status) ? cause.status : 503;
-    // O controlador regista este código na auditoria (o DOMException usa números).
-    if (typeof cause.code === 'string') error.code = cause.code;
-    throw error;
+    throw aiEngine.toPublicError(cause);
   }
 }
 

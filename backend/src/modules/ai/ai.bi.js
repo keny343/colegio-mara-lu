@@ -4,7 +4,7 @@ const aiMetrics = require('./ai.metrics');
 const aiService = require('./ai.service');
 const aiAutonomy = require('./ai.autonomy');
 const aiInsights = require('./ai.insights');
-const aiClient = require('./ai.client');
+const aiEngine = require('./ai.engine');
 
 const MAX_OUTPUT_TOKENS = aiBudget.MAX_OUTPUT_TOKENS;
 
@@ -129,14 +129,6 @@ function buildUnmatchedReply(message) {
 }
 
 async function interpretWithOpenAI(message, history, payload, userId = null) {
-  const model = process.env.OPENAI_MODEL || 'gpt-6-luna';
-  const pricing = aiBudget.getModelPricing(model);
-  if (!pricing) {
-    const error = new Error('O modelo configurado não está autorizado no controlo de custos.');
-    error.status = 503;
-    throw error;
-  }
-
   const instructions = [
     'És o Assistente de Business Intelligence do Colégio Mara e Lu.',
     'Recebeste resultados analíticos já calculados no backend. Usa apenas esses valores.',
@@ -153,72 +145,21 @@ async function interpretWithOpenAI(message, history, payload, userId = null) {
     formatMetricContext(payload),
   ].join('\n');
 
-  const cleanHistory = aiService.normalizeHistory(history);
-  const inputChars =
-    instructions.length +
-    String(message || '').length +
-    cleanHistory.reduce((total, item) => total + item.content.length, 0);
-  const reservedCost = aiBudget.estimateCostUsd({
-    inputChars,
-    outputTokens: MAX_OUTPUT_TOKENS,
-    model,
-  });
-  const reservationId = await aiBudget.reserveBudget(reservedCost, { assistant: 'bi', userId, model });
-
-  let response;
-  try {
-    response = await aiClient.createResponse({
-      model,
-      instructions,
-      input: [...cleanHistory, { role: 'user', content: message }],
-      maxOutputTokens: MAX_OUTPUT_TOKENS,
-    });
-  } catch (error) {
-    try {
-      if (error.billable === false) {
-        await aiBudget.releaseBudget(reservationId);
-      } else if (error.usage) {
-        const failedUsage = {
-          inputTokens: Number(error.usage.input_tokens) || 0,
-          outputTokens: Number(error.usage.output_tokens) || 0,
-        };
-        await aiBudget.settleBudget(
-          reservationId,
-          aiBudget.calculateActualCost(failedUsage, model),
-          { usage: failedUsage, estimated: false }
-        );
-      } else {
-        await aiBudget.settleBudget(reservationId, reservedCost, { estimated: true });
-      }
-    } catch (_) {
-      // Mantém a reserva se a liquidação falhar.
-    }
-    throw error;
-  }
-
-  const usage = response.usage
-    ? {
-        inputTokens: Number(response.usage.input_tokens) || 0,
-        outputTokens: Number(response.usage.output_tokens) || 0,
-        totalTokens: Number(response.usage.total_tokens) || 0,
-      }
-    : null;
-  const actualCost = usage ? aiBudget.calculateActualCost(usage, model) : reservedCost;
-
-  await aiBudget.settleBudget(reservationId, actualCost, {
-    usage: usage
-      ? { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens }
-      : null,
-    estimated: !usage,
+  const response = await aiEngine.respond({
+    assistant: 'bi',
+    userId,
+    instructions,
+    input: [...aiEngine.normalizeHistory(history), { role: 'user', content: message }],
+    maxOutputTokens: MAX_OUTPUT_TOKENS,
   });
 
   return {
     reply: response.text,
     mode: 'openai',
-    model,
-    usage,
-    costUsd: actualCost,
-    reservedUsd: reservedCost,
+    model: response.model,
+    usage: response.usage,
+    costUsd: response.costUsd,
+    reservedUsd: response.reservedUsd,
   };
 }
 
@@ -297,7 +238,7 @@ async function reply({ message, history, userId = null }) {
     metric: payload.metric,
   };
 
-  if (aiService.isOpenAIEnabled()) {
+  if (aiEngine.isEnabled()) {
     try {
       const interpreted = await interpretWithOpenAI(cleanMessage, history, payload, userId);
       return {

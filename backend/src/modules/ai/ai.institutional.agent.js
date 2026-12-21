@@ -4,32 +4,14 @@ const aiService = require('./ai.service');
 const aiDatabase = require('./ai.database');
 const aiAutonomy = require('./ai.autonomy');
 const aiClient = require('./ai.client');
+const aiEngine = require('./ai.engine');
 
-const MAX_MESSAGE_LENGTH = 4000;
-const MAX_HISTORY_ITEMS = 10;
+const MAX_MESSAGE_LENGTH = aiEngine.MAX_MESSAGE_LENGTH;
 const MAX_OUTPUT_TOKENS = 400;
 
-function normalizeHistory(history) {
-  if (!Array.isArray(history)) return [];
-  return history
-    .filter((item) =>
-      item &&
-      (item.role === 'user' || item.role === 'assistant') &&
-      typeof item.content === 'string' &&
-      item.content.trim()
-    )
-    .slice(-MAX_HISTORY_ITEMS)
-    .map((item) => ({
-      role: item.role,
-      content: item.content.trim().slice(0, MAX_MESSAGE_LENGTH),
-    }));
-}
-
-function isOpenAIEnabled() {
-  return process.env.OPENAI_ENABLED === 'true' &&
-    Boolean(process.env.OPENAI_API_KEY) &&
-    typeof globalThis.fetch === 'function';
-}
+// Mantidos por compatibilidade: a implementação vive no motor partilhado.
+const normalizeHistory = (history) => aiEngine.normalizeHistory(history);
+const isOpenAIEnabled = () => aiEngine.isEnabled();
 
 function parsePlannedSql(output) {
   const cleaned = output.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
@@ -65,13 +47,7 @@ function buildSchemaText(schema) {
 }
 
 async function answerWithDatabase(message, history, userId = null) {
-  const model = process.env.OPENAI_MODEL || 'gpt-6-luna';
-  const pricing = aiBudget.getModelPricing(model);
-  if (!pricing) {
-    const error = new Error('O modelo configurado não está autorizado no controlo de custos.');
-    error.status = 503;
-    throw error;
-  }
+  const model = aiEngine.resolveModel();
 
   const schema = await aiDatabase.getDatabaseSchema();
   const schemaText = buildSchemaText(schema);
@@ -102,36 +78,14 @@ async function answerWithDatabase(message, history, userId = null) {
     outputTokens: MAX_OUTPUT_TOKENS * 2,
     model,
   });
-  const reservationId = await aiBudget.reserveBudget(reservationCost, { assistant: 'institutional', userId, model });
-
-  const usage = { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
-  const addUsage = (raw) => {
-    usage.inputTokens += Number(raw?.input_tokens) || 0;
-    usage.outputTokens += Number(raw?.output_tokens) || 0;
-    usage.totalTokens += Number(raw?.total_tokens) || 0;
-  };
-  // Verdadeiro enquanto há uma chamada cujo consumo ainda é desconhecido.
-  let unknownUsage = false;
-  const callModel = async (request) => {
-    unknownUsage = true;
-    try {
-      const response = await aiClient.createResponse({
-        model,
-        maxOutputTokens: MAX_OUTPUT_TOKENS,
-        ...request,
-      });
-      addUsage(response.usage);
-      unknownUsage = !response.usage;
-      return response;
-    } catch (error) {
-      if (error.billable === false) unknownUsage = false;
-      else if (error.usage) {
-        addUsage(error.usage);
-        unknownUsage = false;
-      }
-      throw error;
-    }
-  };
+  // Duas chamadas (planear SQL e responder) partilham uma única reserva.
+  const session = await aiEngine.openSession({
+    assistant: 'institutional',
+    userId,
+    model,
+    reservedCost: reservationCost,
+  });
+  const callModel = (request) => session.call({ maxOutputTokens: MAX_OUTPUT_TOKENS, ...request });
 
   try {
     const planned = await callModel({
@@ -172,20 +126,15 @@ async function answerWithDatabase(message, history, userId = null) {
       }],
     });
 
-    const actualCost = aiBudget.calculateActualCost(usage, model);
-    await aiBudget.settleBudget(
-      reservationId,
-      actualCost == null ? reservationCost : actualCost,
-      { usage, estimated: false }
-    );
+    const settled = await session.finish();
 
     return {
       assistant: aiService.ASSISTANTS.institutional,
       mode: 'openai',
       reply: answer.text,
       model,
-      usage,
-      costUsd: actualCost == null ? reservationCost : actualCost,
+      usage: settled.usage,
+      costUsd: settled.costUsd,
       reservedUsd: reservationCost,
       query: {
         database: 'defaultdb',
@@ -193,22 +142,7 @@ async function answerWithDatabase(message, history, userId = null) {
       },
     };
   } catch (cause) {
-    try {
-      if (unknownUsage) {
-        // Sem prova do consumo, cobra-se a reserva.
-        await aiBudget.settleBudget(reservationId, reservationCost, { estimated: true });
-      } else if (usage.totalTokens > 0) {
-        await aiBudget.settleBudget(
-          reservationId,
-          aiBudget.calculateActualCost(usage, model),
-          { usage, estimated: false }
-        );
-      } else {
-        await aiBudget.releaseBudget(reservationId);
-      }
-    } catch (_) {
-      // Mantém-se a reserva activa se não for possível registar o custo.
-    }
+    await session.fail(cause);
     throw cause;
   }
 }

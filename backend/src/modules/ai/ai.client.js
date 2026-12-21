@@ -3,7 +3,9 @@
  * Não conhece orçamento nem assistentes: faz a chamada e classifica a falha.
  */
 const RESPONSES_URL = 'https://api.openai.com/v1/responses';
+const MODELS_URL = 'https://api.openai.com/v1/models';
 const TIMEOUT_MS = 30000;
+const PROBE_TIMEOUT_MS = 10000;
 // Pedidos recusados antes de o modelo ser executado: não geram consumo.
 const NOT_BILLED_STATUS = new Set([400, 401, 403, 404, 422]);
 
@@ -69,4 +71,20 @@ async function createResponse({ model, instructions, input, maxOutputTokens }) {
   return { text, usage: payload.usage || null };
 }
 
-module.exports = { createResponse, extractOutputText, TIMEOUT_MS };
+// Confirma que a chave é aceite e que o modelo existe. Não gera consumo de tokens.
+async function retrieveModel(model) {
+  const response = await globalThis.fetch(`${MODELS_URL}/${encodeURIComponent(model)}`, {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
+    signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+  });
+  if (response.ok) return { ok: true };
+  const code = response.status === 401 || response.status === 403
+    ? 'OPENAI_AUTH_REJECTED'
+    : response.status === 404
+      ? 'OPENAI_MODEL_NOT_FOUND'
+      : `OPENAI_HTTP_${response.status}`;
+  return { ok: false, code };
+}
+
+module.exports = { createResponse, retrieveModel, extractOutputText, TIMEOUT_MS };

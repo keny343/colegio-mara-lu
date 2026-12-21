@@ -243,7 +243,7 @@ describe('AI service — modo de demonstração e integração', () => {
       assistant: 'general', userId: 42, model: 'gpt-6-luna',
     });
     expect(aiBudget.settleBudget).toHaveBeenCalledWith('reservation-test', expect.any(Number), {
-      usage: { inputTokens: 12, outputTokens: 8 }, estimated: false,
+      usage: { inputTokens: 12, outputTokens: 8, totalTokens: 20 }, estimated: false,
     });
 
     const [url, options] = global.fetch.mock.calls[0];

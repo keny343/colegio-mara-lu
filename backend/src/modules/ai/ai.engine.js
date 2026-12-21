@@ -1,0 +1,291 @@
+/**
+ * Motor de IA partilhado pelos três assistentes (Geral, Institucional e BI).
+ *
+ * Centraliza o que antes estava repetido em ai.service.js, ai.bi.js e
+ * ai.institutional.agent.js:
+ *  - activação da OpenAI e resolução do modelo configurado;
+ *  - normalização do histórico enviado ao modelo;
+ *  - sessões com consumo medido: reserva → chamadas → liquidação/libertação;
+ *  - diagnóstico da configuração, sem expor segredos.
+ *
+ * Não conhece prompts nem regras de negócio: cada assistente continua a
+ * decidir o que pergunta ao modelo.
+ */
+const aiBudget = require('./ai.budget');
+const aiClient = require('./ai.client');
+
+const DEFAULT_MODEL = 'gpt-6-luna';
+const MAX_MESSAGE_LENGTH = 4000;
+const MAX_HISTORY_ITEMS = 10;
+
+function isEnabled() {
+  return (
+    process.env.OPENAI_ENABLED === 'true' &&
+    Boolean(process.env.OPENAI_API_KEY) &&
+    typeof globalThis.fetch === 'function'
+  );
+}
+
+function getConfiguredModel() {
+  const configured = String(process.env.OPENAI_MODEL || '').trim();
+  return configured || DEFAULT_MODEL;
+}
+
+// Devolve o modelo apenas se tiver preços definidos no controlo de orçamento.
+function resolveModel() {
+  const model = getConfiguredModel();
+  if (!aiBudget.getModelPricing(model)) {
+    const error = new Error('O modelo configurado não está autorizado no controlo de custos.');
+    error.status = 503;
+    error.code = 'AI_MODEL_NOT_PRICED';
+    throw error;
+  }
+  return model;
+}
+
+function normalizeHistory(history, { maxItems = MAX_HISTORY_ITEMS } = {}) {
+  if (!Array.isArray(history)) return [];
+  return history
+    .filter((item) =>
+      item &&
+      (item.role === 'user' || item.role === 'assistant') &&
+      typeof item.content === 'string' &&
+      item.content.trim()
+    )
+    .slice(-maxItems)
+    .map((item) => ({
+      role: item.role,
+      content: item.content.trim().slice(0, MAX_MESSAGE_LENGTH),
+    }));
+}
+
+function toUsage(raw) {
+  if (!raw) return null;
+  return {
+    inputTokens: Number(raw.input_tokens) || 0,
+    outputTokens: Number(raw.output_tokens) || 0,
+    totalTokens: Number(raw.total_tokens) || 0,
+  };
+}
+
+function inputLength(instructions, input) {
+  return String(instructions || '').length +
+    (Array.isArray(input) ? input : []).reduce(
+      (total, item) => total + String(item?.content || '').length,
+      0
+    );
+}
+
+/**
+ * Abre uma sessão com consumo medido. Uma sessão pode fazer várias chamadas
+ * (por exemplo, planear e depois responder) sob uma única reserva.
+ *
+ *   const session = await openSession({ assistant, userId, model, reservedCost });
+ *   try {
+ *     const r = await session.call({ instructions, input, maxOutputTokens });
+ *     const cost = await session.finish();
+ *   } catch (error) {
+ *     await session.fail(error);
+ *     throw error;
+ *   }
+ *
+ * Regras de liquidação (inalteradas em relação à implementação anterior):
+ *  - sucesso: cobra o custo real; sem dados de consumo, cobra a reserva;
+ *  - falha recusada pelo fornecedor (billable === false) sem consumo: liberta;
+ *  - falha com consumo conhecido: cobra o consumo real;
+ *  - falha sem prova de consumo (timeout, 5xx): cobra a reserva.
+ *  - se a gravação da liquidação falhar, a reserva fica activa (mais seguro).
+ */
+async function openSession({ assistant, userId = null, model, reservedCost }) {
+  const reservationId = await aiBudget.reserveBudget(reservedCost, { assistant, userId, model });
+  const usage = { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
+  let calls = 0;
+  let unknownUsage = false;
+  let closed = false;
+
+  const addUsage = (raw) => {
+    const parsed = toUsage(raw);
+    if (!parsed) return;
+    usage.inputTokens += parsed.inputTokens;
+    usage.outputTokens += parsed.outputTokens;
+    usage.totalTokens += parsed.totalTokens;
+  };
+
+  async function call({ instructions, input, maxOutputTokens = aiBudget.MAX_OUTPUT_TOKENS }) {
+    if (closed) throw new Error('A sessão de IA já foi encerrada.');
+    calls += 1;
+    try {
+      const response = await aiClient.createResponse({ model, instructions, input, maxOutputTokens });
+      addUsage(response.usage);
+      if (!response.usage) unknownUsage = true;
+      return { text: response.text, usage: toUsage(response.usage) };
+    } catch (error) {
+      if (error.usage) addUsage(error.usage);
+      else if (error.billable !== false) unknownUsage = true;
+      throw error;
+    }
+  }
+
+  function chargeableCost() {
+    if (unknownUsage) return { cost: reservedCost, estimated: true };
+    const actual = aiBudget.calculateActualCost(usage, model);
+    return actual == null
+      ? { cost: reservedCost, estimated: true }
+      : { cost: actual, estimated: false };
+  }
+
+  // Liquida uma sessão bem-sucedida. Lança 503 se o custo não puder ser gravado.
+  async function finish() {
+    closed = true;
+    const { cost, estimated } = chargeableCost();
+    try {
+      await aiBudget.settleBudget(reservationId, cost, {
+        usage: estimated ? null : { ...usage },
+        estimated,
+      });
+    } catch (_) {
+      const error = new Error(
+        'A resposta foi processada, mas não foi possível confirmar o registo do consumo. Tente novamente mais tarde.'
+      );
+      error.status = 503;
+      error.code = 'AI_BUDGET_SETTLE_FAILED';
+      throw error;
+    }
+    return { costUsd: cost, estimated, usage: { ...usage } };
+  }
+
+  // Fecha uma sessão falhada. Nunca lança: a reserva mantém-se se a BD falhar.
+  async function fail() {
+    if (closed) return;
+    closed = true;
+    try {
+      if (!unknownUsage && usage.totalTokens === 0 && usage.inputTokens === 0 && usage.outputTokens === 0) {
+        await aiBudget.releaseBudget(reservationId);
+        return;
+      }
+      const { cost, estimated } = chargeableCost();
+      await aiBudget.settleBudget(
+        reservationId,
+        cost,
+        estimated ? { estimated: true } : { usage: { ...usage }, estimated: false }
+      );
+    } catch (_) {
+      // A reserva permanece activa e será cobrada ao expirar.
+    }
+  }
+
+  return {
+    reservationId,
+    model,
+    reservedCost,
+    usage,
+    call,
+    finish,
+    fail,
+    get calls() { return calls; },
+  };
+}
+
+/**
+ * Atalho para o caso mais comum: uma única chamada ao modelo.
+ * Devolve { text, model, usage, costUsd, reservedUsd }.
+ */
+async function respond({
+  assistant,
+  userId = null,
+  instructions,
+  input,
+  maxOutputTokens = aiBudget.MAX_OUTPUT_TOKENS,
+  reserveMultiplier = 1,
+}) {
+  const model = resolveModel();
+  const reservedCost = aiBudget.estimateCostUsd({
+    inputChars: inputLength(instructions, input) * reserveMultiplier,
+    outputTokens: maxOutputTokens * reserveMultiplier,
+    model,
+  });
+  const session = await openSession({ assistant, userId, model, reservedCost });
+
+  let response;
+  try {
+    response = await session.call({ instructions, input, maxOutputTokens });
+  } catch (error) {
+    await session.fail(error);
+    throw error;
+  }
+
+  const settled = await session.finish();
+  return {
+    text: response.text,
+    model,
+    usage: response.usage,
+    costUsd: settled.costUsd,
+    reservedUsd: reservedCost,
+  };
+}
+
+// Converte falhas técnicas numa mensagem segura para o utilizador.
+function toPublicError(cause) {
+  const timedOut = cause?.name === 'TimeoutError' || cause?.name === 'AbortError';
+  const error = new Error(
+    timedOut
+      ? 'O serviço de IA demorou demasiado tempo a responder. Tente novamente.'
+      : cause?.message || 'Falha ao contactar o serviço de IA.'
+  );
+  error.status = Number.isInteger(cause?.status) ? cause.status : 503;
+  if (typeof cause?.code === 'string') error.code = cause.code;
+  else if (timedOut) error.code = 'OPENAI_TIMEOUT';
+  return error;
+}
+
+/**
+ * Estado do motor, sem segredos. Com { probe: true }, confirma junto da
+ * OpenAI que a chave é aceite e que o modelo existe (GET /v1/models/:id),
+ * pedido que não gera consumo de tokens.
+ */
+async function getStatus({ probe = false } = {}) {
+  const model = getConfiguredModel();
+  const status = {
+    enabledFlag: process.env.OPENAI_ENABLED === 'true',
+    apiKeyConfigured: Boolean(process.env.OPENAI_API_KEY),
+    fetchAvailable: typeof globalThis.fetch === 'function',
+    model,
+    modelSource: String(process.env.OPENAI_MODEL || '').trim() ? 'OPENAI_MODEL' : 'default',
+    modelPriced: Boolean(aiBudget.getModelPricing(model)),
+    maxOutputTokens: aiBudget.MAX_OUTPUT_TOKENS,
+    mode: isEnabled() ? 'openai' : 'mock',
+    provider: { status: 'skipped' },
+  };
+
+  if (probe && isEnabled()) {
+    try {
+      const result = await aiClient.retrieveModel(model);
+      status.provider = result.ok
+        ? { status: 'ok' }
+        : { status: 'error', code: result.code };
+    } catch (error) {
+      status.provider = {
+        status: 'error',
+        code: error?.name === 'TimeoutError' ? 'OPENAI_TIMEOUT' : 'OPENAI_UNREACHABLE',
+      };
+    }
+  }
+
+  return status;
+}
+
+module.exports = {
+  DEFAULT_MODEL,
+  MAX_MESSAGE_LENGTH,
+  MAX_HISTORY_ITEMS,
+  isEnabled,
+  getConfiguredModel,
+  resolveModel,
+  normalizeHistory,
+  toUsage,
+  inputLength,
+  openSession,
+  respond,
+  toPublicError,
+  getStatus,
+};
