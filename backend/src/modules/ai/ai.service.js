@@ -88,7 +88,8 @@ function buildMockReply(assistant, message, institutionalContext = '', userRole 
       return institutionalContext.slice(start, end >= 0 ? end : undefined).trim();
     };
 
-    if (/curso|formação|formacao|oferta formativa/.test(normalized)) {
+    // Limites de palavra: "recurso" contém "curso" e não é uma pergunta sobre cursos.
+    if (/\bcursos?\b|\bforma[çc][ãa]o\b|oferta formativa/.test(normalized)) {
       const section = contextSection('CATÁLOGO ACTUAL DE CURSOS:', 'CATÁLOGO ACTUAL DE DISCIPLINAS:');
       if (!section || section.includes('Indisponível nesta consulta')) {
         return 'Não consegui consultar o catálogo de cursos neste momento. Tente novamente mais tarde ou confirme a informação junto da administração.';
@@ -227,7 +228,7 @@ async function reply({ assistant, message, history, userRole, userId = null }) {
   const contextualMessage = aiAutonomy.resolveFollowUpMessage(cleanMessage, history);
   // Mesmo sem OpenAI, o modo de demonstração pode consultar os catálogos
   // institucionais para responder a perguntas sobre cursos e disciplinas.
-  const needsCatalogContext = /curso|formação|formacao|disciplina|cadeira|exame|defesa|configura|classe|série|serie/i.test(contextualMessage);
+  const needsCatalogContext = /\bcursos?\b|forma[çc][ãa]o|disciplina|cadeira|exame|defesa|configura|classe|s[ée]rie/i.test(contextualMessage);
   const institutionalContext = assistant === 'institutional' &&
     (openAIEnabled || needsCatalogContext)
       ? await institutionalKnowledge.getInstitutionalContext()

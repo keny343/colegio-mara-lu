@@ -221,6 +221,7 @@ async function countTableFromQuestion(question, schema) {
   );
   return {
     table: table.name,
+    role: alias && alias.role ? alias.role : null,
     total: Number(result.rows[0] && result.rows[0].total) || 0,
   };
 }

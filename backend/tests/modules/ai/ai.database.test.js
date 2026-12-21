@@ -103,7 +103,7 @@ describe('AI read-only database gateway', () => {
 
     const result = await database.countTableFromQuestion('Quantos professores temos?', schemaWithUsers);
 
-    expect(result).toEqual({ table: 'usuarios', total: 12 });
+    expect(result).toEqual({ table: 'usuarios', role: 'professor', total: 12 });
     expect(analyticsDb.query).toHaveBeenNthCalledWith(
       1,
       expect.objectContaining({
@@ -119,7 +119,7 @@ describe('AI read-only database gateway', () => {
 
     const result = await database.countTableFromQuestion('Quantos alunos temos?', schema);
 
-    expect(result).toEqual({ table: 'alunos', total: 3003 });
+    expect(result).toEqual({ table: 'alunos', role: null, total: 3003 });
     expect(analyticsDb.query).toHaveBeenNthCalledWith(
       1,
       expect.objectContaining({ sql: expect.stringMatching(/^EXPLAIN SELECT COUNT/) })

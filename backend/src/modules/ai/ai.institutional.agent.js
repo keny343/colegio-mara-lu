@@ -169,17 +169,24 @@ async function reply({ message, history, userRole = 'admin', userId = null }) {
 
   // Em demonstração, permite pelo menos contagens simples sem depender da IA.
   // As perguntas que exigem interpretação livre continuam a usar o modo mock existente.
-  if (/\b(quantos|quantas|total|numero de|quantidade de)\b/i.test(
-    aiDatabase.normalizeIdentifier(offlineMessage)
-  )) {
+  const countPattern = /\b(quantos|quantas|total|numero de|quantidade de)\b/i;
+  // Se o seguimento já nomeia a sua própria entidade ("E quantos professores?"),
+  // conta-se essa entidade; juntar a pergunta anterior criaria duas contagens.
+  const countQuestion = countPattern.test(aiDatabase.normalizeIdentifier(cleanMessage))
+    ? cleanMessage
+    : offlineMessage;
+  if (countPattern.test(aiDatabase.normalizeIdentifier(countQuestion))) {
     try {
       const schema = await aiDatabase.getDatabaseSchema();
-      const count = await aiDatabase.countTableFromQuestion(offlineMessage, schema);
+      const count = await aiDatabase.countTableFromQuestion(countQuestion, schema);
       if (count) {
+        const subject = count.role
+          ? `Existem ${count.total} utilizador(es) com o perfil ${count.role} (tabela ${count.table})`
+          : `A tabela ${count.table} contém ${count.total} registo(s)`;
         return {
           assistant: aiService.ASSISTANTS.institutional,
           mode: 'mock',
-          reply: `A tabela ${count.table} contém ${count.total} registo(s) na base de dados actual. Esta contagem inclui todos os registos, independentemente do estado.`,
+          reply: `${subject} na base de dados actual. Esta contagem inclui todos os registos, independentemente do estado.`,
           query: { database: 'defaultdb', rowsReturned: 1 },
         };
       }

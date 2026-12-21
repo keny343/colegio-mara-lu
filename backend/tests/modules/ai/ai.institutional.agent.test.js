@@ -74,16 +74,18 @@ describe('Institutional database agent', () => {
       tables: [{ name: 'alunos', fields: [{ name: 'id', type: 'int' }] }],
       relations: [],
     });
-    aiDatabase.countTableFromQuestion.mockResolvedValue({ table: 'usuarios', total: 8 });
+    aiDatabase.countTableFromQuestion.mockResolvedValue({ table: 'usuarios', role: 'professor', total: 8 });
 
     const result = await agent.reply({
       message: 'E quantos professores?',
       history: [{ role: 'user', content: 'Quantos alunos temos?' }],
     });
 
-    expect(result.reply).toContain('8');
+    expect(result.reply).toContain('8 utilizador(es) com o perfil professor');
+    // O seguimento nomeia a sua própria entidade: não se junta "alunos",
+    // o que tornaria a contagem ambígua e sem resposta.
     expect(aiDatabase.countTableFromQuestion).toHaveBeenCalledWith(
-      'quantos alunos temos e quantos professores',
+      'E quantos professores?',
       expect.any(Object)
     );
     expect(global.fetch).not.toHaveBeenCalled();

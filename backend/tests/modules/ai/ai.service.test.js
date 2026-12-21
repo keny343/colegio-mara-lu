@@ -174,6 +174,25 @@ describe('AI service — modo de demonstração e integração', () => {
     expect(result.reply).toContain('contacte a administração');
   });
 
+  test('uma pergunta sobre recurso não é confundida com uma pergunta sobre cursos', async () => {
+    delete process.env.OPENAI_ENABLED;
+    delete process.env.OPENAI_API_KEY;
+    jest.spyOn(db, 'query')
+      .mockResolvedValueOnce([[{ nome: 'Informática', descricao: 'Curso técnico' }]])
+      .mockResolvedValueOnce([[]])
+      .mockResolvedValueOnce([[]]);
+
+    const result = await aiService.reply({
+      assistant: 'institutional',
+      message: 'Como funciona a avaliação e o recurso?',
+      userRole: 'admin',
+    });
+
+    expect(result.reply).not.toContain('CATÁLOGO ACTUAL DE CURSOS');
+    expect(result.reply).toContain('Quanto a recurso');
+    expect(result.reply).toContain('0 a 20');
+  });
+
   test('o assistente BI não inventa indicadores sem ligação analítica', async () => {
     process.env.OPENAI_ENABLED = 'true';
     process.env.OPENAI_API_KEY = 'test-key';
