@@ -482,4 +482,54 @@ describe('AI service — modo de demonstração e integração', () => {
       expect(text).toContain('FAZ, NÃO EXPLIQUES');
     });
   });
+
+  describe('respostas directas e respostas sem sentido', () => {
+    const aiTools = require('../../../src/modules/ai/ai.tools');
+    const admin = { id: 1, role: 'admin' };
+
+    test.each([
+      ['Profissional ‑\nDesculpe‑s …\n...\n---', true],
+      ['', true],
+      ['Olá!', false],
+      ['Resposta de teste.', false],
+      ['Tem 3 faltas, das quais 1 justificada.', false],
+    ])('isDegenerate(%j) = %s', (text, expected) => {
+      expect(aiService.isDegenerate(text)).toBe(expected);
+    });
+
+    test('administrador: "quais são os meus professores" lista os professores do colégio, mesmo com IA, sem chamar o modelo', async () => {
+      process.env.OPENAI_ENABLED = 'true';
+      process.env.OPENAI_API_KEY = 'test-key';
+      process.env.OPENAI_MODEL = 'gpt-6-luna';
+      global.fetch = jest.fn();
+      const spy = jest.spyOn(aiTools, 'executeTool').mockResolvedValue({
+        linhas: [{ professor: 'Paula', disciplinas_e_turmas: 'Física (Demo 10A)' }],
+      });
+      const result = await aiService.reply({
+        assistant: 'institutional', message: 'quais são os meus professores', user: admin, userId: 1, userRole: 'admin',
+      });
+      const cite = await aiService.reply({
+        assistant: 'general', message: 'cite os meus professores', user: admin, userId: 1, userRole: 'admin',
+      });
+      expect(cite.mode).toBe('data');
+      expect(result.mode).toBe('data');
+      expect(result.reply).toContain('**Paula** — Física (Demo 10A)');
+      expect(spy).toHaveBeenCalledWith(admin, 'institutional', 'consultar_registos', { entidade: 'professores', operacao: 'listar' });
+      expect(global.fetch).not.toHaveBeenCalled();
+    });
+
+    test('texto sem sentido do modelo é substituído por um pedido para repetir', async () => {
+      process.env.OPENAI_ENABLED = 'true';
+      process.env.OPENAI_API_KEY = 'test-key';
+      process.env.OPENAI_MODEL = 'gpt-6-luna';
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ output_text: 'Profissional ‑ Desculpe‑s … ...', usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 } }),
+      });
+      const result = await aiService.reply({
+        assistant: 'general', message: 'Explica-me como funciona o recurso', user: admin, userId: 1, userRole: 'admin',
+      });
+      expect(result.reply).toMatch(/não consegui preparar uma resposta clara/);
+    });
+  });
 });

@@ -660,6 +660,7 @@ export default function AdminAssistentesIA() {
     if (mode === 'openai') return { text: 'Resposta IA', className: 'live' };
     if (mode === 'deterministic') return { text: 'Dados analíticos', className: 'live' };
     if (mode === 'memory') return { text: 'Memória', className: '' };
+    if (mode === 'data') return { text: 'Dados do sistema', className: 'live' };
     return null;
   };
 

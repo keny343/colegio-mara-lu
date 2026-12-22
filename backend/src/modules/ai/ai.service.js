@@ -245,6 +245,20 @@ function buildFullInstructions(assistant, { userRole, institutionalContext, cont
   return parts.join('\n\n');
 }
 
+// O modelo pode, raramente, devolver texto sem sentido ("Profissional ‑
+// Desculpe‑s … ..."). Nesses casos não se mostra o lixo ao utilizador.
+const DEGENERATE_REPLY = 'Desculpe, não consegui preparar uma resposta clara desta vez. Pode repetir a pergunta, de preferência com mais detalhe?';
+
+function isDegenerate(text) {
+  const clean = String(text || '').trim();
+  const letters = clean.replace(/[^A-Za-zÀ-ÿ]/g, '').length;
+  if (letters < 2) return true;
+  const words = clean.split(/\s+/).filter((w) => /[A-Za-zÀ-ÿ]{3,}/.test(w)).length;
+  // Fragmentos cortados com reticências ou hífenes soltos e quase sem palavras.
+  const fragmented = /(…|\.\.\.|\s[‑-]\s|[‑-]s\b)/.test(clean);
+  return fragmented && words < 5;
+}
+
 function formatGrade(value) {
   if (value === null || value === undefined || value === '') return '—';
   const number = Number(value);
@@ -256,14 +270,33 @@ function formatGrade(value) {
  * aluno sobre os seus próprios dados. Usa as mesmas ferramentas do modo IA.
  */
 async function routeWithoutAI(assistant, actor, message) {
-  if (assistant !== 'general') return null;
+  if (assistant !== 'general' && assistant !== 'institutional') return null;
   const text = aiAutonomy.normalizeText(message);
+
+  // Administrador: "quais são os (meus) professores?" — o administrador não
+  // tem turma; "os meus professores" são os professores do colégio.
+  const allTeachers = (/\b(quais|quem|list\w*|cit\w*|mostr\w*|diz|dig\w*|ver)\b.*\bprofessor(es|as)\b/.test(text) ||
+    /\b(meus|os) professores\??$/.test(text)) &&
+    !/\bprofessor(?:es|as)? (?:de|da|do)\b/.test(text);
+  if (actor.role === 'admin' && allTeachers) {
+    const result = await aiTools.executeTool(actor, assistant, 'consultar_registos', {
+      entidade: 'professores', operacao: 'listar',
+    });
+    const linhas = result.linhas || [];
+    if (!linhas.length) return { reply: 'Não encontrei professores activos no sistema.', toolsUsed: ['consultar_registos'] };
+    return {
+      reply: `Professores do colégio (${linhas.length}):\n` + linhas
+        .map((l) => `- **${l.professor}**${l.disciplinas_e_turmas ? ` — ${l.disciplinas_e_turmas}` : ' — sem disciplinas atribuídas'}`)
+        .join('\n'),
+      toolsUsed: ['consultar_registos'],
+    };
+  }
 
   // Administrador: "quem são os professores de Física?"
   const teachersOf = text.match(/\bprofessor(?:es|as)? (?:de|da|do) ([a-z ]{3,40}?)(?:\?|$| na | da turma| do curso)/);
   if (actor.role === 'admin' && teachersOf) {
     const disciplina = teachersOf[1].trim();
-    const result = await aiTools.executeTool(actor, 'general', 'consultar_registos', {
+    const result = await aiTools.executeTool(actor, assistant, 'consultar_registos', {
       entidade: 'professores', operacao: 'listar', filtros: { disciplina },
     });
     const linhas = (result.linhas || []).filter((l) => l.disciplinas_e_turmas);
@@ -276,7 +309,7 @@ async function routeWithoutAI(assistant, actor, message) {
     };
   }
 
-  if (actor.role !== 'aluno') return null;
+  if (actor.role !== 'aluno' || assistant !== 'general') return null;
   // Só perguntas na primeira pessoa (as minhas notas), não "como lanço notas".
   const aboutSelf = /\b(minha|minhas|meu|meus|tenho|estou|eu)\b/.test(text);
   const asksGrades = aboutSelf && /\b(notas?|medias?|aproveitamento|como estou)\b/.test(text);
@@ -414,6 +447,14 @@ async function reply({ assistant, message, history, userRole, userId = null, con
     };
   }
 
+  // Pedidos claros e frequentes (horário, notas, professores…) são
+  // respondidos logo com os dados, sem gastar o modelo: mais rápido, sem
+  // invenções e sem consumir a quota da IA.
+  const direct = actor ? await routeWithoutAI(assistant, actor, contextualMessage) : null;
+  if (direct) {
+    return { assistant: ASSISTANTS[assistant], mode: 'data', reply: direct.reply, toolsUsed: direct.toolsUsed };
+  }
+
   try {
     const tools = actor ? aiTools.definitionsFor(actor, assistant) : [];
     const instructions = buildFullInstructions(assistant, {
@@ -437,12 +478,13 @@ async function reply({ assistant, message, history, userRole, userId = null, con
     return {
       assistant: ASSISTANTS[assistant],
       mode: 'openai',
-      reply: response.text,
+      reply: isDegenerate(response.text) ? DEGENERATE_REPLY : response.text,
       model: response.model,
       usage: response.usage,
       costUsd: response.costUsd,
       reservedUsd: response.reservedUsd,
       toolsUsed: response.toolsUsed,
+      degenerate: isDegenerate(response.text) || undefined,
     };
   } catch (cause) {
     throw aiEngine.toPublicError(cause);
@@ -461,6 +503,7 @@ module.exports = {
   PLAIN_LANGUAGE,
   TOOLS_GUIDE,
   routeWithoutAI,
+  isDegenerate,
   isOpenAIEnabled,
   extractOutputText: aiClient.extractOutputText,
   reply,

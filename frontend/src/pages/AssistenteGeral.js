@@ -167,6 +167,7 @@ export default function AssistenteGeral() {
                     {item.mode === 'mock' && <small>Modo de demonstração</small>}
                     {item.mode === 'openai' && <small>Resposta IA</small>}
                     {item.mode === 'memory' && <small>Memória</small>}
+                    {item.mode === 'data' && <small>Dados do sistema</small>}
                   </div>
                 </article>
               ))}
