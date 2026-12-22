@@ -72,6 +72,13 @@ function makeWelcome(assistant) {
 
 const SERVER_MESSAGE_ID = /^[0-9a-f-]{36}$/i;
 
+function previousQuestion(items, index) {
+  for (let i = index - 1; i >= 0; i -= 1) {
+    if (items[i].role === 'user') return items[i].content || '';
+  }
+  return '';
+}
+
 // Descarrega o relatório (Excel/PDF) gerado no servidor a partir da resposta guardada.
 function ExportButtons({ messageId }) {
   const [busy, setBusy] = useState('');
@@ -116,12 +123,24 @@ function ExportButtons({ messageId }) {
   );
 }
 
-function MessageVisuals({ visuals, messageId }) {
+// Os botões só aparecem quando há algo que valha a pena guardar: uma tabela,
+// um gráfico, vários valores, ou quando a pessoa pediu um relatório/ficheiro.
+const FILE_REQUEST = /relat[oó]rio|ficheiro|arquivo|export|excel|pdf|imprim|descarreg|baix(ar|e)|download/i;
+
+export function shouldOfferExport(visuals, question = '') {
+  if (!visuals || !visuals.metric) return false;
+  if (FILE_REQUEST.test(String(question))) return true;
+  const hasTable = Array.isArray(visuals.table?.rows) && visuals.table.rows.length > 1;
+  const hasChart = Array.isArray(visuals.chart?.data) && visuals.chart.data.length > 1;
+  const manyCards = Array.isArray(visuals.cards) && visuals.cards.length >= 3;
+  return hasTable || hasChart || manyCards;
+}
+
+function MessageVisuals({ visuals }) {
   if (!visuals) return null;
 
   return (
     <div className="ai-visuals">
-      {visuals.metric && <ExportButtons messageId={messageId} />}
       {visuals.metric && (
         <div className="ai-metric-meta">
           <strong>{visuals.metric.name}</strong>
@@ -820,7 +839,7 @@ export default function AdminAssistentesIA() {
           </div>
 
           <div className="ai-messages" aria-live="polite">
-            {conversation.map((item) => {
+            {conversation.map((item, index) => {
               const label = modeLabel(item.mode);
               return (
                 <article className={`ai-message ${item.role}`} key={item.id}>
@@ -830,8 +849,11 @@ export default function AdminAssistentesIA() {
                   <div className="ai-message-content">
                     <div className="ai-message-author">{item.role === 'user' ? 'Administrador' : assistant.title}</div>
                     {item.role === 'assistant' ? <MarkdownText text={item.content} /> : <p>{item.content}</p>}
-                    <MessageVisuals visuals={item.visuals} messageId={item.id} />
+                    <MessageVisuals visuals={item.visuals} />
                     {label && <span className={`ai-mode-label ${label.className}`}>{label.text}</span>}
+                    {item.role === 'assistant' && shouldOfferExport(item.visuals, previousQuestion(conversation, index)) && (
+                      <ExportButtons messageId={item.id} />
+                    )}
                   </div>
                 </article>
               );
