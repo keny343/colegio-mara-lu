@@ -104,6 +104,40 @@ function buildDeterministicReply(payload) {
   return parts.join(' ');
 }
 
+// "O que isso significa?", "explica", "não percebi"… pedem a explicação do
+// último indicador mostrado nesta conversa, não um indicador novo.
+const EXPLAIN_REQUEST = /^(?:e\s+)?(?:(?:o\s*que|oq|q)\s+(?:e\s+que\s+)?(?:isso|isto|esse|este|estes|esses|aquilo|esses numeros|estes numeros)\s+(?:significa|significam|quer dizer|querem dizer)|(?:o\s*que|oq)\s+(?:significa|quer dizer)\s+(?:isso|isto)|explica(?:-me|r)?(?:\s+(?:isso|isto|melhor|o resultado|os numeros))?|explique(?:\s+(?:isso|isto|melhor))?|como assim|nao (?:percebi|entendi|compreendi)|interpreta(?:-me)?(?:\s+(?:isso|isto|os numeros))?|isso e (?:bom|mau|positivo|negativo|preocupante))\b/;
+
+function isExplanationRequest(message) {
+  const normalized = aiAutonomy.normalizeText
+    ? aiAutonomy.normalizeText(message)
+    : String(message || '').toLowerCase();
+  return normalized.length <= 80 && EXPLAIN_REQUEST.test(normalized);
+}
+
+// Reconstrói o âmbito (classe, turma, trimestre) do último indicador.
+function scopeFromState(base, state) {
+  if (!state) return base;
+  const parts = [base];
+  if (state.classe) parts.push(`da ${state.classe}.ª classe`);
+  if (state.turma) parts.push(`turma ${state.turma}`);
+  if (state.trimestre) parts.push(`no ${state.trimestre}.º trimestre`);
+  else if (state.periodo === 'anual') parts.push('anual');
+  else if (state.periodo === 'ate_2') parts.push('até ao 2.º trimestre');
+  return parts.join(' ');
+}
+
+function buildPlainExplanation(payload) {
+  const lines = [`**${payload.metric.name}** — ${payload.metric.description}`];
+  for (const insight of payload.insights || []) {
+    lines.push(`- **${insight.title}:** ${insight.detail}`);
+  }
+  if (!(payload.insights || []).length && payload.cards?.length) {
+    lines.push(...payload.cards.slice(0, 6).map((card) => `- ${card.label}: ${card.value}`));
+  }
+  return lines.join('\n');
+}
+
 function buildUnavailableReply() {
   return [
     'O Assistente BI precisa da ligação analítica de leitura (variáveis DB_ANALYTICS_* e conta colegio_bi) para devolver indicadores reais.',
@@ -127,17 +161,22 @@ function buildUnmatchedReply(message) {
   ].join('\n');
 }
 
-async function interpretWithOpenAI(message, history, payload, userId = null, context = null) {
+async function interpretWithOpenAI(message, history, payload, userId = null, context = null, explaining = false) {
   const instructions = [
+    ...(explaining
+      ? ['A pessoa pediu para explicar o resultado anterior deste indicador. Explica em palavras simples o que ele quer dizer para o colégio, sem repetir os números todos.']
+      : []),
     'És o Assistente de Business Intelligence do Colégio Mara e Lu.',
     'Recebeste resultados analíticos já calculados no backend. Usa apenas esses valores.',
     'Não inventes métricas, percentagens, rankings ou tendências ausentes dos dados.',
     'As leituras automáticas fornecidas pelo backend são cálculos determinísticos derivados destes resultados. Podes explicá-las, mas não afirmes que uma recomendação foi executada.',
-    'Explica de forma clara, em português de Angola, o significado dos números para a direcção.',
-    'Menciona sempre a definição, a fonte e o período do indicador.',
+    'Explica de forma clara o significado dos números para a direcção, que não é da área de informática.',
+    'Linguagem simples: nunca uses nomes de campos, tabelas, código ou valores técnicos (ex.: "ativo = 1", "registos aluno-disciplina-trimestre", "snapshot", "query", "SQL"). Diz "conta activa", "resultados de cada aluno por disciplina e trimestre", "fotografia de hoje".',
+    'Português de Angola correcto (norma europeia): activo, activa, actual, efectivo, reflectir, direcção, projecto. Nunca "ativo", "atual", "refletindo", "você está acessando".',
+    'Descreve só o que os números mostram. Não inventes causas nem consequências que os dados não provam (ex.: não digas que um aluno inactivo "não tem acesso ao portal" ou que os dados têm "boa qualidade"); no máximo, sugere o que vale a pena verificar.',
+    'Se houver a leitura "Poucos dados", começa por esse aviso e não tires conclusões sobre o colégio a partir das percentagens.',
     'Se os dados forem insuficientes, declara-o explicitamente.',
-    'Sê conciso (cerca de 150 palavras): diz primeiro o resultado principal e depois o que significa. Podes usar Markdown simples (listas e **negrito**), sem tabelas — o sistema já mostra a tabela e o gráfico.',
-    'Escreve em português de Angola correcto.',
+    'Não repitas a lista de valores: o sistema já mostra os cartões, a tabela e o gráfico. Dá o resultado principal numa frase e depois 2 ou 3 frases curtas sobre o que significa (máximo de cerca de 100 palavras). Markdown simples, sem tabelas.',
     payload.individualData
       ? 'Esta resposta contém uma listagem académica solicitada pelo administrador. Podes apresentar apenas os campos académicos presentes nos resultados, como nome do aluno, classe, turma, curso, posição, média e situação; nunca exponhas contactos nem outros dados pessoais.'
       : 'Não reveles dados pessoais individuais.',
@@ -203,8 +242,11 @@ async function reply({ message, history, userId = null, context = null }) {
   const rememberedMetric = context && context.state && context.state.metric
     ? aiMetrics.METRICS[context.state.metric]
     : null;
-  const matched = aiMetrics.matchMetric(effectiveMessage) ||
-    (rememberedMetric && aiAutonomy.isFollowUpMessage(cleanMessage) ? rememberedMetric : null);
+  const explaining = Boolean(rememberedMetric) && isExplanationRequest(cleanMessage);
+  const matched = explaining
+    ? rememberedMetric
+    : aiMetrics.matchMetric(effectiveMessage) ||
+      (rememberedMetric && aiAutonomy.isFollowUpMessage(cleanMessage) ? rememberedMetric : null);
   if (!matched) {
     return {
       assistant: aiService.ASSISTANTS.bi,
@@ -218,7 +260,10 @@ async function reply({ message, history, userId = null, context = null }) {
 
   let payload;
   try {
-    payload = await aiMetrics.runMetric(matched.id, effectiveMessage);
+    payload = await aiMetrics.runMetric(
+      matched.id,
+      explaining ? scopeFromState(matched.name, context && context.state) : effectiveMessage
+    );
   } catch (error) {
     console.error('[AI bi] Erro técnico na consulta analítica:', {
       metricId: matched.id,
@@ -256,7 +301,7 @@ async function reply({ message, history, userId = null, context = null }) {
 
   if (aiEngine.isEnabled()) {
     try {
-      const interpreted = await interpretWithOpenAI(cleanMessage, history, payload, userId, context);
+      const interpreted = await interpretWithOpenAI(cleanMessage, history, payload, userId, context, explaining);
       return {
         assistant: aiService.ASSISTANTS.bi,
         mode: interpreted.mode,
@@ -286,7 +331,7 @@ async function reply({ message, history, userId = null, context = null }) {
   return {
     assistant: aiService.ASSISTANTS.bi,
     mode: 'deterministic',
-    reply: buildDeterministicReply(payload),
+    reply: explaining ? buildPlainExplanation(payload) : buildDeterministicReply(payload),
     visuals,
     metric: payload.metric,
   };
@@ -294,6 +339,8 @@ async function reply({ message, history, userId = null, context = null }) {
 
 module.exports = {
   reply,
+  isExplanationRequest,
+  buildPlainExplanation,
   buildDeterministicReply,
   buildUnavailableReply,
   formatMetricContext,

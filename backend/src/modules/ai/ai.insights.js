@@ -5,6 +5,8 @@ function numeric(value) {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+const SMALL_SAMPLE = 30;
+
 function cardValue(payload, label) {
   const card = (payload.cards || []).find((item) => item && item.label === label);
   return card ? numeric(card.value) : null;
@@ -33,12 +35,17 @@ function buildInsights(payload = {}) {
 
   if (metricId === 'resumo_executivo') {
     const registered = cardValue(payload, 'Alunos registados');
+    if (registered != null && registered < SMALL_SAMPLE) {
+      add('caution', 'Poucos dados',
+        'Com apenas ' + registered.toLocaleString('pt-PT') + ' aluno' + (registered === 1 ? '' : 's') +
+        ' registado' + (registered === 1 ? '' : 's') + ', as percentagens ainda não representam a realidade do colégio. Use estes valores só como verificação do sistema.');
+    }
     const active = cardValue(payload, 'Alunos activos');
     if (registered > 0 && active != null) {
       add('finding', 'Registos de alunos activos',
         active.toLocaleString('pt-PT') + ' de ' + registered.toLocaleString('pt-PT') +
         ' alunos registados (' + percent((active / registered) * 100) +
-        '). Neste indicador, activo significa que o utilizador associado ao aluno tem o campo ativo = 1.');
+        '). Activo quer dizer que a conta do aluno está activa no sistema.');
     }
 
     const complete = cardValue(payload, 'Resultados trimestrais completos');
@@ -47,7 +54,7 @@ function buildInsights(payload = {}) {
       const total = complete + incomplete;
       add('finding', 'Completude das avaliações',
         complete.toLocaleString('pt-PT') + ' de ' + total.toLocaleString('pt-PT') +
-        ' registos aluno-disciplina-trimestre estão completos (' + percent((complete / total) * 100) +
+        ' resultados (cada aluno, em cada disciplina e trimestre) estão completos (' + percent((complete / total) * 100) +
         '); ' + incomplete.toLocaleString('pt-PT') + ' estão incompletos.');
       if (incomplete > 0) {
         add('recommendation', 'Completar os lançamentos',
@@ -56,7 +63,7 @@ function buildInsights(payload = {}) {
     }
 
     add('caution', 'Como interpretar a taxa',
-      'A taxa de aprovação deste resumo é calculada sobre resultados completos aluno-disciplina-trimestre. Não representa a percentagem de alunos aprovados globalmente em todas as disciplinas.');
+      'A taxa de aprovação deste resumo é calculada sobre os resultados completos de cada aluno em cada disciplina e trimestre. Não representa a percentagem de alunos aprovados globalmente em todas as disciplinas.');
   }
 
   if (metricId === 'diagnostico_integrado') {
@@ -69,7 +76,7 @@ function buildInsights(payload = {}) {
     if (complete > 0 && rate != null) {
       add('finding', 'Aproveitamento dos resultados completos',
         passed.toLocaleString('pt-PT') + ' de ' + complete.toLocaleString('pt-PT') +
-        ' resultados aluno-disciplina-trimestre são positivos (' + percent(rate) + ').');
+        ' resultados (aluno, disciplina e trimestre) são positivos (' + percent(rate) + ').');
     }
 
     if (sample.best && sample.worst && sample.comparableGroups > 0) {
@@ -97,7 +104,7 @@ function buildInsights(payload = {}) {
     }
 
     add('caution', 'Limite da cobertura académica',
-      'O cruzamento utiliza os resultados existentes na tabela de notas. Não identifica, por si só, alunos sem qualquer lançamento nem confirma que o currículo de cada turma esteja completo.');
+      'O cruzamento utiliza as notas já lançadas. Não identifica, por si só, alunos sem qualquer lançamento nem confirma que o currículo de cada turma esteja completo.');
 
     add('caution', 'Causas ainda não demonstradas',
       'Uma taxa baixa identifica um ponto a investigar, mas não prova a sua causa nem mede a qualidade de um professor. Valide contexto da turma, assiduidade, currículo e lançamentos antes de atribuir responsabilidades.');
@@ -282,4 +289,5 @@ function buildInsights(payload = {}) {
   return insights.slice(0, 8);
 }
 
-module.exports = { buildInsights };
+module.exports = {
+  SMALL_SAMPLE, buildInsights };

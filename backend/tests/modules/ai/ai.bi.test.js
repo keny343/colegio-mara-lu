@@ -180,5 +180,61 @@ describe('Assistente BI', () => {
       expect(result.reply).toContain('Não identifiquei um indicador');
       expect(runMetric).not.toHaveBeenCalled();
     });
+
+    test.each(['oque isso significa', 'O que isso significa?', 'explica', 'não percebi', 'Isso é bom?'])(
+      '«%s» explica o último indicador em vez de pedir um novo',
+      async (message) => {
+        delete process.env.OPENAI_ENABLED;
+        jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(true);
+        const runMetric = jest.spyOn(aiMetrics, 'runMetric').mockResolvedValue(payload);
+
+        const result = await aiBi.reply({
+          message,
+          history: [],
+          context: { state: { classe: 10, metric: 'melhor_aluno_classe' } },
+        });
+
+        expect(result.reply).not.toContain('Não identifiquei um indicador');
+        expect(result.reply).toContain('**Melhores alunos**');
+        expect(runMetric).toHaveBeenCalledWith('melhor_aluno_classe', expect.stringContaining('10.ª classe'));
+      }
+    );
+
+    test('sem indicador anterior, «o que isso significa» continua a pedir um indicador', async () => {
+      delete process.env.OPENAI_ENABLED;
+      jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(true);
+      const result = await aiBi.reply({ message: 'o que isso significa', history: [], context: { state: {} } });
+      expect(result.reply).toContain('Não identifiquei um indicador');
+    });
+
+    test('perguntas completas não são confundidas com pedidos de explicação', () => {
+      expect(aiBi.isExplanationRequest('Quantos alunos activos existem?')).toBe(false);
+      expect(aiBi.isExplanationRequest('Explica a taxa de aprovação da 10.ª classe por turma e por disciplina no segundo trimestre de forma detalhada')).toBe(false);
+    });
+  });
+
+  describe('leituras automáticas do resumo executivo', () => {
+    const base = (registered) => ({
+      metric: { id: 'resumo_executivo' },
+      cards: [
+        { label: 'Alunos registados', value: registered },
+        { label: 'Alunos activos', value: 1 },
+        { label: 'Resultados trimestrais completos', value: 8 },
+        { label: 'Resultados incompletos', value: 0 },
+      ],
+    });
+
+    test('avisa quando há poucos alunos e não usa linguagem técnica', () => {
+      const insights = aiBi.buildInsights(base(2));
+      const text = JSON.stringify(insights);
+      expect(insights[0].title).toBe('Poucos dados');
+      expect(text).toContain('Com apenas 2 alunos registados');
+      expect(text).not.toMatch(/ativo = 1|campo|aluno-disciplina-trimestre/);
+    });
+
+    test('sem aviso quando há alunos suficientes', () => {
+      const insights = aiBi.buildInsights(base(300));
+      expect(insights.map((i) => i.title)).not.toContain('Poucos dados');
+    });
   });
 });
