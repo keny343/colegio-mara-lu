@@ -104,8 +104,6 @@ async function buildSnapshot(executor, quarterValue) {
      LEFT JOIN cursos c ON c.id = t.curso_id
      INNER JOIN disciplinas d
        ON d.ativo = 1
-       AND (NOT EXISTS (SELECT 1 FROM disciplina_classes dc0 WHERE dc0.disciplina_id = d.id)
-            OR EXISTS (SELECT 1 FROM disciplina_classes dc WHERE dc.disciplina_id = d.id AND dc.serie_classe = t.serie_classe))
        AND (d.curso_id = t.curso_id OR d.curso_id IS NULL)
      LEFT JOIN (
        SELECT matricula_id, disciplina_id,
@@ -129,6 +127,9 @@ async function buildSnapshot(executor, quarterValue) {
        AND m.ano_letivo = t.ano_letivo
        AND t.serie_classe BETWEEN 0 AND 13
        AND t.curso_id IS NOT NULL
+       -- Regras das classes no WHERE: o TiDB não aceita subconsultas no ON.
+       AND (NOT EXISTS (SELECT 1 FROM disciplina_classes dc0 WHERE dc0.disciplina_id = d.id)
+            OR EXISTS (SELECT 1 FROM disciplina_classes dc WHERE dc.disciplina_id = d.id AND dc.serie_classe = t.serie_classe))
      GROUP BY t.id, t.nome, t.serie_classe, c.nome, d.id, d.nome,
               pa.professor_count, pa.professor_id, pa.professor_nome
      ORDER BY t.serie_classe, t.nome, d.nome`,

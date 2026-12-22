@@ -97,8 +97,8 @@ async function loadStudentAcademicMatrix() {
             t.curso_id,
             c.nome AS curso,
             tpa.turma_id IS NOT NULL AS tem_atribuicoes,
-            d.id AS disciplina_id,
-            d.nome AS disciplina,
+            d.disciplina_id,
+            d.disciplina_nome AS disciplina,
             MAX(CASE WHEN n.periodo = '1PP' THEN n.nota END) AS nota_1pp,
             MAX(CASE WHEN n.periodo = '1PT' THEN n.nota END) AS nota_1pt,
             MAX(CASE WHEN n.periodo = '2PP' THEN n.nota END) AS nota_2pp,
@@ -110,26 +110,31 @@ async function loadStudentAcademicMatrix() {
           INNER JOIN turmas t ON t.id = m.turma_id
           LEFT JOIN cursos c ON c.id = t.curso_id
           LEFT JOIN (SELECT DISTINCT turma_id FROM turma_professores) tpa ON tpa.turma_id = t.id
-          LEFT JOIN disciplinas d
-            ON d.ativo = 1
-            AND (
-              (tpa.turma_id IS NOT NULL AND EXISTS (
-                SELECT 1 FROM turma_professores tp WHERE tp.turma_id = t.id AND tp.disciplina_id = d.id))
-              OR (tpa.turma_id IS NULL
-                AND (NOT EXISTS (SELECT 1 FROM disciplina_classes dc0 WHERE dc0.disciplina_id = d.id)
-                     OR EXISTS (SELECT 1 FROM disciplina_classes dc WHERE dc.disciplina_id = d.id AND dc.serie_classe = t.serie_classe))
-                AND (d.curso_id = t.curso_id OR d.curso_id IS NULL))
-            )
+          LEFT JOIN (
+            -- Currículo da turma. O TiDB não aceita subconsultas na condição ON,
+            -- por isso as regras vão numa tabela derivada (subconsultas no WHERE).
+            SELECT tp.turma_id, d.id AS disciplina_id, d.nome AS disciplina_nome
+            FROM turma_professores tp
+            INNER JOIN disciplinas d ON d.id = tp.disciplina_id AND d.ativo = 1
+            GROUP BY tp.turma_id, d.id, d.nome
+            UNION
+            SELECT t2.id AS turma_id, d.id AS disciplina_id, d.nome AS disciplina_nome
+            FROM turmas t2
+            INNER JOIN disciplinas d ON d.ativo = 1 AND (d.curso_id = t2.curso_id OR d.curso_id IS NULL)
+            WHERE NOT EXISTS (SELECT 1 FROM turma_professores tp0 WHERE tp0.turma_id = t2.id)
+              AND (NOT EXISTS (SELECT 1 FROM disciplina_classes dc0 WHERE dc0.disciplina_id = d.id)
+                   OR EXISTS (SELECT 1 FROM disciplina_classes dc WHERE dc.disciplina_id = d.id AND dc.serie_classe = t2.serie_classe))
+          ) d ON d.turma_id = t.id
           LEFT JOIN notas n
             ON n.matricula_id = m.id
-            AND n.disciplina_id = d.id
+            AND n.disciplina_id = d.disciplina_id
             AND n.periodo IN ('1PP', '1PT', '2PP', '2PT', '3PP', '3PT')
           WHERE m.status = 'ativa'
             AND t.ativo = 1
             AND t.serie_classe BETWEEN 0 AND 13
           GROUP BY m.id, m.aluno_id, a.nome, t.id, t.nome, t.serie_classe,
-                   t.curso_id, c.nome, tpa.turma_id, d.id, d.nome
-          ORDER BY t.serie_classe, t.nome, a.nome, d.nome`,
+                   t.curso_id, c.nome, tpa.turma_id, d.disciplina_id, d.disciplina_nome
+          ORDER BY t.serie_classe, t.nome, a.nome, d.disciplina_nome`,
     timeout: QUERY_TIMEOUT_MS,
   });
 
