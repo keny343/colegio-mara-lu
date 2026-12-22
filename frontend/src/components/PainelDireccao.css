@@ -1,0 +1,23 @@
+.painel-direccao{background:#fff;border:1px solid #eadfd4;border-radius:12px;padding:1rem 1.1rem;margin:1.25rem 0;display:flex;flex-direction:column;gap:.9rem}
+.painel-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.75rem;align-items:flex-start}
+.painel-head h3{margin:0;font-size:1.05rem;color:#30251f}
+.painel-head p{margin:.2rem 0 0;font-size:.78rem;color:#7a6a5d}
+.painel-acoes{display:flex;gap:.5rem;flex-wrap:wrap}
+.painel-acoes button,.painel-link{display:inline-flex;align-items:center;gap:.35rem;border:1px solid #d9c9ba;background:#fff;color:#5f5045;border-radius:8px;padding:.35rem .7rem;font-size:.75rem;font-weight:600;cursor:pointer;text-decoration:none}
+.painel-acoes button:hover:not(:disabled),.painel-link:hover{border-color:#3e8964;color:#3e8964}
+.painel-estado{margin:0;font-size:.82rem;color:#7a6a5d}
+.painel-erro{color:#b3261e}
+.painel-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.55rem}
+.painel-card{border:1px solid #eadfd4;border-radius:10px;padding:.7rem .8rem;display:flex;flex-direction:column;gap:.25rem;background:#faf7f4}
+.painel-card strong{font-size:1.25rem;color:#30251f;font-variant-numeric:tabular-nums}
+.painel-card span{font-size:.7rem;color:#7a6a5d}
+.painel-leituras{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.35rem}
+.painel-leitura{font-size:.78rem;color:#40352e;padding:.45rem .65rem;border-radius:8px;border-left:3px solid #3e8964;background:#f4f9f6}
+.painel-leitura--caution{border-left-color:#c58a1c;background:#fdf8ee}
+.painel-leitura--recommendation{border-left-color:#b96636;background:#fbf4ef}
+.painel-corpo{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:.9rem}
+.painel-grafico h4{margin:0 0 .4rem;font-size:.8rem;color:#5f5045}
+.painel-tabela{overflow:auto}
+.painel-tabela table{width:100%;border-collapse:collapse;font-size:.74rem}
+.painel-tabela th,.painel-tabela td{padding:.4rem .55rem;border-bottom:1px solid #f0ebe5;text-align:left;white-space:nowrap}
+.painel-tabela th{background:#faf7f4;color:#6f5c4e}

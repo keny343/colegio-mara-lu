@@ -1,4 +1,6 @@
 const aiExport = require('./ai.export');
+const aiInsights = require('./ai.insights');
+const aiMetrics = require('./ai.metrics');
 const aiService = require('./ai.service');
 const aiBudget = require('./ai.budget');
 const aiAudit = require('./ai.audit');
@@ -468,6 +470,30 @@ const deleteConversation = conversationHandler(
   'Não foi possível eliminar a conversa.'
 );
 
+// Painel da direcção: indicadores principais, calculados no servidor, sem IA.
+async function getPainelDireccao(req, res) {
+  try {
+    const payload = await aiMetrics.runMetric('painel_direccao', 'painel da direcção');
+    payload.insights = aiInsights.buildInsights(payload);
+    return res.json({
+      success: true,
+      data: {
+        metric: payload.metric,
+        generatedAt: payload.generatedAt,
+        cards: payload.cards,
+        chart: payload.chart,
+        table: payload.table,
+        insights: payload.insights,
+        insufficientData: payload.insufficientData,
+      },
+    });
+  } catch (error) {
+    const status = error.code === 'ANALYTICS_DB_NOT_CONFIGURED' ? 503 : 500;
+    if (status === 500) console.error('[AI bi] Painel da direcção falhou:', error.code || error.message);
+    return res.status(status).json({ success: false, message: 'Não foi possível calcular o painel neste momento.' });
+  }
+}
+
 // Exporta uma resposta do BI (Excel ou PDF) a partir do que ficou guardado.
 async function exportBiMessage(req, res) {
   const format = aiExport.FORMATS[String(req.query.format || '').toLowerCase()];
@@ -498,6 +524,7 @@ async function exportBiMessage(req, res) {
 }
 
 module.exports = {
+  getPainelDireccao,
   exportBiMessage,
   sendMessage,
   getUsage,

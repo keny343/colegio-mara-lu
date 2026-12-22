@@ -15,6 +15,7 @@ const {
   deleteMemory,
   clearMemories,
   exportBiMessage,
+  getPainelDireccao,
 } = require('./ai.controller');
 const {
   listPlans,
@@ -132,6 +133,7 @@ router.delete('/conversations/:conversationId', authMiddleware, assistantConvers
 router.post('/general/messages', requireAssistant('general'), assistantMessageLimiter, sendMessage);
 router.post('/institutional/messages', requireAssistant('institutional'), assistantMessageLimiter, sendMessage);
 router.post('/bi/messages', requireAssistant('bi'), assistantMessageLimiter, sendMessage);
+router.get('/bi/painel', requireAssistant('bi'), assistantConversationLimiter, getPainelDireccao);
 router.get('/bi/messages/:messageId/export', requireAssistant('bi'), assistantConversationLimiter, exportBiMessage);
 
 module.exports = router;

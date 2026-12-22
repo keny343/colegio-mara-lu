@@ -3,6 +3,7 @@
  * A IA interpreta resultados; não inventa valores.
  */
 const analyticsDb = require('../../config/analyticsDatabase');
+const institutional = require('./ai.metrics.institutional');
 
 const QUERY_TIMEOUT_MS = 10000;
 
@@ -1259,7 +1260,7 @@ const METRICS = Object.freeze({
     id: 'diagnostico_integrado',
     name: 'Diagnóstico integrado do colégio',
     description: 'Cruza indicadores institucionais com resultados académicos completos e incompletos por classe, disciplina e trimestre.',
-    formula: 'Snapshot institucional + agregação dos resultados por classe/disciplina/trimestre; aprovação = resultados completos positivos / resultados completos.',
+    formula: 'Situação actual + agregação dos resultados por classe/disciplina/trimestre; aprovação = resultados completos positivos / resultados completos.',
     source: 'alunos, usuarios, cursos, turmas, disciplinas, matriculas, inscricoes, notas',
     period: 'situação actual + resultados por classe, disciplina e trimestre',
     chart: 'bar',
@@ -1411,8 +1412,10 @@ const METRICS = Object.freeze({
         insufficientData: completos.length === 0,
       };
     },
-  }
+  },
 
+  // Desempenho institucional e painel da direcção (ai.metrics.institutional).
+  ...institutional.build({ analyticsDb, timeout: QUERY_TIMEOUT_MS, loadStudentAcademicMatrix }),
 });
 
 function listMetrics() {
@@ -1439,6 +1442,9 @@ function normalizeQuestion(question) {
 function matchMetric(question) {
   const normalized = normalizeQuestion(question);
   if (!normalized) return null;
+
+  const institucional = institutional.matchInstitucional(normalized);
+  if (institucional) return METRICS[institucional];
 
   // Perguntas sobre o melhor aluno de uma classe num trimestre têm um indicador próprio.
   if (/\b(melhor|melhores|top|ranking)\b/.test(normalized) &&

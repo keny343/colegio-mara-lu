@@ -8,6 +8,7 @@ import { useNotification } from '../contexts/NotificationContext';
 import { useFetch } from '../hooks/useFetch';
 import { normalizeSeriesName } from '../utils/serieName';
 import { Button, Card, DataTable, LoadingState, ErrorState } from '../components/ui';
+import PainelDireccao from '../components/PainelDireccao';
 import './AdminDashboard.css';
 
 /** Cores alinhadas aos tokens de status (Recharts precisa de valor resolvido) */
@@ -187,6 +188,8 @@ export default function AdminDashboard() {
           ))}
         </div>
       </div>
+
+      {isAdmin && <PainelDireccao />}
 
       <div className="dash-actions">
         <Link to="/admin/inscricoes?status=pendente" className="btn btn-primary">

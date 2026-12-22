@@ -286,6 +286,50 @@ function buildInsights(payload = {}) {
     }
   }
 
+  if (metricId === 'lancamento_notas' && rows.length) {
+    const emFalta = rows.filter((r) => Number(r.em_falta) > 0);
+    if (emFalta.length) {
+      add('finding', 'Notas em falta',
+        emFalta.slice(0, 3).map((r) => r.professor + ' — ' + r.disciplina + ', ' + r.turma + ' (' + r.em_falta + ' em falta; ' + r.periodos_em_falta + ')').join('; ') +
+        (emFalta.length > 3 ? '; e mais ' + (emFalta.length - 3) + '.' : '.'));
+      add('recommendation', 'Pedir os lançamentos em falta',
+        'Contacte os professores indicados antes de fechar a pauta do período. Pode também criar um plano de intervenção para as provas em falta.');
+    } else {
+      add('finding', 'Lançamentos em dia', 'Todas as turmas têm as notas lançadas até ao período mais avançado de cada turma.');
+    }
+    add('caution', 'Período em curso',
+      'O período que ainda está a decorrer numa turma não conta como falta: só conta o que já devia estar lançado.');
+  }
+
+  if (metricId === 'assiduidade_por_turma' && rows.length) {
+    const pior = rows.slice().sort((a, b) => b.faltas_por_aluno - a.faltas_por_aluno)[0];
+    add('finding', 'Turma com mais faltas por aluno',
+      pior.turma + ': ' + pior.faltas_por_aluno.toLocaleString('pt-PT') + ' faltas por aluno (' + pior.alunos_muitas_faltas + ' aluno(s) com 5 ou mais).');
+    const muitas = rows.reduce((t, r) => t + (Number(r.alunos_muitas_faltas) || 0), 0);
+    if (muitas) {
+      add('recommendation', 'Acompanhar os alunos com muitas faltas',
+        muitas + ' aluno(s) têm 5 ou mais faltas. Faltas injustificadas acima do limite da disciplina podem levar à retenção; vale a pena contactar os encarregados.');
+    }
+  }
+
+  if (metricId === 'evolucao_inscricoes' && rows.length === 1) {
+    add('caution', 'Só um mês de dados', 'Ainda só há registos de um mês, por isso não é possível falar de tendência.');
+  }
+
+  if (metricId === 'painel_direccao' && rows.length) {
+    const pior = rows[0];
+    if (pior && pior.com_negativas > 0) {
+      add('finding', 'Turma que mais precisa de apoio',
+        pior.turma + ': ' + pior.com_negativas + ' de ' + pior.alunos + ' alunos com pelo menos uma negativa neste momento (' + percent(pior.negativas_pct) + ').');
+    }
+    const atraso = rows.filter((r) => r.notas_lancadas_pct !== null && r.notas_lancadas_pct < 100);
+    if (atraso.length) {
+      add('finding', 'Turmas com notas em falta', atraso.map((r) => r.turma + ' (' + percent(r.notas_lancadas_pct) + ' lançadas)').join(', ') + '.');
+    }
+    add('caution', 'Ano lectivo em curso',
+      'As negativas usam a média actual com as notas já lançadas; não significam reprovação no fim do ano.');
+  }
+
   return insights.slice(0, 8);
 }
 
