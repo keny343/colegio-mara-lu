@@ -604,7 +604,7 @@ async function alunosEmRisco(user, turmaId = null) {
   const [rows] = await db.query(
     `SELECT t.id AS turma_id, t.nome AS turma, t.serie_classe AS classe,
             m.id AS matricula_id, a.nome AS aluno,
-            d.id AS disciplina_id, d.nome AS disciplina,
+            d.id AS disciplina_id, d.nome AS disciplina, d.disciplina_chave,
             n.periodo, n.nota
      FROM turmas t
      JOIN matriculas m ON m.turma_id = t.id AND m.status = 'ativa'
@@ -627,6 +627,7 @@ async function alunosEmRisco(user, turmaId = null) {
     if (!t.alunos.has(key)) t.alunos.set(key, { aluno: r.aluno, disciplinas: new Map() });
     const al = t.alunos.get(key);
     if (!al.disciplinas.has(r.disciplina)) al.disciplinas.set(r.disciplina, {});
+    if (Number(r.disciplina_chave) === 1) t.chave = (t.chave || new Set()).add(r.disciplina);
     if (r.periodo) al.disciplinas.get(r.disciplina)[rules.normalizarPeriodoKey(r.periodo)] = r.nota;
   }
 
@@ -637,8 +638,13 @@ async function alunosEmRisco(user, turmaId = null) {
     const margem = max * 0.1;
     const negativos = [];
     let atencao = 0;
+    const porDisciplina = new Map();
+    // Projecção "se o ano terminasse hoje" (regra do sistema). Só faz sentido
+    // quando se vêem todas as disciplinas da turma (não no âmbito do professor).
+    const projecao = pares.length ? null : { sem_negativas: 0, recurso: 0, sem_recurso: 0 };
     for (const al of t.alunos.values()) {
       const negs = [];
+      const situacoes = [];
       let perto = false;
       for (const [disciplina, periodos] of al.disciplinas) {
         for (const tri of [1, 2, 3]) {
@@ -652,11 +658,26 @@ async function alunosEmRisco(user, turmaId = null) {
         const media = rules.mediaPeriodos(periodos);
         if (media === null) continue;
         const v = Number(media);
-        if (v < minimo) negs.push({ disciplina, media: v });
-        else if (v < minimo + margem) perto = true;
+        situacoes.push({ nome: disciplina, disciplina_chave: t.chave ? t.chave.has(disciplina) : false, situacao: v < minimo ? 'reprovado' : 'aprovado' });
+        if (v < minimo) {
+          negs.push({ disciplina, media: v });
+          porDisciplina.set(disciplina, (porDisciplina.get(disciplina) || 0) + 1);
+        } else if (v < minimo + margem) perto = true;
       }
-      if (negs.length) negativos.push({ aluno: al.aluno, negativas: negs.sort((a, b) => a.media - b.media) });
-      else if (perto) atencao += 1;
+      let resultadoHoje = null;
+      if (projecao && situacoes.length) {
+        resultadoHoje = rules.situacaoFinalAluno(situacoes, t.classe).resultado;
+        if (resultadoHoje === 'aprovado') projecao.sem_negativas += 1;
+        else if (resultadoHoje === 'recurso') projecao.recurso += 1;
+        else if (resultadoHoje === 'reprovado') projecao.sem_recurso += 1;
+      }
+      if (negs.length) {
+        negativos.push({
+          aluno: al.aluno,
+          negativas: negs.sort((a, b) => a.media - b.media),
+          ...(resultadoHoje ? { se_terminasse_hoje: resultadoHoje === 'recurso' ? 'recurso' : 'sem direito a recurso' } : {}),
+        });
+      } else if (perto) atencao += 1;
     }
     negativos.sort((a, b) => b.negativas.length - a.negativas.length);
     resultado.push({
@@ -669,11 +690,15 @@ async function alunosEmRisco(user, turmaId = null) {
       alunos_perto_do_minimo: atencao,
       lista: negativos.slice(0, MAX_ALUNOS_POR_TURMA),
       provas_por_lancar: [...t.porLancar.entries()].map(([disciplina, alunos]) => ({ disciplina, alunos })).slice(0, 10),
+      negativas_por_disciplina: [...porDisciplina.entries()]
+        .map(([disciplina, alunos]) => ({ disciplina, alunos }))
+        .sort((a, b) => b.alunos - a.alunos),
+      ...(projecao ? { se_terminasse_hoje: projecao } : {}),
     });
   }
   return {
     ambito: pares.length ? 'as suas disciplinas' : 'as turmas a que tem acesso',
-    nota: 'Médias com as notas lançadas até agora; o ano lectivo ainda não terminou.',
+    nota: 'Médias com as notas lançadas até agora; o ano lectivo ainda não terminou. «se_terminasse_hoje» aplica a regra de recurso do sistema às médias actuais: é uma projecção, não o resultado final.',
     turmas: resultado,
   };
 }

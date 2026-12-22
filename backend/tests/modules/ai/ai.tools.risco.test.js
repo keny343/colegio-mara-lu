@@ -79,3 +79,46 @@ describe('Guia do sistema por perfil', () => {
     expect(guide).not.toContain('/admin/assistentes-ia');
   });
 });
+
+describe('Assistente Institucional — respostas por turma e curso', () => {
+  const admin = { id: 1, role: 'admin' };
+  const base = {
+    ambito: 'as turmas a que tem acesso',
+    turmas: [
+      { turma: '9.ª A', classe: 9, minimo: 10, alunos_total: 10, alunos_com_negativas: 2, alunos_perto_do_minimo: 0, provas_por_lancar: [],
+        negativas_por_disciplina: [{ disciplina: 'Matemática', alunos: 2 }, { disciplina: 'Física', alunos: 1 }],
+        se_terminasse_hoje: { sem_negativas: 8, recurso: 1, sem_recurso: 1 },
+        lista: [
+          { aluno: 'Helder', negativas: [{ disciplina: 'Física', media: 6 }, { disciplina: 'Matemática', media: 7 }, { disciplina: 'Química', media: 9 }], se_terminasse_hoje: 'sem direito a recurso' },
+          { aluno: 'Teresa', negativas: [{ disciplina: 'Matemática', media: 9 }], se_terminasse_hoje: 'recurso' },
+        ] },
+      { turma: '7.ª A', classe: 7, minimo: 10, alunos_total: 10, alunos_com_negativas: 1, alunos_perto_do_minimo: 0, provas_por_lancar: [],
+        negativas_por_disciplina: [{ disciplina: 'Matemática', alunos: 1 }], lista: [], se_terminasse_hoje: { sem_negativas: 9, recurso: 1, sem_recurso: 0 } },
+    ],
+  };
+
+  beforeEach(() => { delete process.env.OPENAI_ENABLED; });
+  afterEach(() => jest.restoreAllMocks());
+
+  test('«quantos alunos da 9.ª iriam a recurso?» dá a projecção só da 9.ª', async () => {
+    jest.spyOn(aiTools, 'executeTool').mockResolvedValue(base);
+    const r = await aiService.reply({ assistant: 'institutional', message: 'Quantos alunos da 9.ª classe iriam a recurso hoje?', history: [], userRole: 'admin', user: admin });
+    expect(r.reply).toContain('**9.ª A** — 8 sem negativas · 1 iriam a recurso · 1 sem direito a recurso');
+    expect(r.reply).toContain('Sem direito a recurso: Helder (3 negativa(s))');
+    expect(r.reply).not.toContain('7.ª A');
+    expect(r.reply).toContain('É uma projecção');
+  });
+
+  test('«disciplinas com mais negativas» soma as turmas e ordena', async () => {
+    jest.spyOn(aiTools, 'executeTool').mockResolvedValue(base);
+    const r = await aiService.reply({ assistant: 'institutional', message: 'Quais as disciplinas com mais negativas?', history: [], userRole: 'admin', user: admin });
+    expect(r.reply).toContain('1. **Matemática** — 3 aluno(s) (9.ª A: 2, 7.ª A: 1)');
+    expect(r.reply).toContain('2. **Física** — 1 aluno(s) (9.ª A: 1)');
+  });
+
+  test('o professor não recebe projecção de recurso (só vê as suas disciplinas)', async () => {
+    jest.spyOn(aiTools, 'executeTool').mockResolvedValue({ ...base, turmas: base.turmas.map(({ se_terminasse_hoje, ...t }) => t) });
+    const r = await aiService.reply({ assistant: 'general', message: 'Quantos alunos iriam a recurso?', history: [], userRole: 'professor', user: professor });
+    expect(r.reply).toContain('só vejo as suas disciplinas');
+  });
+});

@@ -66,6 +66,7 @@ const TOOLS_GUIDE = [
   '- Se nenhuma ferramenta cobrir a pergunta, diz que ainda não consegues responder a isso e indica apenas o nome do menu mais adequado da lista de menus; não descrevas submenus, filtros ou passos dentro dessa página.',
   '- Mostra só o que a pessoa pediu; não exponhas dados de outras pessoas para além do necessário.',
   '- Regras e legislação (recurso, exame extraordinário, melhoria de nota, reclamações, transição, faltas, exames nacionais): usa pesquisar_regulamentos e responde só com o que vier nos resultados, citando a referência. As regras do sistema têm prioridade; a legislação é informativa e o caso concreto confirma-se com a secretaria. Se não houver resultados, diz que não tens essa regra e indica a secretaria.',
+  '- Direcção e coordenação: para turmas, cursos, disciplinas com mais negativas ou quem iria a recurso, usa alunos_em_risco (traz negativas_por_disciplina e se_terminasse_hoje). Diz sempre que se_terminasse_hoje é uma projecção com as médias actuais, não o resultado final.',
   '- Se perguntarem se algo "é bom" e os dados não permitem avaliar (ex.: o horário), diz com simplicidade que é o definido pela escola e pergunta o que a pessoa quer saber; não inventes avaliações nem dizes que algo "segue o calendário".',
   '- Notas: enquanto o ano lectivo não terminar ou faltarem provas, não digas que a pessoa está "aprovada" — diz "neste momento" e aponta como pontos de atenção as médias de trimestre ou as provas abaixo do mínimo (5 até à 6.ª classe, 10 a partir da 7.ª).',
 ].join('\n');
@@ -286,6 +287,44 @@ function isRulesQuestion(message) {
   return true;
 }
 
+function formatByDiscipline(turmas, ambito) {
+  const total = new Map();
+  for (const t of turmas) {
+    for (const d of t.negativas_por_disciplina || []) total.set(d.disciplina, (total.get(d.disciplina) || 0) + d.alunos);
+  }
+  const ordem = [...total.entries()].sort((a, b) => b[1] - a[1]);
+  if (!ordem.length) return `Neste momento não há negativas nas disciplinas (${ambito}).`;
+  const lines = [`**Disciplinas com mais alunos com negativa neste momento** (${ambito}):`];
+  ordem.slice(0, 8).forEach(([disciplina, alunos], i) => {
+    const onde = turmas
+      .map((t) => ({ turma: t.turma, n: (t.negativas_por_disciplina || []).find((d) => d.disciplina === disciplina)?.alunos || 0 }))
+      .filter((x) => x.n)
+      .map((x) => `${x.turma}: ${x.n}`)
+      .join(', ');
+    lines.push(`${i + 1}. **${disciplina}** — ${alunos} aluno(s) (${onde})`);
+  });
+  lines.push('\nAs médias usam as notas já lançadas; o ano ainda não terminou.');
+  return lines.join('\n');
+}
+
+function formatProjection(turmas, ambito) {
+  const comProjecao = turmas.filter((t) => t.se_terminasse_hoje);
+  if (!comProjecao.length) {
+    return 'Para saber quem iria a recurso é preciso ver todas as disciplinas da turma. Com o seu perfil só vejo as suas disciplinas; pergunte antes «quais alunos estão em risco?».';
+  }
+  const lines = [`**Se o ano terminasse hoje** (${ambito}; projecção com as médias actuais e a regra de recurso do sistema):`];
+  for (const t of comProjecao) {
+    const p = t.se_terminasse_hoje;
+    lines.push(`\n**${t.turma}** — ${p.sem_negativas} sem negativas · ${p.recurso} iriam a recurso · ${p.sem_recurso} sem direito a recurso`);
+    const sem = t.lista.filter((a) => a.se_terminasse_hoje === 'sem direito a recurso').slice(0, 5);
+    if (sem.length) lines.push(`- Sem direito a recurso: ${sem.map((a) => `${a.aluno} (${a.negativas.length} negativa(s))`).join(', ')}`);
+    const rec = t.lista.filter((a) => a.se_terminasse_hoje === 'recurso').slice(0, 5);
+    if (rec.length) lines.push(`- Iriam a recurso: ${rec.map((a) => `${a.aluno} (${a.negativas.map((n) => n.disciplina).join(', ')})`).join('; ')}`);
+  }
+  lines.push('\nÉ uma projecção: as notas que faltam lançar podem mudar o resultado. As regras do sistema devem ser confirmadas com a direcção pedagógica.');
+  return lines.join('\n');
+}
+
 function formatRisk(turmas, ambito, onlyMissing) {
   const lines = [onlyMissing
     ? `**Provas por lançar** (${ambito}):`
@@ -362,13 +401,26 @@ async function routeWithoutAI(assistant, actor, message) {
     const asksRisk = /\b(alunos?|estudantes?|quem)\b/.test(text) &&
       /\b(em risco|com negativas?|negativas|com dificuldades?|a reprovar|vao reprovar|abaixo do minimo|precisam de apoio|mais fracos)\b/.test(text);
     const asksMissing = /\b(notas?|provas?|avaliacoes)\b.*\b(por lancar|em falta|falta lancar|faltam|pendentes?)\b|\bfalta lancar\b/.test(text);
-    if (asksRisk || asksMissing) {
+    const asksByDiscipline = /\bdisciplinas?\b/.test(text) && /\b(mais negativas|mais dificuldades?|mais fracas?|piores?|com negativas|mais reprova)/.test(text);
+    const asksProjection = /\balunos?\b/.test(text) && /\b(recurso|reprovariam|reprovam|vao reprovar|iriam reprovar|passariam|transitariam|transitam|chumbariam)\b/.test(text);
+    if (asksRisk || asksMissing || asksByDiscipline || asksProjection) {
       const result = await aiTools.executeTool(actor, assistant, 'alunos_em_risco', {});
       if (result.erro === 'sem_permissao' || result.erro === 'ferramenta_desconhecida') return null;
       if (result.erro) return { reply: 'Não consegui consultar as turmas neste momento. Tente novamente daqui a pouco.', toolsUsed: ['alunos_em_risco'] };
-      const turmas = result.turmas || [];
+      let turmas = result.turmas || [];
       if (!turmas.length) return { reply: result.mensagem || 'Não encontrei turmas atribuídas a si.', toolsUsed: ['alunos_em_risco'] };
-      return { reply: formatRisk(turmas, result.ambito, asksMissing && !asksRisk), toolsUsed: ['alunos_em_risco'] };
+      // Âmbito pedido na pergunta: uma classe ("da 9.ª classe", "na 7.ª") ou uma turma pelo nome.
+      const classe = (text.match(/\b(1[0-3]|[1-9])\s*(?:a|o)?\s*classe\b/) || text.match(/\b(?:na|da|de|a)\s+(1[0-3]|[1-9])\s*a?\b(?!\s*(?:trimestre|alunos?))/) || [])[1];
+      if (classe) turmas = turmas.filter((t) => Number(t.classe) === Number(classe));
+      const named = turmas.filter((t) => text.includes(aiAutonomy.normalizeText(t.turma)));
+      if (named.length) turmas = named;
+      if (!turmas.length) return { reply: 'Não encontrei essa turma ou classe entre as turmas a que tem acesso.', toolsUsed: ['alunos_em_risco'] };
+      const reply = asksProjection
+        ? formatProjection(turmas, result.ambito)
+        : asksByDiscipline
+          ? formatByDiscipline(turmas, result.ambito)
+          : formatRisk(turmas, result.ambito, asksMissing && !asksRisk);
+      return { reply, toolsUsed: ['alunos_em_risco'] };
     }
   }
 
