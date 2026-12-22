@@ -196,6 +196,7 @@ const LANGUAGE_RULES = [
   'Português de Angola correcto (norma europeia): activo, activa, actual, efectivo, reflectir, direcção, projecto. Nunca "ativo", "atual", "refletindo".',
   'Descreve só o que os números mostram. Não inventes causas nem consequências que os dados não provam; no máximo, sugere o que vale a pena verificar.',
   'Usa o significado de cada valor tal como vem em "O QUE CADA VALOR QUER DIZER".',
+  'O âmbito (trimestre, classe) é o que vem no campo "Período" do indicador. Nunca digas que os números são de um trimestre ou classe que não esteja lá; se a pessoa pediu outro âmbito e ele não aparece, diz que este indicador não o separa.',
   'Se houver a leitura "Poucos dados", começa por esse aviso e não tires conclusões sobre o colégio a partir das percentagens.',
 ];
 
@@ -419,7 +420,9 @@ async function reply({ message, history, userId = null, context = null }) {
     ? aiMetrics.METRICS[context.state.metric]
     : null;
   const explaining = Boolean(rememberedMetric) && isExplanationRequest(cleanMessage);
-  const matched = explaining
+  // "1 trimestre", "e na 10.ª classe?" mudam só o âmbito do último indicador.
+  const scopeOnly = Boolean(rememberedMetric) && aiAutonomy.isScopeOnly(cleanMessage);
+  const matched = explaining || scopeOnly
     ? rememberedMetric
     : aiMetrics.matchMetric(effectiveMessage) ||
       (rememberedMetric && aiAutonomy.isFollowUpMessage(cleanMessage) ? rememberedMetric : null);
@@ -459,7 +462,9 @@ async function reply({ message, history, userId = null, context = null }) {
   try {
     payload = await aiMetrics.runMetric(
       matched.id,
-      explaining ? scopeFromState(matched.name, context && context.state) : effectiveMessage
+      explaining
+        ? scopeFromState(matched.name, context && context.state)
+        : scopeOnly ? `${matched.name} ${effectiveMessage}` : effectiveMessage
     );
   } catch (error) {
     console.error('[AI bi] Erro técnico na consulta analítica:', {

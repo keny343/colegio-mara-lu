@@ -237,6 +237,29 @@ function selectAcademicPeriod(question = '') {
   return { trimestres: [1, 2, 3], tipo: 'alunos', periodo: 'Ano lectivo' };
 }
 
+/**
+ * Âmbito pedido na pergunta para os indicadores por resultado trimestral:
+ * um trimestre ("no 2.º trimestre", "até ao 2.º trimestre") e/ou uma classe.
+ * Sem âmbito, usa todos os trimestres e classes.
+ */
+function scopeOutcomes(outcomes, question = '', basePeriod = '') {
+  const normalized = normalizeQuestion(question);
+  const temTrimestre = /\btrimestre\b/.test(normalized);
+  const sel = temTrimestre ? selectAcademicPeriod(question) : null;
+  const classe = extractClassNumber(question);
+  let filtrados = outcomes;
+  const partes = [];
+  if (sel && sel.trimestres.length < 3) {
+    filtrados = filtrados.filter((o) => sel.trimestres.includes(Number(o.trimestre)));
+    partes.push(sel.periodo);
+  }
+  if (classe !== null) {
+    filtrados = filtrados.filter((o) => Number(o.classe) === classe);
+    partes.push(`${classe}.ª classe`);
+  }
+  return { filtrados, periodo: partes.length ? `${partes.join(', ')} · ${basePeriod}` : basePeriod };
+}
+
 function arredondarMediaAcademica(valores) {
   return valores.length
     ? Number((valores.reduce((sum, value) => sum + value, 0) / valores.length).toFixed(1))
@@ -1046,8 +1069,9 @@ const METRICS = Object.freeze({
     period: 'trimestres com as duas avaliações lançadas',
     chart: 'pie',
     keywords: [/taxa\s+de\s+aprova/, /taxa\s+de\s+reprova/, /percentagem\s+de\s+aprova/, /notas?\s+positivas?/, /aproveitamento\s+global/, /percentual\s+de\s+notas\s+positivas/, /quantas\s+notas\s+negativas/],
-    async run() {
-      const outcomes = await loadTrimestreOutcomes();
+    async run(question = '') {
+      const scope = scopeOutcomes(await loadTrimestreOutcomes(), question, 'trimestres com as duas avaliações lançadas');
+      const outcomes = scope.filtrados;
       const completos = outcomes.filter((i) => i.completo);
       const aprovados = completos.filter((i) => i.situacao === 'aprovado').length;
       const reprovados = completos.length - aprovados;
@@ -1064,7 +1088,7 @@ const METRICS = Object.freeze({
         ],
         chart: completos.length ? { type: 'pie', title: 'Resultados trimestrais completos', dataKey: 'valor', nameKey: 'etiqueta',
           data: [{ etiqueta: 'Aprovados', valor: aprovados }, { etiqueta: 'Reprovados', valor: reprovados }] } : null,
-        rows: outcomes, insufficientData: completos.length === 0,
+        rows: outcomes, insufficientData: completos.length === 0, period: scope.periodo,
       };
     },
   },
@@ -1078,8 +1102,9 @@ const METRICS = Object.freeze({
     period: 'trimestres completos',
     chart: 'bar',
     keywords: [/m[eé]dia.*disciplina/, /aproveitamento\s+por\s+disciplina/, /disciplinas?\s+com\s+maior\s+n[uú]mero\s+de\s+negativ/, /melhor\s+disciplina/, /pior\s+disciplina/, /disciplina\s+com\s+menor\s+m[eé]dia/, /disciplina\s+com\s+maior\s+m[eé]dia/, /m[eé]dia.*cadeira/, /cadeira.*m[eé]dia/, /cadeira.*mais\s+baixa/, /cadeira.*pior/],
-    async run() {
-      const outcomes = (await loadTrimestreOutcomes()).filter((i) => i.completo);
+    async run(question = '') {
+      const scope = scopeOutcomes(await loadTrimestreOutcomes(), question, 'trimestres completos');
+      const outcomes = scope.filtrados.filter((i) => i.completo);
       const groups = new Map();
       for (const item of outcomes) {
         const groupKey = `${item.disciplina_id}:${item.trimestre}`;
@@ -1104,7 +1129,7 @@ const METRICS = Object.freeze({
           { key: 'resultados', label: 'Resultados completos' }, { key: 'aprovados', label: 'Aprovados' },
           { key: 'reprovados', label: 'Reprovados' }, { key: 'taxa_aprovacao', label: 'Taxa de aprovação (%)' },
         ], rows },
-        rows, insufficientData: rows.length === 0,
+        rows, insufficientData: rows.length === 0, period: scope.periodo,
       };
     },
   },
@@ -1534,6 +1559,7 @@ async function runMetric(metricId, question = '') {
 
 module.exports = {
   METRICS,
+  scopeOutcomes,
   listMetrics,
   matchMetric,
   runMetric,

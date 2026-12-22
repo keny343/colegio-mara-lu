@@ -65,3 +65,29 @@ describe('Indicadores institucionais', () => {
     expect(titles).toEqual(expect.arrayContaining(['Notas em falta', 'Pedir os lançamentos em falta', 'Período em curso']));
   });
 });
+
+describe('Âmbito dos indicadores trimestrais', () => {
+  const o = (trimestre, classe) => ({ trimestre, classe, completo: true, situacao: 'aprovado' });
+  const todos = [o(1, 7), o(2, 7), o(2, 10), o(3, 10)];
+
+  test('filtra por trimestre e por classe e diz o âmbito aplicado', () => {
+    expect(aiMetrics.scopeOutcomes(todos, 'taxa no 2.º trimestre', 'base').filtrados).toHaveLength(2);
+    const r = aiMetrics.scopeOutcomes(todos, 'segundo trimestre da 10.ª classe', 'base');
+    expect(r.filtrados).toEqual([o(2, 10)]);
+    expect(r.periodo).toBe('2.º trimestre, 10.ª classe · base');
+    expect(aiMetrics.scopeOutcomes(todos, 'taxa de aprovação', 'base')).toEqual({ filtrados: todos, periodo: 'base' });
+  });
+
+  test('«1 trimestre» depois de um indicador recalcula esse indicador só para o 1.º trimestre', async () => {
+    const aiBi = require('../../../src/modules/ai/ai.bi');
+    delete process.env.OPENAI_ENABLED;
+    jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(true);
+    const run = jest.spyOn(aiMetrics, 'runMetric').mockResolvedValue({
+      metric: { id: 'taxa_notas_positivas', name: 'Taxa', description: 'd', formula: 'f', source: 's', period: '1.º trimestre' },
+      generatedAt: 'x', cards: [],
+    });
+    const result = await aiBi.reply({ message: '1 trimestre', history: [], context: { state: { metric: 'taxa_notas_positivas' } } });
+    expect(result.metric.id).toBe('taxa_notas_positivas');
+    expect(run).toHaveBeenCalledWith('taxa_notas_positivas', expect.stringMatching(/1 trimestre/));
+  });
+});

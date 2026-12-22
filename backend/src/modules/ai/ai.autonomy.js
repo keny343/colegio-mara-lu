@@ -50,8 +50,21 @@ function appendFollowUp(context, followUp) {
  * pela ordem em que ocorreram. Assim, vários seguimentos não perdem a intenção
  * inicial e substituem apenas o filtro explicitamente alterado.
  */
+// Uma mensagem que é só um âmbito ("1 trimestre", "e na 10.ª classe?",
+// "turma 10A") continua a pergunta anterior com esse âmbito.
+function isScopeOnly(normalized) {
+  const rest = normalized
+    .replace(new RegExp(TRIMESTER_SCOPE.source, 'g'), ' ')
+    .replace(new RegExp(CLASS_SCOPE.source, 'g'), ' ')
+    .replace(new RegExp(TURMA_SCOPE.source, 'g'), ' ')
+    .replace(/\b(e|no|na|do|da|para|o|a|so|apenas|agora|entao)\b/g, ' ')
+    .trim();
+  return rest === '' && normalized !== '';
+}
+
 function isFollowUpMessage(message) {
   const normalized = normalizeText(message);
+  if (normalized && normalized.length <= 60 && isScopeOnly(normalized)) return true;
   if (!normalized || normalized.length > 140 || !FOLLOW_UP_PREFIX.test(normalized)) return false;
 
   // Conjunções como "E..." assinalam continuação mesmo quando nomeiam
@@ -102,6 +115,7 @@ function resolveFollowUpMessage(message, history) {
 
 module.exports = {
   normalizeText,
+  isScopeOnly: (message) => isScopeOnly(normalizeText(message)),
   isSmallTalk,
   isFollowUpMessage,
   resolveFollowUpMessage,
