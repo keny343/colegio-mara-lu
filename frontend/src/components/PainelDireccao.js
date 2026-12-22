@@ -4,6 +4,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { Brain, RefreshCw } from 'lucide-react';
 import api from '../services/api';
 import { useFetch } from '../hooks/useFetch';
+import AlertasDecisao from './AlertasDecisao';
 import './PainelDireccao.css';
 
 const formatNumber = (value) => (typeof value === 'number'
@@ -70,6 +71,8 @@ export default function PainelDireccao() {
               ))}
             </ul>
           )}
+
+          <AlertasDecisao />
 
           <div className="painel-corpo">
             {painel.chart?.data?.length > 0 && (

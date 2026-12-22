@@ -32,3 +32,24 @@ describe('Painel da direcção', () => {
     await waitFor(() => expect(screen.getByText('Não foi possível calcular o painel neste momento.')).toBeInTheDocument());
   });
 });
+
+describe('Alertas com confirmação', () => {
+  const AlertasDecisao = require('./AlertasDecisao').default;
+  const { fireEvent } = require('@testing-library/react');
+
+  test('prepara, mostra e só envia depois de confirmar', async () => {
+    api.post = jest.fn()
+      .mockResolvedValueOnce({ data: { data: { total: 2, novos: 1, alertas: [
+        { usuario_id: 1, tipo: 'risco', destinatario: 'Esperança Mateus', perfil: 'professor', titulo: '5 aluno(s) com negativas', mensagem: '7.ª A…' },
+        { usuario_id: 2, tipo: 'notas', destinatario: 'Domingos Teixeira', perfil: 'professor', titulo: 'Notas por lançar', mensagem: 'LP…', repetido: true },
+      ] } } })
+      .mockResolvedValueOnce({ data: { data: { enviados: 1, ignorados: 1 } } });
+    render(<AlertasDecisao />);
+    fireEvent.click(screen.getByRole('button', { name: /Preparar alertas/ }));
+    await waitFor(() => expect(screen.getByText('Esperança Mateus')).toBeInTheDocument());
+    expect(api.post).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Enviar 1 alerta(s)' }));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('1 alerta(s) enviados; 1 já tinham sido enviados'));
+    expect(api.post).toHaveBeenLastCalledWith('/assistants/bi/alerts/send', { confirmar: true });
+  });
+});

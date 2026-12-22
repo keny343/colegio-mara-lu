@@ -21,3 +21,16 @@
 .painel-tabela table{width:100%;border-collapse:collapse;font-size:.74rem}
 .painel-tabela th,.painel-tabela td{padding:.4rem .55rem;border-bottom:1px solid #f0ebe5;text-align:left;white-space:nowrap}
 .painel-tabela th{background:#faf7f4;color:#6f5c4e}
+.painel-alertas{display:flex;flex-direction:column;gap:.5rem}
+.painel-alertas button{align-self:flex-start;display:inline-flex;align-items:center;gap:.35rem;border:1px solid #d9c9ba;background:#fff;color:#5f5045;border-radius:8px;padding:.35rem .7rem;font-size:.75rem;font-weight:600;cursor:pointer}
+.painel-alertas button:hover:not(:disabled){border-color:#3e8964;color:#3e8964}
+.painel-alertas button.primario{background:#3e8964;border-color:#3e8964;color:#fff}
+.painel-alertas button:disabled{opacity:.6;cursor:not-allowed}
+.painel-alertas-aviso{margin:0;font-size:.78rem;color:#3e8964}
+.painel-alertas-lista{border:1px solid #eadfd4;border-radius:10px;padding:.7rem .8rem;background:#faf7f4}
+.painel-alertas-lista p{margin:0 0 .5rem;font-size:.78rem;color:#40352e}
+.painel-alertas-lista ul{list-style:none;margin:0 0 .6rem;padding:0;display:flex;flex-direction:column;gap:.45rem;max-height:320px;overflow:auto}
+.painel-alertas-lista li{font-size:.76rem;color:#30251f}
+.painel-alertas-lista li small{display:block;color:#7a6a5d;margin-top:.15rem;line-height:1.35}
+.painel-alertas-lista li.repetido{opacity:.55}
+.painel-alertas-acoes{display:flex;gap:.5rem;flex-wrap:wrap}

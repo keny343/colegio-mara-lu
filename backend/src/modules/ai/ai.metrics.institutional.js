@@ -26,7 +26,7 @@ function calcularLancamentos(rows) {
     const t = turmas.get(r.turma_id);
     const key = `${r.disciplina_id}|${r.professor_id}`;
     if (!t.pares.has(key)) {
-      t.pares.set(key, { disciplina: r.disciplina, professor: r.professor, porPeriodo: {} });
+      t.pares.set(key, { disciplina: r.disciplina, professor: r.professor, professor_id: r.professor_id, porPeriodo: {} });
     }
     if (r.periodo) {
       const idx = PERIODOS.indexOf(r.periodo);
@@ -47,6 +47,7 @@ function calcularLancamentos(rows) {
       const periodosEmFalta = periodosEsperados.filter((p) => (par.porPeriodo[p] || 0) < t.alunos);
       linhas.push({
         professor: par.professor,
+        professor_id: par.professor_id,
         turma: t.turma,
         disciplina: par.disciplina,
         lancadas,
@@ -376,4 +377,4 @@ function matchInstitucional(normalized) {
   return null;
 }
 
-module.exports = { build, matchInstitucional, calcularLancamentos, resumoLancamentos, calcularAssiduidade, PERIODOS };
+module.exports = { build, matchInstitucional, SQL_LANCAMENTOS, calcularLancamentos, resumoLancamentos, calcularAssiduidade, PERIODOS };

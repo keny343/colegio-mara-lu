@@ -1,4 +1,5 @@
 const aiExport = require('./ai.export');
+const aiAlerts = require('./ai.alerts');
 const aiInsights = require('./ai.insights');
 const aiMetrics = require('./ai.metrics');
 const aiService = require('./ai.service');
@@ -470,6 +471,28 @@ const deleteConversation = conversationHandler(
   'Não foi possível eliminar a conversa.'
 );
 
+// Alertas com confirmação: primeiro a pré-visualização, depois o envio.
+async function previewAlerts(req, res) {
+  try {
+    return res.json({ success: true, data: await aiAlerts.preview() });
+  } catch (error) {
+    console.error('[AI alerts] Pré-visualização falhou:', error.code || error.message);
+    return res.status(500).json({ success: false, message: 'Não foi possível preparar os alertas.' });
+  }
+}
+
+async function sendAlerts(req, res) {
+  if (!req.body || req.body.confirmar !== true) {
+    return res.status(400).json({ success: false, message: 'Confirme o envio dos alertas.' });
+  }
+  try {
+    return res.json({ success: true, data: await aiAlerts.send(req.user) });
+  } catch (error) {
+    console.error('[AI alerts] Envio falhou:', error.code || error.message);
+    return res.status(500).json({ success: false, message: 'Não foi possível enviar os alertas.' });
+  }
+}
+
 // Painel da direcção: indicadores principais, calculados no servidor, sem IA.
 async function getPainelDireccao(req, res) {
   try {
@@ -524,6 +547,8 @@ async function exportBiMessage(req, res) {
 }
 
 module.exports = {
+  previewAlerts,
+  sendAlerts,
   getPainelDireccao,
   exportBiMessage,
   sendMessage,
