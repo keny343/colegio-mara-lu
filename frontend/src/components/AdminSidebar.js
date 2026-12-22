@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { LayoutDashboard, FileText, Users, BookOpen, School, ClipboardList, FileUp, LogOut, MessageCircle, Brain } from 'lucide-react';
+import { LayoutDashboard, FileText, Users, BookOpen, School, ClipboardList, FileUp, LogOut, MessageCircle, Brain, Bot } from 'lucide-react';
 import { podeEditarNotas } from '../utils/roles';
 import { useAuth } from '../contexts/AuthContext';
 import { useNotification } from '../contexts/NotificationContext';
@@ -62,6 +62,11 @@ export default function AdminSidebar() {
       {podeEditarNotas(user) && (
         <NavLink to="/admin/notas" className={({ isActive }) => `admin-navlink ${isActive ? 'active' : ''}`}>
           <ClipboardList size={18} /> Notas
+        </NavLink>
+      )}
+      {!isAdmin && (
+        <NavLink to="/assistente" className={({ isActive }) => `admin-navlink ${isActive ? 'active' : ''}`}>
+          <Bot size={18} /> Assistente IA
         </NavLink>
       )}
       <NavLink to="/admin/mensagens" className={({ isActive }) => `admin-navlink ${isActive ? 'active' : ''}`} style={{ position: 'relative' }}>
