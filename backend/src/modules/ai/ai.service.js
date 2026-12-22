@@ -6,6 +6,7 @@ const aiEngine = require('./ai.engine');
 const aiMemory = require('./ai.memory');
 const aiTools = require('./ai.tools');
 const knowledge = require('./ai.knowledge');
+const { toAngolanPortuguese } = require('./ai.language');
 
 const ASSISTANTS = Object.freeze({
   general: {
@@ -500,7 +501,7 @@ async function reply({ assistant, message, history, userRole, userId = null, con
     return {
       assistant: ASSISTANTS[assistant],
       mode: 'openai',
-      reply: isDegenerate(response.text) ? DEGENERATE_REPLY : response.text,
+      reply: isDegenerate(response.text) ? DEGENERATE_REPLY : toAngolanPortuguese(response.text),
       model: response.model,
       usage: response.usage,
       costUsd: response.costUsd,

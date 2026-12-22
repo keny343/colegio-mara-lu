@@ -238,3 +238,26 @@ describe('Assistente BI', () => {
     });
   });
 });
+
+describe('Assistente BI — significado dos cartões e grafia', () => {
+  const { toAngolanPortuguese } = require('../../../src/modules/ai/ai.language');
+
+  test('o contexto enviado à IA explica o que cada valor quer dizer', () => {
+    const text = aiBi.formatMetricContext({
+      metric: { name: 'Resumo executivo', description: 'd', formula: 'f', source: 's', period: 'p' },
+      generatedAt: 'agora',
+      cards: [{ label: 'Alunos activos', value: 1 }, { label: 'Matrículas activas', value: 1 }],
+    });
+    expect(text).toContain('Não diz se o aluno frequenta as aulas');
+    expect(text).toContain('Só estes estão matriculados');
+  });
+
+  test('corrige a grafia brasileira mais comum sem estragar outras palavras', () => {
+    expect(toAngolanPortuguese('Efetivamente, o aluno ativo está na direção atual.'))
+      .toBe('Efectivamente, o aluno activo está na direcção actual.');
+    expect(toAngolanPortuguese('Resultado negativo, relativo e positivo; educação e relação.'))
+      .toBe('Resultado negativo, relativo e positivo; educação e relação.');
+    expect(toAngolanPortuguese('Acesse o portal.')).toBe('Aceda ao portal.');
+    expect(toAngolanPortuguese('Ver `ativo = 1`')).toBe('Ver `ativo = 1`');
+  });
+});

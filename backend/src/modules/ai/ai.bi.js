@@ -5,7 +5,23 @@ const aiAutonomy = require('./ai.autonomy');
 const aiInsights = require('./ai.insights');
 const aiEngine = require('./ai.engine');
 const aiMemory = require('./ai.memory');
+const { toAngolanPortuguese } = require('./ai.language');
 
+
+// Significado exacto de cada cartão, para a IA não tirar conclusões que os
+// dados não permitem (ex.: "conta activa" não quer dizer "vai às aulas").
+const CARD_MEANINGS = Object.freeze({
+  'Alunos registados': 'Alunos registados: alunos com ficha no sistema, matriculados ou não.',
+  'Alunos activos': 'Alunos activos: alunos cuja conta de acesso ao sistema está activa. Não diz se o aluno frequenta as aulas nem se usa o portal.',
+  'Professores': 'Professores: contas com o perfil de professor.',
+  'Cursos activos': 'Cursos activos: cursos marcados como activos no catálogo; não quer dizer que tenham alunos.',
+  'Turmas activas': 'Turmas activas: turmas marcadas como activas; não diz quantos alunos têm.',
+  'Disciplinas activas': 'Disciplinas activas: disciplinas do catálogo marcadas como activas.',
+  'Matrículas activas': 'Matrículas activas: número de alunos com matrícula activa numa turma. Só estes estão matriculados.',
+  'Inscrições': 'Inscrições: pedidos de inscrição recebidos (candidaturas), em qualquer estado.',
+  'Resultados trimestrais completos': 'Resultados trimestrais completos: combinações aluno + disciplina + trimestre com todas as provas lançadas.',
+  'Resultados incompletos': 'Resultados incompletos: combinações aluno + disciplina + trimestre a que falta pelo menos uma prova. Incompleto não é reprovado.',
+});
 
 function formatMetricContext(payload) {
   const lines = [
@@ -19,6 +35,14 @@ function formatMetricContext(payload) {
 
   if (payload.insufficientData) {
     lines.push('Dados insuficientes para este indicador.');
+  }
+
+  const glossary = (payload.cards || [])
+    .map((card) => CARD_MEANINGS[card.label])
+    .filter(Boolean);
+  if (glossary.length) {
+    lines.push('O QUE CADA VALOR QUER DIZER (não acrescentes outros significados):');
+    lines.push(...glossary.map((text) => `- ${text}`));
   }
 
   if (payload.cards?.length) {
@@ -197,7 +221,7 @@ async function interpretWithOpenAI(message, history, payload, userId = null, con
   });
 
   return {
-    reply: response.text,
+    reply: toAngolanPortuguese(response.text),
     mode: 'openai',
     model: response.model,
     usage: response.usage,
@@ -339,6 +363,7 @@ async function reply({ message, history, userId = null, context = null }) {
 
 module.exports = {
   reply,
+  CARD_MEANINGS,
   isExplanationRequest,
   buildPlainExplanation,
   buildDeterministicReply,
