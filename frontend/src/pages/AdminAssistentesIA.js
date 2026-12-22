@@ -9,6 +9,7 @@ import {
   ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import api from '../services/api';
+import AssistantMemoryPanel from '../components/AssistantMemoryPanel';
 import './AdminAssistentesIA.css';
 
 const CHART_COLORS = ['#b96636', '#5275b4', '#3e8964', '#b56576', '#bc6c25', '#6a994e', '#77675c'];
@@ -468,6 +469,7 @@ export default function AdminAssistentesIA() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const [budget, setBudget] = useState(null);
+  const [memoryVersion, setMemoryVersion] = useState(0);
   const messagesEndRef = useRef(null);
   const textareaRef = useRef(null);
 
@@ -610,6 +612,7 @@ export default function AdminAssistentesIA() {
           visuals: data.visuals || null,
         },
       ]);
+      if (data.mode === 'memory') setMemoryVersion((value) => value + 1);
       refreshBudget();
       refreshHistory(activeAssistant);
     } catch (requestError) {
@@ -655,6 +658,7 @@ export default function AdminAssistentesIA() {
     if (mode === 'mock') return { text: 'Modo de demonstração', className: '' };
     if (mode === 'openai') return { text: 'Resposta IA', className: 'live' };
     if (mode === 'deterministic') return { text: 'Dados analíticos', className: 'live' };
+    if (mode === 'memory') return { text: 'Memória', className: '' };
     return null;
   };
 
@@ -738,6 +742,13 @@ export default function AdminAssistentesIA() {
               ))}
             </div>
           </div>
+
+          <AssistantMemoryPanel
+            key={activeAssistant}
+            assistant={activeAssistant}
+            refreshKey={memoryVersion}
+            disabled={sending}
+          />
 
           <div className="ai-panel-note">
             <AlertCircle size={16} />

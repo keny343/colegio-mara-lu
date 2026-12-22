@@ -5,6 +5,7 @@ const aiDatabase = require('./ai.database');
 const aiAutonomy = require('./ai.autonomy');
 const aiClient = require('./ai.client');
 const aiEngine = require('./ai.engine');
+const aiMemory = require('./ai.memory');
 
 const MAX_MESSAGE_LENGTH = aiEngine.MAX_MESSAGE_LENGTH;
 const MAX_OUTPUT_TOKENS = 400;
@@ -46,7 +47,7 @@ function buildSchemaText(schema) {
   ].join('\n\n').slice(0, 30000);
 }
 
-async function answerWithDatabase(message, history, userId = null) {
+async function answerWithDatabase(message, history, userId = null, context = null) {
   const model = aiEngine.resolveModel();
 
   const schema = await aiDatabase.getDatabaseSchema();
@@ -115,6 +116,9 @@ async function answerWithDatabase(message, history, userId = null) {
         'Distingue total de registos de registos activos quando a consulta não filtrar o estado.',
         'Não reveles palavras-passe, hashes, tokens, segredos ou credenciais.',
         'Explica de forma concisa como interpretaste o resultado e apresenta totais/listagens quando forem úteis.',
+        context && aiMemory.buildContextBlock(context)
+          ? `\n\nMEMÓRIA DA CONVERSA E DO UTILIZADOR:\n${aiMemory.buildContextBlock(context)}`
+          : '',
       ].join(' '),
       input: [{
         role: 'user',
@@ -147,7 +151,7 @@ async function answerWithDatabase(message, history, userId = null) {
   }
 }
 
-async function reply({ message, history, userRole = 'admin', userId = null }) {
+async function reply({ message, history, userRole = 'admin', userId = null, context = null }) {
   const cleanMessage = typeof message === 'string' ? message.trim() : '';
   if (!cleanMessage) {
     const error = new Error('Escreva uma mensagem.');
@@ -161,7 +165,7 @@ async function reply({ message, history, userRole = 'admin', userId = null }) {
   }
 
   if (isOpenAIEnabled()) {
-    return answerWithDatabase(cleanMessage, history, userId);
+    return answerWithDatabase(cleanMessage, history, userId, context);
   }
 
   // Em modo offline, conserva o tema da conversa para perguntas de seguimento.
@@ -213,6 +217,7 @@ async function reply({ message, history, userRole = 'admin', userId = null }) {
     history,
     userRole,
     userId,
+    context,
   });
 }
 

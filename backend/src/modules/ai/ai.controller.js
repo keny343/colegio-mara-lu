@@ -4,6 +4,7 @@ const aiAudit = require('./ai.audit');
 const aiConversations = require('./ai.conversations');
 const aiAccess = require('./ai.access');
 const aiEngine = require('./ai.engine');
+const aiMemory = require('./ai.memory');
 const analyticsDb = require('../../config/analyticsDatabase');
 
 const GENERIC_ERROR = {
@@ -35,13 +36,14 @@ function validateMessage(body) {
   return message;
 }
 
-async function runAssistant({ assistant, message, history, user }) {
+async function runAssistant({ assistant, message, history, user, context }) {
   if (assistant === 'institutional') {
     return require('./ai.institutional.agent').reply({
       message,
       history,
       userRole: user.role,
       userId: user.id,
+      context,
     });
   }
   return aiService.reply({
@@ -50,7 +52,53 @@ async function runAssistant({ assistant, message, history, user }) {
     history,
     userRole: user.role,
     userId: user.id,
+    context,
   });
+}
+
+/**
+ * Comandos de memória ("lembra-te que…", "o que perguntei?") são tratados sem
+ * chamar o modelo. Caso contrário, actualiza o estado da conversa e prepara o
+ * contexto de memória (estado, temas anteriores, notas do utilizador).
+ */
+async function runWithMemory({ assistant, message, history, user, conversationId }) {
+  const command = aiMemory.classifyCommand(message);
+  if (command) {
+    const previousQuestions = command.type === 'recall'
+      ? (await aiMemory.listUserQuestions(conversationId)).slice(0, -1)
+      : [];
+    const handled = await aiMemory.handleCommand({
+      userId: user.id,
+      assistant,
+      message,
+      previousQuestions,
+    });
+    if (handled) return { assistant: aiService.ASSISTANTS[assistant], ...handled };
+  }
+
+  const state = aiMemory.mergeState(
+    await aiMemory.loadState(conversationId),
+    aiMemory.extractEntities(message)
+  );
+  await aiMemory.saveState(conversationId, state);
+  const [earlierTopics, memories] = await Promise.all([
+    aiMemory.loadEarlierTopics(conversationId, aiConversations.HISTORY_LIMIT),
+    aiMemory.listMemories(user.id, assistant),
+  ]);
+
+  const result = await runAssistant({
+    assistant,
+    message,
+    history,
+    user,
+    context: { state, earlierTopics, memories },
+  });
+
+  // O BI regista o último indicador para seguimentos em conversas longas.
+  if (result && result.metric && result.metric.id && result.metric.id !== state.metric) {
+    await aiMemory.saveState(conversationId, { ...state, metric: result.metric.id });
+  }
+  return result;
 }
 
 function toPublicResult(result, user) {
@@ -86,7 +134,13 @@ async function sendMessage(req, res) {
       status: 'sent',
     });
 
-    const result = await runAssistant({ assistant, message, history, user: req.user });
+    const result = await runWithMemory({
+      assistant,
+      message,
+      history,
+      user: req.user,
+      conversationId,
+    });
 
     await aiConversations.appendMessage({
       conversationId,
@@ -377,6 +431,30 @@ const createConversation = conversationHandler(
   201
 );
 
+const listMemories = conversationHandler(
+  (req) => aiMemory.listMemories(req.user.id, req.params.assistant),
+  'Não foi possível consultar a memória do assistente.'
+);
+
+const deleteMemory = conversationHandler(
+  async (req) => {
+    const removed = await aiMemory.deleteMemory(req.user.id, req.params.assistant, req.params.memoryId);
+    if (!removed) {
+      const error = new Error('Nota não encontrada.');
+      error.status = 404;
+      throw error;
+    }
+  },
+  'Não foi possível apagar a nota.'
+);
+
+const clearMemories = conversationHandler(
+  async (req) => {
+    await aiMemory.clearMemories(req.user.id, req.params.assistant);
+  },
+  'Não foi possível apagar a memória do assistente.'
+);
+
 const deleteConversation = conversationHandler(
   async (req) => {
     await aiConversations.deleteConversation(req.user, req.params.conversationId);
@@ -390,6 +468,9 @@ module.exports = {
   getBiDiagnostics,
   getEngineDiagnostics,
   listConversations,
+  listMemories,
+  deleteMemory,
+  clearMemories,
   getConversation,
   createConversation,
   deleteConversation,

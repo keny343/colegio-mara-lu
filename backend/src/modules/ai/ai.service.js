@@ -3,6 +3,7 @@ const systemGuide = require('./ai.systemGuide');
 const aiAutonomy = require('./ai.autonomy');
 const aiClient = require('./ai.client');
 const aiEngine = require('./ai.engine');
+const aiMemory = require('./ai.memory');
 
 const ASSISTANTS = Object.freeze({
   general: {
@@ -188,17 +189,21 @@ function buildMockReply(assistant, message, institutionalContext = '', userRole 
   throw new Error('Assistente não suportado.');
 }
 
-function buildFullInstructions(assistant, { userRole, institutionalContext } = {}) {
-  if (assistant !== 'institutional') return buildInstructions(assistant, { userRole });
-  return [
-    buildInstructions(assistant, { userRole }),
-    institutionalKnowledge.buildRoleGuidance(userRole),
-    'CONTEXTO INSTITUCIONAL ACTUALIZADO:',
-    institutionalContext || 'Não foi possível obter contexto institucional dinâmico nesta chamada.',
-  ].join('\n\n');
+function buildFullInstructions(assistant, { userRole, institutionalContext, context } = {}) {
+  const parts = [buildInstructions(assistant, { userRole })];
+  if (assistant === 'institutional') {
+    parts.push(
+      institutionalKnowledge.buildRoleGuidance(userRole),
+      'CONTEXTO INSTITUCIONAL ACTUALIZADO:',
+      institutionalContext || 'Não foi possível obter contexto institucional dinâmico nesta chamada.'
+    );
+  }
+  const memoryBlock = context ? aiMemory.buildContextBlock(context) : '';
+  if (memoryBlock) parts.push(`MEMÓRIA DA CONVERSA E DO UTILIZADOR:\n${memoryBlock}`);
+  return parts.join('\n\n');
 }
 
-async function reply({ assistant, message, history, userRole, userId = null }) {
+async function reply({ assistant, message, history, userRole, userId = null, context = null }) {
   if (!ASSISTANTS[assistant]) {
     const error = new Error('Assistente não suportado.');
     error.status = 404;
@@ -221,7 +226,7 @@ async function reply({ assistant, message, history, userRole, userId = null }) {
   // O BI usa métricas determinísticas + interpretação opcional pela OpenAI.
   if (assistant === 'bi') {
     const aiBi = require('./ai.bi');
-    return aiBi.reply({ message: cleanMessage, history, userId });
+    return aiBi.reply({ message: cleanMessage, history, userId, context });
   }
 
   const openAIEnabled = isOpenAIEnabled();
@@ -243,7 +248,7 @@ async function reply({ assistant, message, history, userRole, userId = null }) {
   }
 
   try {
-    const instructions = buildFullInstructions(assistant, { userRole, institutionalContext });
+    const instructions = buildFullInstructions(assistant, { userRole, institutionalContext, context });
     const response = await aiEngine.respond({
       assistant,
       userId,
@@ -272,6 +277,7 @@ module.exports = {
   normalizeHistory,
   buildMockReply,
   buildInstructions,
+  buildFullInstructions,
   isOpenAIEnabled,
   extractOutputText: aiClient.extractOutputText,
   reply,

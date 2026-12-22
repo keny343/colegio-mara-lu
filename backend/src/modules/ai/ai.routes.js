@@ -11,6 +11,9 @@ const {
   deleteConversation,
   getBiDiagnostics,
   getEngineDiagnostics,
+  listMemories,
+  deleteMemory,
+  clearMemories,
 } = require('./ai.controller');
 const {
   listPlans,
@@ -114,6 +117,11 @@ router.get('/usage', adminMiddleware, getUsage);
 // ocorre antes do limite de consumo.
 router.get('/:assistant/conversations', requireAssistant(), assistantConversationLimiter, listConversations);
 router.post('/:assistant/conversations', requireAssistant(), assistantConversationLimiter, createConversation);
+
+// Memória de longo prazo do próprio utilizador, por assistente (ver ai.memory.js).
+router.get('/:assistant/memories', requireAssistant(), assistantConversationLimiter, listMemories);
+router.delete('/:assistant/memories', requireAssistant(), assistantConversationLimiter, clearMemories);
+router.delete('/:assistant/memories/:memoryId', requireAssistant(), assistantConversationLimiter, deleteMemory);
 
 // Estas rotas identificam a conversa pelo id: a autorização por assistente é
 // aplicada no controlador, depois de saber a que assistente a conversa pertence.

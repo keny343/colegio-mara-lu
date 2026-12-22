@@ -5,6 +5,7 @@ const aiService = require('./ai.service');
 const aiAutonomy = require('./ai.autonomy');
 const aiInsights = require('./ai.insights');
 const aiEngine = require('./ai.engine');
+const aiMemory = require('./ai.memory');
 
 const MAX_OUTPUT_TOKENS = aiBudget.MAX_OUTPUT_TOKENS;
 
@@ -128,7 +129,7 @@ function buildUnmatchedReply(message) {
   ].join('\n');
 }
 
-async function interpretWithOpenAI(message, history, payload, userId = null) {
+async function interpretWithOpenAI(message, history, payload, userId = null, context = null) {
   const instructions = [
     'És o Assistente de Business Intelligence do Colégio Mara e Lu.',
     'Recebeste resultados analíticos já calculados no backend. Usa apenas esses valores.',
@@ -143,6 +144,9 @@ async function interpretWithOpenAI(message, history, payload, userId = null) {
     '',
     'RESULTADOS ANALÍTICOS VERIFICADOS:',
     formatMetricContext(payload),
+    ...(context && aiMemory.buildContextBlock(context)
+      ? ['', 'MEMÓRIA DA CONVERSA E DO UTILIZADOR:', aiMemory.buildContextBlock(context)]
+      : []),
   ].join('\n');
 
   const response = await aiEngine.respond({
@@ -163,7 +167,7 @@ async function interpretWithOpenAI(message, history, payload, userId = null) {
   };
 }
 
-async function reply({ message, history, userId = null }) {
+async function reply({ message, history, userId = null, context = null }) {
   const cleanMessage = aiService.normalizeMessage(message);
   if (!cleanMessage) {
     const error = new Error('Escreva uma mensagem.');
@@ -187,8 +191,20 @@ async function reply({ message, history, userId = null }) {
   }
 
   // Mantém a intenção anterior quando o administrador faz uma pergunta de seguimento.
-  const effectiveMessage = aiAutonomy.resolveFollowUpMessage(cleanMessage, history);
-  const matched = aiMetrics.matchMetric(effectiveMessage);
+  // O estado guardado (classe, trimestre…) completa seguimentos cuja pergunta
+  // original já saiu da janela de histórico.
+  const effectiveMessage = aiMemory.applyStateToFollowUp(
+    cleanMessage,
+    aiAutonomy.resolveFollowUpMessage(cleanMessage, history),
+    context && context.state
+  );
+  // Num seguimento sem indicador reconhecível (porque a pergunta original já
+  // saiu do histórico), retoma o último indicador desta conversa.
+  const rememberedMetric = context && context.state && context.state.metric
+    ? aiMetrics.METRICS[context.state.metric]
+    : null;
+  const matched = aiMetrics.matchMetric(effectiveMessage) ||
+    (rememberedMetric && aiAutonomy.isFollowUpMessage(cleanMessage) ? rememberedMetric : null);
   if (!matched) {
     return {
       assistant: aiService.ASSISTANTS.bi,
@@ -240,7 +256,7 @@ async function reply({ message, history, userId = null }) {
 
   if (aiEngine.isEnabled()) {
     try {
-      const interpreted = await interpretWithOpenAI(cleanMessage, history, payload, userId);
+      const interpreted = await interpretWithOpenAI(cleanMessage, history, payload, userId, context);
       return {
         assistant: aiService.ASSISTANTS.bi,
         mode: interpreted.mode,

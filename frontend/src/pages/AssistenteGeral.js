@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Bot, Plus, Send, Trash2, MessageSquare, AlertCircle, Loader2 } from 'lucide-react';
 import api from '../services/api';
+import AssistantMemoryPanel from '../components/AssistantMemoryPanel';
 import './AssistenteGeral.css';
 
 export default function AssistenteGeral() {
@@ -15,6 +16,7 @@ export default function AssistenteGeral() {
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [memoryVersion, setMemoryVersion] = useState(0);
   const endRef = useRef(null);
   const inputRef = useRef(null);
 
@@ -106,6 +108,7 @@ export default function AssistenteGeral() {
         content: data.reply,
         mode: data.mode || null,
       }));
+      if (data.mode === 'memory') setMemoryVersion((value) => value + 1);
       await refreshHistory();
     } catch (requestError) {
       const readable = requestError.response?.data?.message || requestError.message || 'Não foi possível contactar o assistente.';
@@ -149,6 +152,7 @@ export default function AssistenteGeral() {
                 </button>
               </div>
             ))}
+            <AssistantMemoryPanel assistant="general" refreshKey={memoryVersion} disabled={loading} />
           </aside>
 
           <section className="general-ai-chat">
@@ -161,6 +165,7 @@ export default function AssistenteGeral() {
                     <p>{item.content}</p>
                     {item.mode === 'mock' && <small>Modo de demonstração</small>}
                     {item.mode === 'openai' && <small>Resposta IA</small>}
+                    {item.mode === 'memory' && <small>Memória</small>}
                   </div>
                 </article>
               ))}

@@ -141,4 +141,44 @@ describe('Assistente BI', () => {
     expect(result.reply).toContain('Não identifiquei um indicador');
     expect(result.availableMetrics.length).toBeGreaterThan(0);
   });
+
+  describe('memória da conversa', () => {
+    const payload = {
+      metric: { id: 'melhor_aluno_classe', name: 'Melhores alunos', description: 'd', formula: 'f', source: 's', period: 'p' },
+      generatedAt: '2026-12-22T00:00:00.000Z',
+      cards: [],
+      table: null,
+      chart: null,
+    };
+
+    test('retoma o último indicador e a classe quando a pergunta original saiu do histórico', async () => {
+      delete process.env.OPENAI_ENABLED;
+      jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(true);
+      const runMetric = jest.spyOn(aiMetrics, 'runMetric').mockResolvedValue(payload);
+
+      const result = await aiBi.reply({
+        message: 'E no 2.º trimestre?',
+        history: [],
+        context: { state: { classe: 10, trimestre: 2, metric: 'melhor_aluno_classe' } },
+      });
+
+      expect(result.metric.id).toBe('melhor_aluno_classe');
+      expect(runMetric).toHaveBeenCalledWith('melhor_aluno_classe', expect.stringContaining('10.ª classe'));
+    });
+
+    test('uma pergunta nova não herda o indicador anterior', async () => {
+      delete process.env.OPENAI_ENABLED;
+      jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(true);
+      const runMetric = jest.spyOn(aiMetrics, 'runMetric').mockResolvedValue(payload);
+
+      const result = await aiBi.reply({
+        message: 'Qual é a cor favorita do director?',
+        history: [],
+        context: { state: { metric: 'melhor_aluno_classe' } },
+      });
+
+      expect(result.reply).toContain('Não identifiquei um indicador');
+      expect(runMetric).not.toHaveBeenCalled();
+    });
+  });
 });

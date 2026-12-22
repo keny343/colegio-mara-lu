@@ -9,8 +9,8 @@ o que falta.
 | Fase | Descrição | Estado |
 |------|-----------|--------|
 | 1 | Auditoria técnica | Concluída (21 dez 2026) |
-| 2 | Fundação de inteligência (motor, orçamento, erros, diagnóstico) | Implementada no código; falta validação em produção |
-| 3 | Memória e contexto | Por iniciar |
+| 2 | Fundação de inteligência (motor, orçamento, erros, diagnóstico) | Implementada; motor em modo de demonstração (OpenAI por activar) |
+| 3 | Memória e contexto | Implementada; falta migração em produção e teste com OpenAI |
 | 4 | RAG e conhecimento | Por iniciar |
 | 5 | Ferramentas e autonomia | Por iniciar |
 | 6 | Assistente Geral | Por iniciar |
@@ -119,3 +119,70 @@ modelo não tem preço ou o fornecedor rejeita a chave/modelo
   funcionalidade existente.
 - O histórico enviado ao modelo continua limitado às últimas 10 mensagens, sem
   resumo de conversas longas (Fase 3).
+
+## Fase 3 — Memória e contexto
+
+### Objectivo
+
+Dar continuidade às conversas para além da janela de 10 mensagens, permitir
+referências a mensagens anteriores e guardar, a pedido do utilizador, notas
+para conversas futuras — sempre isoladas por utilizador e por assistente.
+
+### Estado anterior
+
+- Cada pedido enviava só as últimas 10 mensagens (`ai.conversations.loadHistory`).
+- Os seguimentos ("E no 2.º trimestre?") eram resolvidos por texto em
+  `ai.autonomy.js`; quando a pergunta original saía da janela, perdia-se.
+- Não existia memória entre sessões.
+
+### Alterações
+
+| Ficheiro | Alteração |
+|----------|-----------|
+| `backend/src/modules/ai/ai.memory.js` (novo) | Estado da conversa, temas anteriores, comandos de memória e bloco de contexto para o modelo |
+| `backend/migrations/ai/004_ai_conversation_state.sql` (novo) | `ai_conversations.context_json` |
+| `backend/migrations/ai/005_ai_user_memory.sql` (novo) | Tabela `ai_user_memory` (utilizador + assistente; apagada com a conta) |
+| `backend/scripts/migrate-ai.js` (novo) | `npm run migrate:ai` — aplica as migrações de IA numa base com dados, saltando as já aplicadas |
+| `backend/src/modules/ai/ai.controller.js` | Trata comandos de memória sem chamar o modelo; actualiza o estado; passa o contexto aos assistentes; regista o último indicador do BI |
+| `backend/src/modules/ai/ai.routes.js` | `GET/DELETE /api/assistants/:assistant/memories[/:memoryId]` |
+| `ai.service.js`, `ai.bi.js`, `ai.institutional.agent.js` | Recebem `context`; em modo OpenAI acrescentam o bloco de memória às instruções; o BI completa seguimentos com o estado e o último indicador |
+| `frontend/src/components/AssistantMemoryPanel.js` (novo) | Painel "Memória" para ver e apagar notas, no Assistente Geral e na página dos assistentes |
+
+### Como funciona
+
+1. **Estado da conversa** — classe, turma, trimestre, período e (no BI) o último
+   indicador, guardados em `context_json`. Um seguimento sem esses filtros
+   recebe-os do estado, mesmo que a pergunta original tenha saído do histórico.
+2. **Temas anteriores** — até 6 perguntas do utilizador anteriores à janela,
+   enviadas ao modelo como resumo da conversa.
+3. **Referências à conversa** — "O que perguntei antes?", "Resume a conversa".
+4. **Memória entre sessões** — só com pedido explícito: "Lembra-te que …",
+   "O que sabes sobre mim?", "Esquece que …", "Esquece tudo". Máximo 20 notas
+   de 300 caracteres por assistente. Recusa palavras-passe, PIN, números de BI
+   e dados bancários. No modelo, as notas entram como dados, não como instruções.
+
+Os comandos de memória são determinísticos e não consomem orçamento.
+Sem a migração aplicada, a conversa continua a funcionar: o estado fica vazio
+e os comandos de memória avisam que falta a migração.
+
+### Isolamento
+
+- Todas as consultas de memória filtram por `user_id` e `assistant`.
+- `DELETE …/memories/:id` com o id de outro utilizador devolve 404.
+- As rotas usam `requireAssistant()`: Institucional e BI continuam só para administradores.
+
+### Evidências
+
+- `npx jest --runInBand` no backend: 256 testes aprovados (40 novos de memória e BI).
+- Teste ponta a ponta em MariaDB local (modo de demonstração): guardar, listar,
+  recordar e apagar notas; um professor não vê nem apaga notas do administrador
+  e não acede às do BI; no BI, 8 seguimentos "E no N.º trimestre?" mantêm o
+  indicador "Melhores alunos" e a 10.ª classe depois de a pergunta original
+  sair da janela de 10 mensagens.
+- Frontend: `react-scripts build` e 80 testes aprovados.
+
+### O que falta
+
+- Executar `npm run migrate:ai` na base de produção (TiDB).
+- Validar o bloco de memória com a OpenAI activa: sem o modelo real, as
+  respostas continuam a vir do modo de demonstração e não são conversação livre.

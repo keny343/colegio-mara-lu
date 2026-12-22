@@ -103,5 +103,6 @@ function resolveFollowUpMessage(message, history) {
 module.exports = {
   normalizeText,
   isSmallTalk,
+  isFollowUpMessage,
   resolveFollowUpMessage,
 };

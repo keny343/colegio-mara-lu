@@ -6,7 +6,7 @@
  *   2. migrate-academico.js       — tabelas académicas e cursos iniciais
  *   3. migrate-disciplina-classes — relação disciplina ↔ classe
  *   4. migrate-notas-angola.js    — períodos 1PP…3PT
- *   5. migrations/ai/*.sql        — assistentes, intervenções, sequência
+ *   5. migrate-ai.js              — migrations/ai/*.sql (assistentes, memória)
  *   6. seed-demo.js (com --seed)  — contas e dados de demonstração
  *
  * Protecção: recusa-se a correr se a tabela `usuarios` já tiver registos,
@@ -120,29 +120,7 @@ async function main() {
   runScript('scripts/migrate-notas-angola.js');
 
   console.log('3. Migrações dos assistentes de IA');
-  const aiConn = await mysql.createConnection(connectionOptions(database));
-  try {
-    const dir = path.join(ROOT, 'migrations/ai');
-    for (const file of fs.readdirSync(dir).filter((name) => name.endsWith('.sql')).sort()) {
-      // "-- skip-if-column: tabela.coluna" na 1.ª linha: migração só para bases antigas.
-      const firstLine = fs.readFileSync(path.join(dir, file), 'utf8').split('\n')[0];
-      const skip = firstLine.match(/^--\s*skip-if-column:\s*([A-Za-z0-9_]+)\.([A-Za-z0-9_]+)/);
-      if (skip) {
-        const [[found]] = await aiConn.query(
-          `SELECT COUNT(*) AS total FROM information_schema.columns
-            WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?`,
-          [skip[1], skip[2]]
-        );
-        if (Number(found.total) > 0) {
-          console.log(`  – migrations/ai/${file} (desnecessária: ${skip[1]}.${skip[2]} já existe)`);
-          continue;
-        }
-      }
-      await runSqlFile(aiConn, `migrations/ai/${file}`);
-    }
-  } finally {
-    await aiConn.end();
-  }
+  runScript('scripts/migrate-ai.js');
 
   if (withSeed) {
     console.log('4. Dados de demonstração');
