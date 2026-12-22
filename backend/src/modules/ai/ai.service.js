@@ -66,6 +66,7 @@ const TOOLS_GUIDE = [
   '- Se nenhuma ferramenta cobrir a pergunta, diz que ainda não consegues responder a isso e indica apenas o nome do menu mais adequado da lista de menus; não descrevas submenus, filtros ou passos dentro dessa página.',
   '- Mostra só o que a pessoa pediu; não exponhas dados de outras pessoas para além do necessário.',
   '- Regras e legislação (recurso, exame extraordinário, melhoria de nota, reclamações, transição, faltas, exames nacionais): usa pesquisar_regulamentos e responde só com o que vier nos resultados, citando a referência. As regras do sistema têm prioridade; a legislação é informativa e o caso concreto confirma-se com a secretaria. Se não houver resultados, diz que não tens essa regra e indica a secretaria.',
+  '- Se perguntarem se algo "é bom" e os dados não permitem avaliar (ex.: o horário), diz com simplicidade que é o definido pela escola e pergunta o que a pessoa quer saber; não inventes avaliações nem dizes que algo "segue o calendário".',
   '- Notas: enquanto o ano lectivo não terminar ou faltarem provas, não digas que a pessoa está "aprovada" — diz "neste momento" e aponta como pontos de atenção as médias de trimestre ou as provas abaixo do mínimo (5 até à 6.ª classe, 10 a partir da 7.ª).',
 ].join('\n');
 
@@ -328,7 +329,8 @@ async function routeWithoutAI(assistant, actor, message) {
   if (actor.role !== 'aluno' || assistant !== 'general') return null;
   // Só perguntas na primeira pessoa (as minhas notas), não "como lanço notas".
   const aboutSelf = /\b(minha|minhas|meu|meus|tenho|estou|eu)\b/.test(text);
-  const asksGrades = aboutSelf && /\b(notas?|medias?|aproveitamento|como estou)\b/.test(text);
+  const asksGrades = (aboutSelf && /\b(notas?|medias?|aproveitamento|como estou|estou bem|estou mal|estou a ir bem)\b/.test(text)) ||
+    /\b(vou passar|vou reprovar|vou chumbar|vou transitar|corro risco|estou em risco|passo de classe)\b/.test(text);
   const asksAbsences = aboutSelf && /\bfaltas?\b/.test(text);
   const asksEnrolment = /\b(minhas? inscric|estado da (minha )?inscric|a inscricao|inscricao foi)/.test(text);
   const asksSchedule = /\b(horario|calendario|aulas|que aula|a que horas)\b/.test(text) &&
@@ -336,6 +338,10 @@ async function routeWithoutAI(assistant, actor, message) {
   const asksTeachers = /\b(professor|professora|professores|disciplinas)\b/.test(text) &&
     (aboutSelf || /\b(quem|quais|qual)\b/.test(text)) && !/\b(lancam|lanca|como)\b/.test(text);
   if (!asksGrades && !asksAbsences && !asksEnrolment && !asksSchedule && !asksTeachers) return null;
+  const evaluative = EVALUATIVE.test(text);
+
+  // "Isso é bom?" sobre o horário não tem resposta nos dados: fica para a IA.
+  if (asksSchedule && evaluative && !asksGrades) return null;
 
   if (asksSchedule) {
     const result = await aiTools.executeTool(actor, 'general', 'meu_horario', {});
@@ -397,10 +403,21 @@ async function routeWithoutAI(assistant, actor, message) {
     if (!notas.length) {
       lines.push('Ainda não há notas lançadas para si.');
     } else {
-      lines.push(`As suas médias por disciplina (${result.matricula.classe}.ª classe):`);
-      for (const n of notas) lines.push(`- ${n.disciplina}: ${formatGrade(n.media)}`);
-      if (result.media_geral !== null && result.media_geral !== undefined) {
-        lines.push(`\nMédia geral: **${formatGrade(result.media_geral)}**.`);
+      const evaluation = evaluateGrades(result);
+      const withMedia = notas.filter((n) => n.media !== null && n.media !== undefined).length;
+      if (evaluative) {
+        lines.push(...describeEvaluation(evaluation, withMedia));
+        lines.push(`\nMédia geral: **${formatGrade(result.media_geral)}** (escala de 0 a ${evaluation.max}).`);
+      } else {
+        lines.push(`As suas médias por disciplina (${result.matricula.classe}.ª classe, escala de 0 a ${evaluation.max}):`);
+        for (const n of notas) lines.push(`- ${n.disciplina}: ${formatGrade(n.media)}`);
+        if (result.media_geral !== null && result.media_geral !== undefined) {
+          lines.push(`\nMédia geral: **${formatGrade(result.media_geral)}**.`);
+        }
+        const alerts = evaluation.negativas.length + evaluation.atencao.length;
+        lines.push(alerts
+          ? `\n${evaluation.negativas.length ? `**${evaluation.negativas.length} disciplina(s) abaixo do mínimo.** ` : ''}${evaluation.atencao.length ? `${evaluation.atencao.length} ponto(s) de atenção. ` : ''}Pergunte «estou bem?» para ver o detalhe.`
+          : '\nTodas as disciplinas estão acima do mínimo neste momento.');
       }
     }
   }
@@ -410,6 +427,79 @@ async function routeWithoutAI(assistant, actor, message) {
   }
   lines.push('\nPode ver o detalhe no seu Portal.');
   return { reply: lines.join('\n'), toolsUsed: ['minha_situacao_academica'] };
+}
+
+// ---------------------------------------------------------------------------
+// Avaliação do aproveitamento do aluno (cálculo no backend, sem IA)
+// ---------------------------------------------------------------------------
+
+const EVALUATIVE = /\b(estou bem|estou mal|estou a ir bem|vou passar|vou reprovar|vou chumbar|como estou|isso e bom|isso e mau|e bom|e mau|preocup|aproveitamento|em risco|corro risco|tenho risco|devo melhorar|o que melhorar)\b/;
+
+function evaluateGrades(result) {
+  const max = Number(result.escala?.max) || (Number(result.matricula?.classe) <= 6 ? 10 : 20);
+  const minimo = max / 2;
+  const margem = max * 0.1; // perto do mínimo: até 1 valor (0–10) ou 2 valores (0–20) acima
+  const positivas = [];
+  const atencao = [];
+  const negativas = [];
+  const porLancar = new Set();
+
+  for (const n of result.notas || []) {
+    const media = n.media === null || n.media === undefined ? null : Number(n.media);
+    const periodos = n.periodos || {};
+    for (const t of [1, 2, 3]) {
+      const temParcial = periodos[`${t}PP`] !== undefined && periodos[`${t}PP`] !== null;
+      const temTrimestral = periodos[`${t}PT`] !== undefined && periodos[`${t}PT`] !== null;
+      if (temParcial !== temTrimestral) porLancar.add(`${t}.º trimestre`);
+    }
+    if (media === null || Number.isNaN(media)) continue;
+    const trimestresNegativos = (n.medias_trimestre || [])
+      .filter((t) => t.media !== null && t.media !== undefined && Number(t.media) < minimo)
+      .map((t) => `${t.trimestre}.º trimestre`);
+    if (media < minimo) negativas.push({ disciplina: n.disciplina, media });
+    else if (media < minimo + margem || trimestresNegativos.length) {
+      atencao.push({ disciplina: n.disciplina, media, trimestresNegativos });
+    } else positivas.push({ disciplina: n.disciplina, media });
+  }
+  negativas.sort((a, b) => a.media - b.media);
+  const classe = Number(result.matricula?.classe) || null;
+  // Regra do sistema: sem recurso até à 6.ª; até 2 negativas na 7.ª–9.ª; até 3 a partir da 10.ª.
+  const limiteRecurso = classe === null ? null : classe <= 6 ? 0 : classe <= 9 ? 2 : 3;
+  return { max, minimo, positivas, atencao, negativas, porLancar: [...porLancar].sort(), limiteRecurso };
+}
+
+function joinList(items) {
+  if (items.length <= 1) return items.join('');
+  return `${items.slice(0, -1).join(', ')} e ${items[items.length - 1]}`;
+}
+
+function describeEvaluation(evaluation, total) {
+  const { minimo, positivas, atencao, negativas, porLancar } = evaluation;
+  const lines = ['**Neste momento** (o ano lectivo ainda não terminou):'];
+  const acima = positivas.length + atencao.length;
+  lines.push(`- ${acima} de ${total} disciplina(s) com média igual ou acima do mínimo (${formatGrade(minimo)}).`);
+  if (negativas.length) {
+    lines.push(`- **Abaixo do mínimo:** ${negativas.map((n) => `${n.disciplina} (${formatGrade(n.media)})`).join(', ')}.`);
+  }
+  if (atencao.length) {
+    lines.push(`- **Pontos de atenção:** ${atencao.map((a) => (
+      a.trimestresNegativos.length
+        ? `${a.disciplina} (${formatGrade(a.media)}; negativa no ${a.trimestresNegativos.join(' e ')})`
+        : `${a.disciplina} (${formatGrade(a.media)}, perto do mínimo)`
+    )).join(', ')}.`);
+  }
+  if (porLancar.length) lines.push(`- Ainda há provas por lançar no ${porLancar.join(' e ')}; a média pode mudar.`);
+
+  if (negativas.length && evaluation.limiteRecurso !== null && negativas.length > evaluation.limiteRecurso) {
+    lines.push(`\n**A situação é preocupante.** Se o ano terminasse hoje, teria ${negativas.length} negativa(s) — ${evaluation.limiteRecurso ? `mais do que as ${evaluation.limiteRecurso} que ainda permitem ir a recurso` : 'e nesta classe não há recurso'}. Fale já com o director de turma e com o seu encarregado, e comece por ${joinList(negativas.slice(0, 2).map((n) => n.disciplina))}.`);
+  } else if (negativas.length) {
+    lines.push(`\nSugestão: fale com o professor de ${joinList(negativas.slice(0, 2).map((n) => n.disciplina))} sobre como recuperar; ainda vai a tempo.`);
+  } else if (atencao.length) {
+    lines.push(`\nEstá a ir bem, mas convém reforçar ${joinList(atencao.map((a) => a.disciplina))} para não descer abaixo do mínimo.`);
+  } else {
+    lines.push('\nEstá a ir bem em todas as disciplinas. Continue assim!');
+  }
+  return lines;
 }
 
 async function reply({ assistant, message, history, userRole, userId = null, context = null, user = null }) {
@@ -516,6 +606,7 @@ async function reply({ assistant, message, history, userRole, userId = null, con
 
 module.exports = {
   isRulesQuestion,
+  evaluateGrades,
   ASSISTANTS,
   MAX_MESSAGE_LENGTH,
   normalizeMessage,

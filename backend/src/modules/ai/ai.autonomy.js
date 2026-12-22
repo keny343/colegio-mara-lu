@@ -12,7 +12,7 @@ function normalizeText(value) {
     .trim();
 }
 
-const FOLLOW_UP_PREFIX = /^(?:e\b|entao\b|agora\b|tambem\b|nesse\b|nessa\b|neste\b|nesta\b|por que\b|porque\b|faz o mesmo\b|repete\b|continua\b|detalha\b|explica melhor\b|compara com\b|mostra os outros\b|mostra as outras\b|onde (?:acompanho|consulto|vejo|encontro|fica)\b|como (?:acompanho|consulto|vejo|continuo)\b|qual e o proximo passo\b|e depois\b)/;
+const FOLLOW_UP_PREFIX = /^(?:e\b|entao\b|agora\b|tambem\b|nesse\b|nessa\b|neste\b|nesta\b|por que\b|porque\b|faz o mesmo\b|repete\b|continua\b|detalha\b|explica melhor\b|compara com\b|mostra os outros\b|mostra as outras\b|onde (?:acompanho|consulto|vejo|encontro|fica)\b|como (?:acompanho|consulto|vejo|continuo)\b|qual e o proximo passo\b|e depois\b|isso e (?:bom|mau|normal|preocupante)\b|esta bom\b|estou bem\b)/;
 const TRIMESTER_SCOPE = /\b(?:(?:no|na|do|da|ate(?: ao| o)?)\s+)?(?:primeiro|primeira|segundo|segunda|terceiro|terceira|1(?:\s*(?:o|a))?|2(?:\s*(?:o|a))?|3(?:\s*(?:o|a))?)\s+trimestre\b/;
 const CLASS_SCOPE = /\b(?:(?:classe|serie)\s+\d{1,2}|\d{1,2}\s*(?:a|o)?\s*(?:classe|serie)|(?:primeira|primeiro|segunda|segundo|terceira|terceiro|quarta|quarto|quinta|quinto|sexta|sexto|setima|setimo|oitava|oitavo|nona|nono|decima|decimo|decima primeira|decima segunda|decima terceira)\s+classe)\b/;
 const TURMA_SCOPE = /\bturma\s+[a-z0-9]+(?:\s+[a-z])?\b/;
