@@ -13,7 +13,11 @@ CREATE TABLE IF NOT EXISTS ai_conversations (
   INDEX idx_ai_conversations_owner (user_id, assistant, updated_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+-- sequence_id faz parte da tabela desde o início (ver 003 para bases antigas).
+-- No TiDB, AUTO_ID_CACHE=1 garante valores crescentes entre servidores; o MySQL
+-- ignora o comentário /*T! ... */.
 CREATE TABLE IF NOT EXISTS ai_messages (
+  sequence_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT UNIQUE,
   id CHAR(36) NOT NULL,
   conversation_id CHAR(36) NOT NULL,
   role ENUM('user', 'assistant') NOT NULL,
@@ -24,7 +28,7 @@ CREATE TABLE IF NOT EXISTS ai_messages (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   INDEX idx_ai_messages_conversation (conversation_id, created_at, id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci /*T![auto_id_cache] AUTO_ID_CACHE=1 */;
 
 CREATE TABLE IF NOT EXISTS ai_usage_budget (
   id TINYINT UNSIGNED NOT NULL,

@@ -124,6 +124,20 @@ async function main() {
   try {
     const dir = path.join(ROOT, 'migrations/ai');
     for (const file of fs.readdirSync(dir).filter((name) => name.endsWith('.sql')).sort()) {
+      // "-- skip-if-column: tabela.coluna" na 1.ª linha: migração só para bases antigas.
+      const firstLine = fs.readFileSync(path.join(dir, file), 'utf8').split('\n')[0];
+      const skip = firstLine.match(/^--\s*skip-if-column:\s*([A-Za-z0-9_]+)\.([A-Za-z0-9_]+)/);
+      if (skip) {
+        const [[found]] = await aiConn.query(
+          `SELECT COUNT(*) AS total FROM information_schema.columns
+            WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?`,
+          [skip[1], skip[2]]
+        );
+        if (Number(found.total) > 0) {
+          console.log(`  – migrations/ai/${file} (desnecessária: ${skip[1]}.${skip[2]} já existe)`);
+          continue;
+        }
+      }
       await runSqlFile(aiConn, `migrations/ai/${file}`);
     }
   } finally {
