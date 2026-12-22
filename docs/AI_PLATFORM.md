@@ -12,7 +12,7 @@ o que falta.
 | 2 | Fundação de inteligência (motor, orçamento, erros, diagnóstico) | Implementada; motor em modo de demonstração (OpenAI por activar) |
 | 3 | Memória e contexto | Implementada; falta migração em produção e teste com OpenAI |
 | 4 | RAG e conhecimento | Por iniciar |
-| 5 | Ferramentas e autonomia | Por iniciar |
+| 5 | Ferramentas e autonomia | Ferramentas de leitura implementadas; SQL livre desligado; falta validação na Groq |
 | 6 | Assistente Geral | Por iniciar |
 | 7 | Assistente Institucional | Por iniciar |
 | 8 | Assistente BI | Por iniciar |
@@ -206,3 +206,71 @@ Responses API (`backend/src/modules/ai/ai.provider.js`):
 Activação no Render: `OPENAI_ENABLED=true`, `AI_PROVIDER=groq`, `GROQ_API_KEY=<chave>`
 e, opcionalmente, `OPENAI_MODEL`. Validar com
 `/api/assistants/engine/diagnostics?probe=1` (não consome tokens).
+
+## Fase 5 — Ferramentas (leitura) e fim do SQL livre
+
+### Objectivo
+
+Os assistentes consultam dados reais através de ferramentas seguras, com as
+permissões de quem pergunta, em vez de responder de memória ou de deixar o
+modelo escrever SQL.
+
+### Decisões aprovadas
+
+- SQL livre retirado do modo IA do Institucional (pode ser reactivado só para
+  comparação com `AI_FREE_SQL=true`).
+- Nesta fase só ferramentas de leitura; operações que alteram dados seguirão o
+  modelo dos planos de intervenção (pré-visualizar → confirmar → executar → verificar).
+
+### Ferramentas (`backend/src/modules/ai/ai.tools.js`)
+
+| Ferramenta | Assistentes | Quem | Fonte |
+|------------|-------------|------|-------|
+| `minha_situacao_academica` | Geral | aluno (só a sua) | `alunoPortalController` (matrícula, notas, faltas) |
+| `minhas_inscricoes` | Geral | aluno/encarregado | `inscricoesController.minhasInscricoes` |
+| `estado_inscricao` | Geral, Institucional | equipa (coordenador só no seu âmbito) | `detalhesInscricao` / pesquisa por nome |
+| `listar_turmas` | Geral, Institucional | professor (as suas), quem acede a notas | `minhasDisciplinas` / `listarTurmas` |
+| `notas_da_turma` | Geral, Institucional | quem acede a notas (professor só as suas) | `notasDaTurma` |
+| `pauta_da_turma` | Geral, Institucional | quem acede a notas | `pautaFinalTurma` |
+| `catalogo_academico` | Geral, Institucional | todos | `ai.institutional` |
+| `regras_avaliacao` | Geral, Institucional | todos | regras de `academicoRules` |
+| `consultar_registos` | Institucional | administrador | consultas fixas com filtros controlados |
+
+- As ferramentas que usam controladores chamam a mesma função do ecrã, com o
+  utilizador autenticado: as permissões são exactamente as da página.
+- `executeTool` volta a verificar o perfil (o modelo pode pedir ferramentas
+  que não lhe foram oferecidas) e nunca devolve erros técnicos ao modelo.
+- Resultados reduzidos aos campos necessários (sem contactos, documentos de
+  identificação nem palavras-passe) e cortados a 6 000 caracteres.
+- `consultar_registos`: entidades e filtros numa lista fechada, valores sempre
+  parametrizados, curingas de LIKE removidos, listas até 50 linhas.
+
+### Ciclo com o modelo (`ai.engine.respondWithTools`)
+
+- Responses API com `tools` (function calling); até 3 rondas de ferramentas;
+  a última chamada é feita sem ferramentas para obrigar a uma resposta.
+- Uma só reserva de orçamento por pergunta, com o consumo de todas as rondas.
+- Se o fornecedor recusar o pedido com ferramentas (400), responde sem elas.
+- As ferramentas usadas ficam registadas na mensagem (`meta.tools`) e a
+  auditoria marca o pedido como tendo consultado dados.
+
+### Sem IA
+
+Perguntas do aluno sobre os seus próprios dados ("as minhas notas", "quantas
+faltas tenho", "o estado da minha inscrição") são respondidas com as mesmas
+ferramentas, sem modelo.
+
+### Evidências
+
+- `npx jest --runInBand`: 307 testes aprovados (31 novos: permissões por
+  perfil, recusas, filtros, injecção, limites, adaptador, ciclo de ferramentas).
+- Integração em MariaDB local com os controladores reais e um modelo simulado:
+  aluno vê as suas notas; aluno não consegue pauta nem contagens; professor vê
+  a pauta da sua turma e recebe "sem permissão" na turma que não lecciona;
+  administrador conta alunos da 10.ª classe, lista professores de Matemática e
+  vê o estado da inscrição do Pedro.
+
+### O que falta
+
+- Validar o function calling da Groq em produção (a Responses API da Groq está em beta).
+- BI: continua com os 24 indicadores determinísticos; passa a ferramentas na Fase 8.

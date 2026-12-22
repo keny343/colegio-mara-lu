@@ -174,7 +174,7 @@ async function answerWithDatabase(message, history, userId = null, context = nul
   }
 }
 
-async function reply({ message, history, userRole = 'admin', userId = null, context = null }) {
+async function reply({ message, history, userRole = 'admin', userId = null, context = null, user = null }) {
   const cleanMessage = typeof message === 'string' ? message.trim() : '';
   if (!cleanMessage) {
     const error = new Error('Escreva uma mensagem.');
@@ -188,7 +188,21 @@ async function reply({ message, history, userRole = 'admin', userId = null, cont
   }
 
   if (isOpenAIEnabled()) {
-    return answerWithDatabase(cleanMessage, history, userId, context);
+    // O SQL livre (o modelo a escrever consultas) está desligado por omissão:
+    // as perguntas sobre dados usam ferramentas com filtros controlados
+    // (ai.tools.js). AI_FREE_SQL=true reactiva-o temporariamente para comparação.
+    if (process.env.AI_FREE_SQL === 'true') {
+      return answerWithDatabase(cleanMessage, history, userId, context);
+    }
+    return aiService.reply({
+      assistant: 'institutional',
+      message: cleanMessage,
+      history,
+      userRole,
+      userId,
+      context,
+      user,
+    });
   }
 
   // Em modo offline, conserva o tema da conversa para perguntas de seguimento.
@@ -238,6 +252,7 @@ async function reply({ message, history, userRole = 'admin', userId = null, cont
     userRole,
     userId,
     context,
+    user,
   });
 }
 

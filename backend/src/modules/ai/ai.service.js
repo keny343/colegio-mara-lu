@@ -4,6 +4,7 @@ const aiAutonomy = require('./ai.autonomy');
 const aiClient = require('./ai.client');
 const aiEngine = require('./ai.engine');
 const aiMemory = require('./ai.memory');
+const aiTools = require('./ai.tools');
 
 const ASSISTANTS = Object.freeze({
   general: {
@@ -50,6 +51,15 @@ const PLAIN_LANGUAGE = [
   '- Refere-te às páginas pelo nome do menu que a pessoa vê (por exemplo «Notas» ou «Inscrições»), não por endereços técnicos.',
   '- Se o problema parecer técnico, sugere no máximo estes passos simples: actualizar a página, sair e voltar a entrar, tentar mais tarde ou noutro dispositivo. Depois, orienta a pessoa a contactar a secretaria ou a administração, dizendo em que página estava e a que horas aconteceu.',
   '- Não peças à pessoa que investigue o problema técnico por si.',
+].join('\n');
+
+const TOOLS_GUIDE = [
+  'FERRAMENTAS:',
+  '- Tens ferramentas que consultam os dados reais do colégio, já com as permissões do utilizador. Usa-as sempre que a pergunta for sobre dados concretos (notas, faltas, inscrições, turmas, cursos, regras, totais). Nunca respondas a estas perguntas de memória.',
+  '- Se uma ferramenta precisar de algo que não sabes (por exemplo, a turma), usa primeiro listar_turmas ou pergunta ao utilizador. Não adivinhes números.',
+  '- Se a ferramenta responder "sem_permissao", diz com simpatia que essa informação não está disponível para o perfil da pessoa. Se responder "indisponivel", pede para tentar mais tarde.',
+  '- Se nenhuma ferramenta cobrir a pergunta, diz que ainda não consegues responder a isso e indica a página do sistema mais adequada.',
+  '- Mostra só o que a pessoa pediu; não exponhas dados de outras pessoas para além do necessário.',
 ].join('\n');
 
 function buildInstructions(assistant, options = {}) {
@@ -216,11 +226,12 @@ function buildMockReply(assistant, message, institutionalContext = '', userRole 
   throw new Error('Assistente não suportado.');
 }
 
-function buildFullInstructions(assistant, { userRole, institutionalContext, context } = {}) {
+function buildFullInstructions(assistant, { userRole, institutionalContext, context, withTools = false } = {}) {
   const parts = [buildInstructions(assistant, { userRole })];
-  if (assistant === 'institutional') {
+  if (withTools) parts.push(TOOLS_GUIDE);
+  if (assistant === 'institutional') parts.push(institutionalKnowledge.buildRoleGuidance(userRole));
+  if (assistant === 'institutional' && !withTools) {
     parts.push(
-      institutionalKnowledge.buildRoleGuidance(userRole),
       'CONTEXTO INSTITUCIONAL ACTUALIZADO:',
       institutionalContext || 'Não foi possível obter contexto institucional dinâmico nesta chamada.'
     );
@@ -230,7 +241,69 @@ function buildFullInstructions(assistant, { userRole, institutionalContext, cont
   return parts.join('\n\n');
 }
 
-async function reply({ assistant, message, history, userRole, userId = null, context = null }) {
+function formatGrade(value) {
+  if (value === null || value === undefined || value === '') return '—';
+  const number = Number(value);
+  return Number.isFinite(number) ? String(Math.round(number * 10) / 10).replace('.', ',') : String(value);
+}
+
+/**
+ * Encaminhamento por regras (modo sem IA) para perguntas frequentes do
+ * aluno sobre os seus próprios dados. Usa as mesmas ferramentas do modo IA.
+ */
+async function routeWithoutAI(assistant, actor, message) {
+  if (assistant !== 'general' || actor.role !== 'aluno') return null;
+  const text = aiAutonomy.normalizeText(message);
+  // Só perguntas na primeira pessoa (as minhas notas), não "como lanço notas".
+  const aboutSelf = /\b(minha|minhas|meu|meus|tenho|estou|eu)\b/.test(text);
+  const asksGrades = aboutSelf && /\b(notas?|medias?|aproveitamento|como estou)\b/.test(text);
+  const asksAbsences = aboutSelf && /\bfaltas?\b/.test(text);
+  const asksEnrolment = /\b(minhas? inscric|estado da (minha )?inscric|a inscricao|inscricao foi)/.test(text);
+  if (!asksGrades && !asksAbsences && !asksEnrolment) return null;
+
+  if (asksEnrolment) {
+    const result = await aiTools.executeTool(actor, 'general', 'minhas_inscricoes', {});
+    const list = result.inscricoes || [];
+    if (!list.length) return { reply: 'Não encontrei inscrições feitas com esta conta.', toolsUsed: ['minhas_inscricoes'] };
+    return {
+      reply: 'Estas são as inscrições feitas com esta conta:\n' + list.slice(0, 5).map((i) =>
+        `- **${i.aluno}** — ${i.classe_pretendida}, ano lectivo ${i.ano_letivo}: **${i.estado}**` +
+        (i.motivo_rejeicao ? ` (motivo: ${i.motivo_rejeicao})` : '')
+      ).join('\n') + '\n\nPara mais detalhes, abra «Inscrições».',
+      toolsUsed: ['minhas_inscricoes'],
+    };
+  }
+
+  const result = await aiTools.executeTool(actor, 'general', 'minha_situacao_academica', {});
+  if (!result.matricula) {
+    return { reply: 'Ainda não encontrei uma matrícula activa na sua conta. Se acha que é um engano, contacte a secretaria.', toolsUsed: ['minha_situacao_academica'] };
+  }
+  const lines = [];
+  if (asksGrades) {
+    const notas = result.notas || [];
+    if (!notas.length) {
+      lines.push('Ainda não há notas lançadas para si.');
+    } else {
+      lines.push(`As suas médias por disciplina (${result.matricula.classe}.ª classe):`);
+      for (const n of notas) lines.push(`- ${n.disciplina}: ${formatGrade(n.media)}`);
+      if (result.media_geral !== null && result.media_geral !== undefined) {
+        lines.push(`\nMédia geral: **${formatGrade(result.media_geral)}**.`);
+      }
+    }
+  }
+  if (asksAbsences) {
+    const f = result.faltas || { total: 0, justificadas: 0 };
+    lines.push(`${asksGrades ? '\n' : ''}Tem **${f.total}** falta(s) registada(s), das quais ${f.justificadas} justificada(s).`);
+  }
+  lines.push('\nPode ver o detalhe no seu Portal.');
+  return { reply: lines.join('\n'), toolsUsed: ['minha_situacao_academica'] };
+}
+
+async function reply({ assistant, message, history, userRole, userId = null, context = null, user = null }) {
+  // O utilizador completo (com âmbito de coordenação) é necessário para as
+  // ferramentas; sem ele, só se conhecem o perfil e o id.
+  const actor = user || (userId ? { id: userId, role: userRole } : null);
+  const role = (actor && actor.role) || userRole;
   if (!ASSISTANTS[assistant]) {
     const error = new Error('Assistente não suportado.');
     error.status = 404;
@@ -261,26 +334,40 @@ async function reply({ assistant, message, history, userRole, userId = null, con
   // Mesmo sem OpenAI, o modo de demonstração pode consultar os catálogos
   // institucionais para responder a perguntas sobre cursos e disciplinas.
   const needsCatalogContext = /\bcursos?\b|forma[çc][ãa]o|disciplina|cadeira|exame|defesa|configura|classe|s[ée]rie/i.test(contextualMessage);
-  const institutionalContext = assistant === 'institutional' &&
-    (openAIEnabled || needsCatalogContext)
+  if (!openAIEnabled) {
+    // Sem IA: perguntas frequentes do aluno são respondidas com as ferramentas.
+    const routed = actor ? await routeWithoutAI(assistant, actor, contextualMessage) : null;
+    if (routed) {
+      return { assistant: ASSISTANTS[assistant], mode: 'mock', reply: routed.reply, toolsUsed: routed.toolsUsed };
+    }
+    const institutionalContext = assistant === 'institutional' && needsCatalogContext
       ? await institutionalKnowledge.getInstitutionalContext()
       : '';
-
-  if (!openAIEnabled) {
     return {
       assistant: ASSISTANTS[assistant],
       mode: 'mock',
-      reply: buildMockReply(assistant, contextualMessage, institutionalContext, userRole),
+      reply: buildMockReply(assistant, contextualMessage, institutionalContext, role),
     };
   }
 
   try {
-    const instructions = buildFullInstructions(assistant, { userRole, institutionalContext, context });
-    const response = await aiEngine.respond({
+    const tools = actor ? aiTools.definitionsFor(actor, assistant) : [];
+    const instructions = buildFullInstructions(assistant, {
+      userRole: role,
+      context,
+      withTools: tools.length > 0,
+      institutionalContext: assistant === 'institutional' && !tools.length
+        ? await institutionalKnowledge.getInstitutionalContext()
+        : '',
+    });
+    const response = await aiEngine.respondWithTools({
       assistant,
-      userId,
+      userId: actor ? actor.id : userId,
       instructions,
       input: [...normalizeHistory(history), { role: 'user', content: cleanMessage }],
+      tools,
+      execute: async (name, args) =>
+        aiTools.truncate(await aiTools.executeTool(actor, assistant, name, args)),
     });
 
     return {
@@ -291,6 +378,7 @@ async function reply({ assistant, message, history, userRole, userId = null, con
       usage: response.usage,
       costUsd: response.costUsd,
       reservedUsd: response.reservedUsd,
+      toolsUsed: response.toolsUsed,
     };
   } catch (cause) {
     throw aiEngine.toPublicError(cause);
@@ -307,6 +395,8 @@ module.exports = {
   buildFullInstructions,
   RESPONSE_STYLE,
   PLAIN_LANGUAGE,
+  TOOLS_GUIDE,
+  routeWithoutAI,
   isOpenAIEnabled,
   extractOutputText: aiClient.extractOutputText,
   reply,

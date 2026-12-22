@@ -44,6 +44,7 @@ async function runAssistant({ assistant, message, history, user, context }) {
       userRole: user.role,
       userId: user.id,
       context,
+      user,
     });
   }
   return aiService.reply({
@@ -53,6 +54,7 @@ async function runAssistant({ assistant, message, history, user, context }) {
     userRole: user.role,
     userId: user.id,
     context,
+    user,
   });
 }
 
@@ -104,7 +106,7 @@ async function runWithMemory({ assistant, message, history, user, conversationId
 function toPublicResult(result, user) {
   const { costUsd, reservedUsd, usage, ...rest } = result;
   if (user.role !== 'admin') {
-    const { model, query, ...safe } = rest;
+    const { model, query, toolsUsed, ...safe } = rest;
     return safe;
   }
   return { ...rest, usage: usage || null, costUsd: costUsd ?? null };
@@ -156,7 +158,9 @@ async function sendMessage(req, res) {
           }
         : result.query
           ? { hasQuery: true }
-          : null,
+          : result.toolsUsed && result.toolsUsed.length
+            ? { tools: result.toolsUsed }
+            : null,
     });
 
     await aiAudit.logRequest({
@@ -172,7 +176,7 @@ async function sendMessage(req, res) {
       outputTokens: result.usage?.outputTokens ?? null,
       costUsd: result.costUsd ?? null,
       reservedUsd: result.reservedUsd ?? null,
-      analyticsUsed: Boolean(result.visuals || result.metric || result.query),
+      analyticsUsed: Boolean(result.visuals || result.metric || result.query || (result.toolsUsed && result.toolsUsed.length)),
     });
 
     return res.json({

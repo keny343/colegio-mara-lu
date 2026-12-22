@@ -45,7 +45,18 @@ function requireProvider() {
   return provider;
 }
 
-async function createResponse({ model, instructions, input, maxOutputTokens }) {
+// Pedidos de ferramenta ("function_call") devolvidos pelo modelo.
+function extractToolCalls(payload) {
+  return (Array.isArray(payload.output) ? payload.output : [])
+    .filter((item) => item && item.type === 'function_call' && item.name)
+    .map((item) => ({
+      callId: item.call_id || item.id,
+      name: item.name,
+      arguments: typeof item.arguments === 'string' ? item.arguments : JSON.stringify(item.arguments || {}),
+    }));
+}
+
+async function createResponse({ model, instructions, input, maxOutputTokens, tools = null }) {
   const provider = requireProvider();
   const body = {
     model,
@@ -53,6 +64,10 @@ async function createResponse({ model, instructions, input, maxOutputTokens }) {
     input,
     max_output_tokens: maxOutputTokens,
   };
+  if (Array.isArray(tools) && tools.length) {
+    body.tools = tools;
+    body.tool_choice = 'auto';
+  }
   // Não guardar a conversa no fornecedor (parâmetro só existe na OpenAI).
   if (provider.supportsStore) body.store = false;
   const reasoning = aiProvider.reasoningFor(model);
@@ -78,6 +93,10 @@ async function createResponse({ model, instructions, input, maxOutputTokens }) {
 
   const payload = await response.json();
   const text = extractOutputText(payload);
+  const toolCalls = extractToolCalls(payload);
+  if (toolCalls.length) {
+    return { text, usage: payload.usage || null, toolCalls };
+  }
   if (!text) {
     const truncated = payload.incomplete_details?.reason === 'max_output_tokens';
     throw clientError('O serviço de IA devolveu uma resposta vazia.', {
@@ -120,4 +139,11 @@ async function retrieveModel(model) {
   return { ok: false, code };
 }
 
-module.exports = { createResponse, retrieveModel, extractOutputText, TIMEOUT_MS, TRUNCATED_NOTICE };
+module.exports = {
+  createResponse,
+  retrieveModel,
+  extractOutputText,
+  extractToolCalls,
+  TIMEOUT_MS,
+  TRUNCATED_NOTICE,
+};

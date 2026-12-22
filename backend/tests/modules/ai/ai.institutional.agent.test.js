@@ -47,6 +47,7 @@ describe('Institutional database agent', () => {
     else process.env.OPENAI_API_KEY = originalKey;
     if (originalModel === undefined) delete process.env.OPENAI_MODEL;
     else process.env.OPENAI_MODEL = originalModel;
+    delete process.env.AI_FREE_SQL;
     global.fetch = originalFetch;
     jest.restoreAllMocks();
   });
@@ -125,7 +126,26 @@ describe('Institutional database agent', () => {
     expect(() => agent.parsePlannedSql('não é JSON')).toThrow();
   });
 
-  test('uses two model calls, executes the read-only query and settles the budget', async () => {
+  test('com IA activa, por omissão não usa SQL livre: delega nas ferramentas', async () => {
+    process.env.OPENAI_ENABLED = 'true';
+    process.env.OPENAI_API_KEY = 'test-key';
+    delete process.env.AI_FREE_SQL;
+    aiService.reply.mockResolvedValue({ mode: 'openai', reply: 'ok' });
+    const user = { id: 1, role: 'admin' };
+
+    await agent.reply({ message: 'Quantos alunos da 10.ª classe temos?', userId: 1, user });
+
+    expect(aiDatabase.getDatabaseSchema).not.toHaveBeenCalled();
+    expect(aiDatabase.executeReadOnlySql).not.toHaveBeenCalled();
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(aiService.reply).toHaveBeenCalledWith(expect.objectContaining({
+      assistant: 'institutional',
+      user,
+    }));
+  });
+
+  test('AI_FREE_SQL=true: uses two model calls, executes the read-only query and settles the budget', async () => {
+    process.env.AI_FREE_SQL = 'true';
     process.env.OPENAI_ENABLED = 'true';
     process.env.OPENAI_API_KEY = 'test-key';
     process.env.OPENAI_MODEL = 'gpt-6-luna';

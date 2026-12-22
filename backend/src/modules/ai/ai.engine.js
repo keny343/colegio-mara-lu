@@ -97,7 +97,10 @@ function toUsage(raw) {
 function inputLength(instructions, input) {
   return String(instructions || '').length +
     (Array.isArray(input) ? input : []).reduce(
-      (total, item) => total + String(item?.content || '').length,
+      (total, item) => total +
+        String(item?.content || '').length +
+        String(item?.output || '').length +
+        String(item?.arguments || '').length,
       0
     );
 }
@@ -137,14 +140,18 @@ async function openSession({ assistant, userId = null, model, reservedCost }) {
     usage.totalTokens += parsed.totalTokens;
   };
 
-  async function call({ instructions, input, maxOutputTokens = getMaxOutputTokens() }) {
+  async function call({ instructions, input, maxOutputTokens = getMaxOutputTokens(), tools = null }) {
     if (closed) throw new Error('A sessão de IA já foi encerrada.');
     calls += 1;
     try {
-      const response = await aiClient.createResponse({ model, instructions, input, maxOutputTokens });
+      const response = await aiClient.createResponse({ model, instructions, input, maxOutputTokens, tools });
       addUsage(response.usage);
       if (!response.usage) unknownUsage = true;
-      return { text: response.text, usage: toUsage(response.usage) };
+      return {
+        text: response.text,
+        usage: toUsage(response.usage),
+        toolCalls: response.toolCalls || [],
+      };
     } catch (error) {
       if (error.usage) addUsage(error.usage);
       else if (error.billable !== false) unknownUsage = true;
@@ -250,6 +257,97 @@ async function respond({
   };
 }
 
+const MAX_TOOL_ROUNDS = 3;
+
+/**
+ * Conversa com ferramentas (function calling), sob uma única reserva.
+ *
+ * O modelo pode pedir até MAX_TOOL_ROUNDS rondas de ferramentas; cada pedido
+ * é executado por `execute(name, args)` (que verifica permissões) e o
+ * resultado volta ao modelo. Se esgotar as rondas, faz-se uma última chamada
+ * sem ferramentas para obrigar a uma resposta.
+ *
+ * Devolve { text, model, usage, costUsd, reservedUsd, toolsUsed }.
+ */
+async function respondWithTools({
+  assistant,
+  userId = null,
+  instructions,
+  input,
+  tools,
+  execute,
+  maxRounds = MAX_TOOL_ROUNDS,
+  maxOutputTokens = getMaxOutputTokens(),
+}) {
+  if (!Array.isArray(tools) || !tools.length) {
+    const plain = await respond({ assistant, userId, instructions, input, maxOutputTokens });
+    return { ...plain, toolsUsed: [] };
+  }
+
+  const model = resolveModel();
+  // Reserva para todas as rondas possíveis (cada uma reenvia a conversa).
+  const reservedCost = estimateCost({
+    inputChars: (inputLength(instructions, input) + JSON.stringify(tools).length + 6000) * (maxRounds + 1),
+    outputTokens: maxOutputTokens * (maxRounds + 1),
+    model,
+  });
+  const session = await openSession({ assistant, userId, model, reservedCost });
+  const conversation = [...input];
+  const toolsUsed = [];
+
+  try {
+    let response = null;
+    for (let round = 0; round <= maxRounds; round += 1) {
+      const lastRound = round === maxRounds;
+      try {
+        response = await session.call({
+          instructions,
+          input: conversation,
+          maxOutputTokens,
+          tools: lastRound ? null : tools,
+        });
+      } catch (error) {
+        // Se o fornecedor recusar o pedido com ferramentas (400, sem consumo),
+        // responde-se sem elas em vez de falhar a conversa.
+        if (round !== 0 || error.code !== 'OPENAI_HTTP_400') throw error;
+        console.warn('[AI] O fornecedor recusou o pedido com ferramentas; a responder sem elas.');
+        response = await session.call({ instructions, input: conversation, maxOutputTokens });
+        break;
+      }
+      if (!response.toolCalls.length) break;
+
+      for (const call of response.toolCalls) {
+        toolsUsed.push(call.name);
+        const result = await execute(call.name, call.arguments);
+        conversation.push(
+          { type: 'function_call', call_id: call.callId, name: call.name, arguments: call.arguments },
+          { type: 'function_call_output', call_id: call.callId, output: typeof result === 'string' ? result : JSON.stringify(result) }
+        );
+      }
+    }
+
+    if (!response || !response.text) {
+      const error = new Error('O serviço de IA devolveu uma resposta vazia.');
+      error.status = 502;
+      error.code = 'AI_TOOLS_NO_ANSWER';
+      throw error;
+    }
+
+    const settled = await session.finish();
+    return {
+      text: response.text,
+      model,
+      usage: settled.usage,
+      costUsd: settled.costUsd,
+      reservedUsd: reservedCost,
+      toolsUsed,
+    };
+  } catch (error) {
+    await session.fail(error);
+    throw error;
+  }
+}
+
 // Converte falhas técnicas numa mensagem segura para o utilizador.
 function toPublicError(cause) {
   const timedOut = cause?.name === 'TimeoutError' || cause?.name === 'AbortError';
@@ -319,6 +417,8 @@ module.exports = {
   inputLength,
   openSession,
   respond,
+  respondWithTools,
+  MAX_TOOL_ROUNDS,
   toPublicError,
   getStatus,
 };

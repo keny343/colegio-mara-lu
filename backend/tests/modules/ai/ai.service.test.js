@@ -406,4 +406,50 @@ describe('AI service — modo de demonstração e integração', () => {
     delete process.env.OPENAI_API_KEY;
     expect(aiService.isOpenAIEnabled()).toBe(false);
   });
+
+  describe('ferramentas sem IA (aluno)', () => {
+    const aiTools = require('../../../src/modules/ai/ai.tools');
+    const aluno = { id: 4, role: 'aluno' };
+
+    test('"as minhas notas e faltas" usa os dados do próprio aluno', async () => {
+      delete process.env.OPENAI_ENABLED;
+      const spy = jest.spyOn(aiTools, 'executeTool').mockResolvedValue({
+        matricula: { classe: 10 },
+        notas: [{ disciplina: 'Matemática', media: '14.5' }],
+        media_geral: 14.5,
+        faltas: { total: 3, justificadas: 1 },
+      });
+      const result = await aiService.reply({
+        assistant: 'general', message: 'Quais são as minhas notas e faltas?', user: aluno, userId: 4, userRole: 'aluno',
+      });
+      expect(spy).toHaveBeenCalledWith(aluno, 'general', 'minha_situacao_academica', {});
+      expect(result.reply).toContain('Matemática: 14,5');
+      expect(result.reply).toContain('**3** falta(s)');
+      expect(result.toolsUsed).toEqual(['minha_situacao_academica']);
+    });
+
+    test('perguntas que não são sobre o próprio aluno não consultam dados', async () => {
+      delete process.env.OPENAI_ENABLED;
+      const spy = jest.spyOn(aiTools, 'executeTool');
+      await aiService.reply({
+        assistant: 'general', message: 'Como é que os professores lançam as notas?', user: aluno, userId: 4, userRole: 'aluno',
+      });
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    test('com IA, as ferramentas oferecidas dependem do perfil e as instruções explicam o seu uso', async () => {
+      process.env.OPENAI_ENABLED = 'true';
+      process.env.OPENAI_API_KEY = 'test-key';
+      process.env.OPENAI_MODEL = 'gpt-6-luna';
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ output_text: 'Olá', usage: { input_tokens: 1, output_tokens: 1, total_tokens: 2 } }),
+      });
+      await aiService.reply({ assistant: 'general', message: 'Olá', user: aluno, userId: 4, userRole: 'aluno' });
+      const body = JSON.parse(global.fetch.mock.calls[0][1].body);
+      expect(body.tools.map((t) => t.name)).toEqual(expect.arrayContaining(['minha_situacao_academica', 'minhas_inscricoes']));
+      expect(body.tools.map((t) => t.name)).not.toContain('pauta_da_turma');
+      expect(body.instructions).toContain('FERRAMENTAS:');
+    });
+  });
 });

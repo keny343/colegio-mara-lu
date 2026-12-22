@@ -1,0 +1,563 @@
+/**
+ * Ferramentas dos assistentes (Fase 5) — só de leitura.
+ *
+ * Regras:
+ *  - Cada ferramenta declara os perfis e assistentes que a podem usar; a
+ *    verificação é feita aqui, no backend, com o utilizador autenticado.
+ *  - Sempre que possível, a ferramenta chama a MESMA função que a página do
+ *    sistema usa (controladores existentes), com o utilizador autenticado.
+ *    Assim aplica exactamente as mesmas permissões do ecrã.
+ *  - O resultado é reduzido aos campos necessários: nunca contactos,
+ *    documentos de identificação, palavras-passe ou dados de outros alunos.
+ *  - O modelo nunca escreve SQL. `consultar_registos` usa consultas fixas,
+ *    com filtros escolhidos de uma lista fechada e valores parametrizados.
+ */
+const db = require('../../config/database');
+const rules = require('../../utils/academicoRules');
+const institutionalKnowledge = require('./ai.institutional');
+
+const MAX_RESULT_CHARS = 6000;
+const LIST_LIMIT = 50;
+
+// ---------------------------------------------------------------------------
+// Adaptador: chama um controlador Express como se fosse um pedido do ecrã.
+// ---------------------------------------------------------------------------
+
+function callHandler(handler, { user, params = {}, query = {}, body = {} }) {
+  return new Promise((resolve, reject) => {
+    let statusCode = 200;
+    const res = {
+      status(code) { statusCode = code; return res; },
+      json(payload) { resolve({ status: statusCode, body: payload }); return res; },
+      send(payload) { resolve({ status: statusCode, body: payload }); return res; },
+      setHeader() { return res; },
+    };
+    Promise.resolve(handler({ user, params, query, body, headers: {} }, res)).catch(reject);
+  });
+}
+
+function denied(message) {
+  return { erro: 'sem_permissao', mensagem: message };
+}
+
+function fromHandler(result, project) {
+  if (result.status === 403) return denied(result.body?.message || 'Sem permissão.');
+  if (result.status === 404) return { erro: 'nao_encontrado', mensagem: result.body?.message || 'Não encontrado.' };
+  if (result.status >= 400) return { erro: 'indisponivel', mensagem: 'Não foi possível obter esta informação agora.' };
+  return project(result.body);
+}
+
+// Lazy: os controladores carregam módulos pesados; só quando a ferramenta corre.
+const controllers = {
+  portal: () => require('../../controllers/alunoPortalController'),
+  inscricoes: () => require('../../controllers/inscricoesController'),
+  academico: () => require('../../controllers/academicoController'),
+};
+
+// ---------------------------------------------------------------------------
+// Texto fixo das regras de avaliação (as mesmas de academicoRules)
+// ---------------------------------------------------------------------------
+
+const REGRAS_AVALIACAO = [
+  'Períodos: 3 trimestres, cada um com uma prova parcial e uma trimestral (1PP, 1PT, 2PP, 2PT, 3PP, 3PT).',
+  'Da 1.ª à 6.ª classe as notas vão de 0 a 10 e a disciplina é aprovada com pelo menos 5.',
+  'Da 7.ª à 13.ª classe as notas vão de 0 a 20 e a disciplina é aprovada com pelo menos 10.',
+  'Com Exame Nacional ou Defesa Final, a média final é 70% da média da escola e 30% da nota do exame/defesa; há 2.ª chamada se a média inicial ficar abaixo do mínimo.',
+  'Recurso: da 1.ª à 6.ª classe não há recurso; da 7.ª à 9.ª pode ir a recurso com até duas negativas, excepto se forem Língua Portuguesa e Matemática ao mesmo tempo; da 10.ª à 13.ª até três negativas, excepto se incluírem Língua Portuguesa e uma disciplina-chave do curso.',
+  'Um aluno sem todas as notas de um período fica "incompleto", não "reprovado".',
+  'Estas são as regras implementadas no sistema; casos concretos devem ser confirmados com a administração.',
+];
+
+// ---------------------------------------------------------------------------
+// consultar_registos: consultas fixas com filtros controlados
+// ---------------------------------------------------------------------------
+
+const ENTITIES = Object.freeze({
+  alunos: {
+    // Alunos com matrícula (permite filtrar por classe, curso, turma, ano).
+    from: `FROM matriculas m
+           JOIN alunos a ON a.id = m.aluno_id
+           JOIN turmas t ON t.id = m.turma_id
+           LEFT JOIN cursos c ON c.id = t.curso_id`,
+    count: 'COUNT(DISTINCT a.id)',
+    list: `DISTINCT a.nome AS aluno, t.serie_classe AS classe, t.nome AS turma, c.nome AS curso, m.ano_letivo, m.status AS estado_matricula`,
+    order: 'a.nome',
+    filters: {
+      classe: 't.serie_classe = ?',
+      curso: 'c.nome LIKE ?',
+      turma: 't.nome LIKE ?',
+      ano_letivo: 'm.ano_letivo = ?',
+      estado: 'm.status = ?',
+    },
+  },
+  matriculas: {
+    from: `FROM matriculas m
+           JOIN alunos a ON a.id = m.aluno_id
+           JOIN turmas t ON t.id = m.turma_id
+           LEFT JOIN cursos c ON c.id = t.curso_id`,
+    count: 'COUNT(*)',
+    list: `a.nome AS aluno, t.nome AS turma, t.serie_classe AS classe, c.nome AS curso, m.ano_letivo, m.status AS estado`,
+    order: 'm.ano_letivo DESC, a.nome',
+    filters: {
+      classe: 't.serie_classe = ?',
+      curso: 'c.nome LIKE ?',
+      turma: 't.nome LIKE ?',
+      ano_letivo: 'm.ano_letivo = ?',
+      estado: 'm.status = ?',
+    },
+  },
+  turmas: {
+    from: 'FROM turmas t LEFT JOIN cursos c ON c.id = t.curso_id',
+    base: 't.ativo = 1',
+    count: 'COUNT(*)',
+    list: 't.nome AS turma, t.serie_classe AS classe, c.nome AS curso, t.ano_letivo, t.turno',
+    order: 't.ano_letivo DESC, t.serie_classe, t.nome',
+    filters: {
+      classe: 't.serie_classe = ?',
+      curso: 'c.nome LIKE ?',
+      turma: 't.nome LIKE ?',
+      ano_letivo: 't.ano_letivo = ?',
+    },
+  },
+  professores: {
+    from: `FROM usuarios u
+           LEFT JOIN turma_professores tp ON tp.professor_id = u.id
+           LEFT JOIN turmas t ON t.id = tp.turma_id
+           LEFT JOIN disciplinas d ON d.id = tp.disciplina_id
+           LEFT JOIN cursos c ON c.id = t.curso_id`,
+    base: "u.role = 'professor' AND u.ativo = 1",
+    count: 'COUNT(DISTINCT u.id)',
+    list: `u.nome AS professor, GROUP_CONCAT(DISTINCT CONCAT(d.nome, ' (', t.nome, ')') ORDER BY d.nome SEPARATOR '; ') AS disciplinas_e_turmas`,
+    group: 'u.id, u.nome',
+    order: 'u.nome',
+    filters: {
+      classe: 't.serie_classe = ?',
+      curso: 'c.nome LIKE ?',
+      turma: 't.nome LIKE ?',
+      disciplina: 'd.nome LIKE ?',
+      ano_letivo: 't.ano_letivo = ?',
+    },
+  },
+  disciplinas: {
+    from: 'FROM disciplinas d LEFT JOIN cursos c ON c.id = d.curso_id',
+    base: 'd.ativo = 1',
+    count: 'COUNT(*)',
+    list: 'd.nome AS disciplina, c.nome AS curso, d.serie_min AS da_classe, d.serie_max AS ate_classe',
+    order: 'd.nome',
+    filters: {
+      classe: '? BETWEEN COALESCE(d.serie_min, 0) AND COALESCE(d.serie_max, 13)',
+      curso: 'c.nome LIKE ?',
+      disciplina: 'd.nome LIKE ?',
+    },
+  },
+  inscricoes: {
+    from: `FROM inscricoes i
+           JOIN alunos a ON a.id = i.aluno_id
+           JOIN series s ON s.id = i.serie_id`,
+    count: 'COUNT(*)',
+    list: 'a.nome AS aluno, s.nome AS classe_pretendida, i.ano_letivo, i.status AS estado, DATE(i.data_inscricao) AS data_inscricao',
+    order: 'i.data_inscricao DESC',
+    filters: {
+      curso: 's.curso LIKE ?',
+      ano_letivo: 'i.ano_letivo = ?',
+      estado: 'i.status = ?',
+    },
+  },
+});
+
+const LIKE_FILTERS = new Set(['curso', 'turma', 'disciplina']);
+const NUMBER_FILTERS = new Set(['classe', 'ano_letivo']);
+
+function buildQuery(entidade, operacao, filtros = {}) {
+  const spec = ENTITIES[entidade];
+  if (!spec) throw Object.assign(new Error(`Entidade não suportada: ${entidade}`), { toolInput: true });
+  const where = spec.base ? [spec.base] : [];
+  const params = [];
+  const applied = {};
+  for (const [name, raw] of Object.entries(filtros || {})) {
+    if (raw === undefined || raw === null || raw === '') continue;
+    const clause = spec.filters[name];
+    if (!clause) {
+      throw Object.assign(new Error(`O filtro "${name}" não se aplica a ${entidade}.`), { toolInput: true });
+    }
+    let value = raw;
+    if (NUMBER_FILTERS.has(name)) {
+      value = Number.parseInt(raw, 10);
+      if (!Number.isInteger(value)) throw Object.assign(new Error(`Valor inválido para ${name}.`), { toolInput: true });
+    } else {
+      value = String(raw).trim().slice(0, 80);
+      if (LIKE_FILTERS.has(name)) value = `%${value.replace(/[%_\\]/g, '')}%`;
+    }
+    where.push(clause);
+    params.push(value);
+    applied[name] = raw;
+  }
+  const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  if (operacao === 'contar') {
+    return { sql: `SELECT ${spec.count} AS total ${spec.from} ${whereSql}`, params, applied };
+  }
+  const groupSql = spec.group ? `GROUP BY ${spec.group}` : '';
+  return {
+    sql: `SELECT ${spec.list} ${spec.from} ${whereSql} ${groupSql} ORDER BY ${spec.order} LIMIT ${LIST_LIMIT}`,
+    params,
+    applied,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Catálogo
+// ---------------------------------------------------------------------------
+
+const ALL_ROLES = ['aluno', 'professor', 'coordenador', 'admin'];
+
+const isStaff = (user) => rules.podeAcederInformacaoGeral(user);
+const canSeeGrades = (user) => rules.podeAcederNotas(user);
+
+const TOOLS = [
+  {
+    name: 'minha_situacao_academica',
+    description: 'Matrícula, notas por disciplina e faltas do próprio aluno autenticado. Usa quando o aluno pergunta pelas suas notas, média, faltas ou turma.',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    assistants: ['general'],
+    allowed: (user) => user.role === 'aluno',
+    async run(user) {
+      const portal = controllers.portal();
+      const [matricula, notas, faltas] = await Promise.all([
+        callHandler(portal.minhaMatricula, { user }),
+        callHandler(portal.minhasNotas, { user }),
+        callHandler(portal.minhasFaltas, { user }),
+      ]);
+      const m = matricula.body?.matricula || null;
+      const faltasLista = Array.isArray(faltas.body) ? faltas.body : [];
+      return {
+        matricula: m ? {
+          ano_letivo: m.ano_letivo,
+          estado: m.status,
+          turma: m.turma_nome || null,
+          classe: m.serie_classe || null,
+          curso: m.curso_nome || null,
+        } : null,
+        notas: notas.body?.notas || [],
+        media_geral: notas.body?.media_geral ?? null,
+        escala: notas.body?.limites || null,
+        faltas: {
+          total: faltasLista.length,
+          justificadas: faltasLista.filter((f) => f.justificativa).length,
+          ultimas: faltasLista.slice(0, 10).map((f) => ({ data: f.data_falta, disciplina: f.disciplina, justificada: Boolean(f.justificativa) })),
+        },
+      };
+    },
+  },
+  {
+    name: 'minhas_inscricoes',
+    description: 'Inscrições submetidas pela conta autenticada (aluno ou encarregado) e o estado de cada uma.',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    assistants: ['general'],
+    allowed: (user) => user.role === 'aluno',
+    async run(user) {
+      const result = await callHandler(controllers.inscricoes().minhasInscricoes, { user });
+      return fromHandler(result, (rows) => ({
+        inscricoes: (Array.isArray(rows) ? rows : []).slice(0, 20).map((i) => ({
+          numero: i.id,
+          aluno: i.aluno_nome,
+          classe_pretendida: i.serie_nome,
+          ano_letivo: i.ano_letivo,
+          estado: i.status,
+          data: i.data_inscricao,
+          motivo_rejeicao: i.motivo_rejeicao || null,
+        })),
+      }));
+    },
+  },
+  {
+    name: 'estado_inscricao',
+    description: 'Estado de uma inscrição recebida pelo colégio, pelo número da inscrição ou pelo nome do aluno. Só para a equipa da escola.',
+    parameters: {
+      type: 'object',
+      properties: {
+        numero: { type: 'integer', description: 'Número (id) da inscrição, se for conhecido.' },
+        nome_aluno: { type: 'string', description: 'Nome ou parte do nome do aluno.' },
+      },
+      additionalProperties: false,
+    },
+    assistants: ['general', 'institutional'],
+    allowed: isStaff,
+    async run(user, args = {}) {
+      if (args.numero) {
+        const result = await callHandler(controllers.inscricoes().detalhesInscricao, {
+          user,
+          params: { id: String(args.numero) },
+        });
+        return fromHandler(result, (row) => ({
+          numero: row.id,
+          aluno: row.nome,
+          classe_pretendida: row.serie_nome,
+          ano_letivo: row.ano_letivo,
+          estado: row.status,
+          motivo_rejeicao: row.motivo_rejeicao || null,
+          documentos: (row.documentos || []).map((d) => ({ tipo: d.tipo, estado: d.status })),
+        }));
+      }
+      const nome = String(args.nome_aluno || '').trim();
+      if (nome.length < 3) {
+        return { erro: 'falta_informacao', mensagem: 'Indique o número da inscrição ou pelo menos 3 letras do nome do aluno.' };
+      }
+      const [rows] = await db.query(
+        `SELECT i.id, a.nome, s.nome AS serie_nome, s.nivel, s.curso, i.ano_letivo, i.status, i.motivo_rejeicao,
+                DATE(i.data_inscricao) AS data_inscricao
+           FROM inscricoes i
+           JOIN alunos a ON a.id = i.aluno_id
+           JOIN series s ON s.id = i.serie_id
+          WHERE a.nome LIKE ?
+          ORDER BY i.data_inscricao DESC
+          LIMIT 10`,
+        [`%${nome.replace(/[%_\\]/g, '')}%`]
+      );
+      const coordenador = user.role === 'coordenador' || (user.role === 'professor' && rules.temEscopoCoordenacao(user));
+      const visible = coordenador ? rows.filter((row) => rules.inscricaoNoAmbitoCoordenador(user, row)) : rows;
+      return {
+        inscricoes: visible.map((row) => ({
+          numero: row.id,
+          aluno: row.nome,
+          classe_pretendida: row.serie_nome,
+          ano_letivo: row.ano_letivo,
+          estado: row.status,
+          data: row.data_inscricao,
+          motivo_rejeicao: row.motivo_rejeicao || null,
+        })),
+      };
+    },
+  },
+  {
+    name: 'listar_turmas',
+    description: 'Turmas a que o utilizador tem acesso (para professores: as turmas e disciplinas que lecciona). Usa para descobrir o número (id) de uma turma antes de consultar notas ou pauta.',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    assistants: ['general', 'institutional'],
+    allowed: (user) => user.role === 'professor' || canSeeGrades(user) || isStaff(user),
+    async run(user) {
+      const academico = controllers.academico();
+      if (user.role === 'professor' && !rules.temEscopoCoordenacao(user)) {
+        const result = await callHandler(academico.minhasDisciplinas, { user });
+        return fromHandler(result, (rows) => ({
+          turmas: (Array.isArray(rows) ? rows : []).map((r) => ({
+            turma_id: r.turma_id,
+            turma: r.turma_nome,
+            classe: r.serie_classe,
+            curso: r.curso_nome,
+            ano_letivo: r.ano_letivo,
+            disciplina_id: r.disciplina_id,
+            disciplina: r.disciplina_nome,
+          })),
+        }));
+      }
+      const result = await callHandler(academico.listarTurmas, {
+        user,
+        query: canSeeGrades(user) ? { scope: 'notas' } : {},
+      });
+      return fromHandler(result, (rows) => ({
+        turmas: (Array.isArray(rows) ? rows : []).slice(0, 80).map((t) => ({
+          turma_id: t.id,
+          turma: t.nome,
+          classe: t.serie_classe,
+          curso: t.curso_nome,
+          ano_letivo: t.ano_letivo,
+          turno: t.turno,
+        })),
+      }));
+    },
+  },
+  {
+    name: 'notas_da_turma',
+    description: 'Notas de uma disciplina numa turma (as mesmas do ecrã de notas). Exige o número da turma e da disciplina; usa primeiro listar_turmas se não os souberes.',
+    parameters: {
+      type: 'object',
+      properties: {
+        turma_id: { type: 'integer' },
+        disciplina_id: { type: 'integer' },
+      },
+      required: ['turma_id', 'disciplina_id'],
+      additionalProperties: false,
+    },
+    assistants: ['general', 'institutional'],
+    allowed: canSeeGrades,
+    async run(user, args) {
+      const result = await callHandler(controllers.academico().notasDaTurma, {
+        user,
+        params: { turma_id: String(args.turma_id), disciplina_id: String(args.disciplina_id) },
+      });
+      return fromHandler(result, (body) => ({
+        turma: body.turma,
+        escala: body.limites,
+        alunos: (body.alunos || []).map((a) => ({
+          aluno: a.aluno_nome,
+          notas_por_periodo: a.periodos || {},
+          situacao: a.situacao ?? 'incompleto',
+          detalhe: a.avaliacao?.status || null,
+          media: a.avaliacao?.media ?? a.avaliacao?.media_final ?? null,
+        })),
+      }));
+    },
+  },
+  {
+    name: 'pauta_da_turma',
+    description: 'Pauta final de uma turma: resultado de cada aluno (aprovado, recurso, reprovado ou incompleto) e disciplinas negativas ou em falta.',
+    parameters: {
+      type: 'object',
+      properties: { turma_id: { type: 'integer' } },
+      required: ['turma_id'],
+      additionalProperties: false,
+    },
+    assistants: ['general', 'institutional'],
+    allowed: canSeeGrades,
+    async run(user, args) {
+      const result = await callHandler(controllers.academico().pautaFinalTurma, {
+        user,
+        params: { turma_id: String(args.turma_id) },
+      });
+      return fromHandler(result, (body) => ({
+        turma: body.turma,
+        alunos: (body.alunos || []).map((a) => ({
+          aluno: a.aluno_nome,
+          resultado: a.resultado,
+          negativas: (a.negativas || []).map((n) => n.nome),
+          disciplinas_incompletas: (a.disciplinas_incompletas || []).map((d) => d.nome),
+          motivo: a.motivo || null,
+        })),
+      }));
+    },
+  },
+  {
+    name: 'catalogo_academico',
+    description: 'Cursos, disciplinas activas (com as classes) e configuração de Exame Nacional / Defesa Final por classe e curso.',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    assistants: ['general', 'institutional'],
+    allowed: () => true,
+    async run() {
+      return { catalogo: await institutionalKnowledge.getInstitutionalContext() };
+    },
+  },
+  {
+    name: 'regras_avaliacao',
+    description: 'Regras de avaliação implementadas no sistema: escalas, aprovação, médias, exame/defesa, 2.ª chamada e recurso.',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    assistants: ['general', 'institutional'],
+    allowed: () => true,
+    async run() {
+      return { regras: REGRAS_AVALIACAO };
+    },
+  },
+  {
+    name: 'consultar_registos',
+    description: 'Conta ou lista registos do colégio com filtros simples (sem SQL). Entidades: alunos (matriculados), matriculas, turmas, professores, disciplinas, inscricoes. Listas até 50 linhas, só com dados académicos básicos.',
+    parameters: {
+      type: 'object',
+      properties: {
+        entidade: { type: 'string', enum: Object.keys(ENTITIES) },
+        operacao: { type: 'string', enum: ['contar', 'listar'] },
+        filtros: {
+          type: 'object',
+          description: 'Opcional. Só os filtros que fazem sentido para a entidade.',
+          properties: {
+            classe: { type: 'integer', description: 'Classe, de 1 a 13.' },
+            curso: { type: 'string' },
+            turma: { type: 'string' },
+            disciplina: { type: 'string' },
+            ano_letivo: { type: 'integer' },
+            estado: { type: 'string', description: 'Ex.: ativa, pendente, aprovada, rejeitada.' },
+          },
+          additionalProperties: false,
+        },
+      },
+      required: ['entidade', 'operacao'],
+      additionalProperties: false,
+    },
+    assistants: ['institutional'],
+    allowed: (user) => user.role === 'admin',
+    async run(user, args = {}) {
+      const operacao = args.operacao === 'listar' ? 'listar' : 'contar';
+      const { sql, params, applied } = buildQuery(args.entidade, operacao, args.filtros);
+      const [rows] = await db.query(sql, params);
+      if (operacao === 'contar') {
+        return { entidade: args.entidade, filtros: applied, total: Number(rows[0]?.total) || 0 };
+      }
+      return {
+        entidade: args.entidade,
+        filtros: applied,
+        linhas: rows,
+        mostradas: rows.length,
+        limite: LIST_LIMIT,
+      };
+    },
+  },
+];
+
+const TOOLS_BY_NAME = new Map(TOOLS.map((tool) => [tool.name, tool]));
+
+/** Ferramentas que este utilizador pode usar neste assistente. */
+function toolsFor(user, assistant) {
+  if (!user) return [];
+  return TOOLS.filter((tool) => tool.assistants.includes(assistant) && tool.allowed(user));
+}
+
+/** Definições no formato da Responses API. */
+function definitionsFor(user, assistant) {
+  return toolsFor(user, assistant).map((tool) => ({
+    type: 'function',
+    name: tool.name,
+    description: tool.description,
+    parameters: tool.parameters,
+  }));
+}
+
+function truncate(result) {
+  const text = JSON.stringify(result);
+  if (text.length <= MAX_RESULT_CHARS) return text;
+  return JSON.stringify({
+    aviso: 'Resultado demasiado grande; foi cortado. Pede um filtro mais específico.',
+    parcial: text.slice(0, MAX_RESULT_CHARS - 200),
+  });
+}
+
+/**
+ * Executa uma ferramenta pedida pelo modelo. Volta a verificar permissões
+ * (o modelo pode pedir uma ferramenta que não lhe foi oferecida) e nunca
+ * lança: devolve sempre um objecto que o modelo consegue explicar.
+ */
+async function executeTool(user, assistant, name, rawArgs) {
+  const tool = TOOLS_BY_NAME.get(name);
+  if (!tool || !tool.assistants.includes(assistant)) {
+    return { erro: 'ferramenta_desconhecida', mensagem: `A ferramenta ${name} não está disponível.` };
+  }
+  if (!user || !tool.allowed(user)) {
+    return denied('Esta informação não está disponível para o seu perfil.');
+  }
+  let args = rawArgs;
+  if (typeof rawArgs === 'string') {
+    try {
+      args = rawArgs.trim() ? JSON.parse(rawArgs) : {};
+    } catch (_) {
+      return { erro: 'argumentos_invalidos', mensagem: 'Os parâmetros não vieram num formato válido.' };
+    }
+  }
+  try {
+    return await tool.run(user, args || {});
+  } catch (error) {
+    if (error.toolInput) return { erro: 'argumentos_invalidos', mensagem: error.message };
+    console.error(`[AI tools] ${name} falhou:`, error.code || error.message);
+    return { erro: 'indisponivel', mensagem: 'Não foi possível obter esta informação agora.' };
+  }
+}
+
+module.exports = {
+  TOOLS,
+  REGRAS_AVALIACAO,
+  ENTITIES,
+  LIST_LIMIT,
+  MAX_RESULT_CHARS,
+  callHandler,
+  buildQuery,
+  toolsFor,
+  definitionsFor,
+  executeTool,
+  truncate,
+};
