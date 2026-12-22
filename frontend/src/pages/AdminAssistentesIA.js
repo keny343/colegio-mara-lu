@@ -10,6 +10,8 @@ import {
 } from 'recharts';
 import api from '../services/api';
 import MarkdownText from '../components/MarkdownText';
+import useVoiceChat from '../hooks/useVoiceChat';
+import VoiceControls from '../components/VoiceControls';
 import AssistantMemoryPanel from '../components/AssistantMemoryPanel';
 import './AdminAssistentesIA.css';
 
@@ -539,6 +541,7 @@ export default function AdminAssistentesIA() {
   const [memoryVersion, setMemoryVersion] = useState(0);
   const messagesEndRef = useRef(null);
   const textareaRef = useRef(null);
+  const sendMessageRef = useRef(() => {});
 
   const assistant = ASSISTANTS.find((item) => item.id === activeAssistant) || ASSISTANTS[0];
   const conversation = conversations[activeAssistant] || [];
@@ -629,9 +632,15 @@ export default function AdminAssistentesIA() {
     }
   };
 
-  const sendMessage = async (event) => {
-    event?.preventDefault();
-    const cleanMessage = message.trim();
+  const voice = useVoiceChat({
+    disabled: sending,
+    onInterim: (text) => setMessage(text.slice(0, 4000)),
+    onFinal: (text) => sendMessageRef.current(null, text),
+  });
+
+  const sendMessage = async (event, spoken) => {
+    if (event && event.preventDefault) event.preventDefault();
+    const cleanMessage = (typeof spoken === 'string' ? spoken : message).trim();
     if (!cleanMessage || sending) return;
 
     setError('');
@@ -679,6 +688,7 @@ export default function AdminAssistentesIA() {
           visuals: data.visuals || null,
         },
       ]);
+      voice.onAssistantReply(data.reply);
       if (data.mode === 'memory') setMemoryVersion((value) => value + 1);
       refreshBudget();
       refreshHistory(activeAssistant);
@@ -708,6 +718,7 @@ export default function AdminAssistentesIA() {
     }
   };
 
+  sendMessageRef.current = sendMessage;
   const handleComposerKeyDown = (event) => {
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
@@ -885,6 +896,7 @@ export default function AdminAssistentesIA() {
 
           {error && <div className="ai-error" role="alert"><AlertCircle size={15} />{error}</div>}
 
+          <VoiceControls voice={voice} disabled={sending} />
           <form className="ai-composer" onSubmit={sendMessage}>
             <textarea
               ref={textareaRef}

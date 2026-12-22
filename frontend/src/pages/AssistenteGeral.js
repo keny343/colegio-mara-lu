@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Bot, Plus, Send, Trash2, MessageSquare, AlertCircle, Loader2 } from 'lucide-react';
 import api from '../services/api';
+import useVoiceChat from '../hooks/useVoiceChat';
+import VoiceControls from '../components/VoiceControls';
 import MarkdownText from '../components/MarkdownText';
 import AssistantMemoryPanel from '../components/AssistantMemoryPanel';
 import './AssistenteGeral.css';
@@ -20,6 +22,7 @@ export default function AssistenteGeral() {
   const [memoryVersion, setMemoryVersion] = useState(0);
   const endRef = useRef(null);
   const inputRef = useRef(null);
+  const sendMessageRef = useRef(() => {});
 
   const refreshHistory = useCallback(async () => {
     try {
@@ -79,9 +82,15 @@ export default function AssistenteGeral() {
     }
   };
 
-  const sendMessage = async (event) => {
-    if (event) event.preventDefault();
-    const clean = message.trim();
+  const voice = useVoiceChat({
+    disabled: loading,
+    onInterim: (text) => setMessage(text.slice(0, 4000)),
+    onFinal: (text) => sendMessageRef.current(null, text),
+  });
+
+  const sendMessage = async (event, spoken) => {
+    if (event && event.preventDefault) event.preventDefault();
+    const clean = (typeof spoken === 'string' ? spoken : message).trim();
     if (!clean || loading) return;
 
     setMessage('');
@@ -109,6 +118,7 @@ export default function AssistenteGeral() {
         content: data.reply,
         mode: data.mode || null,
       }));
+      voice.onAssistantReply(data.reply);
       if (data.mode === 'memory') setMemoryVersion((value) => value + 1);
       await refreshHistory();
     } catch (requestError) {
@@ -121,6 +131,8 @@ export default function AssistenteGeral() {
       inputRef.current?.focus();
     }
   };
+
+  sendMessageRef.current = sendMessage;
 
   return (
     <main className="general-ai-page">
@@ -179,6 +191,7 @@ export default function AssistenteGeral() {
 
             {error && <div className="general-ai-error" role="alert"><AlertCircle size={16} /> {error}</div>}
 
+            <VoiceControls voice={voice} disabled={loading} />
             <form className="general-ai-composer" onSubmit={sendMessage}>
               <textarea
                 ref={inputRef}
