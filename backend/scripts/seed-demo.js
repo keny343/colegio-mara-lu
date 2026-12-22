@@ -87,7 +87,10 @@ async function main() {
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
-    ssl: process.env.DB_HOST && process.env.DB_HOST.includes('aivencloud')
+    charset: 'utf8mb4',
+    // Mesma regra de src/config/database.js: DB_SSL=true activa TLS (Aiven, TiDB).
+    ssl: process.env.DB_SSL === 'true' ||
+      (process.env.DB_HOST && process.env.DB_HOST.includes('aivencloud'))
       ? { rejectUnauthorized: false }
       : undefined,
   });
