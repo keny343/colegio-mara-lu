@@ -287,6 +287,45 @@ function isRulesQuestion(message) {
   return true;
 }
 
+function formatFaltas(result, focusLimit) {
+  const ds = result.disciplinas || [];
+  if (!ds.length) return 'Não tem faltas registadas. Continue assim!';
+  const total = ds.reduce((t, d) => t + d.total, 0);
+  const just = ds.reduce((t, d) => t + d.justificadas, 0);
+  const lines = [`Tem **${total}** falta(s) registada(s), das quais ${just} justificada(s).`];
+  lines.push('', 'Por disciplina (injustificadas / limite por trimestre):');
+  for (const d of ds) {
+    const marca = d.situacao === 'atingiu o limite' ? ' — **atingiu o limite**' : d.situacao === 'perto do limite' ? ' — perto do limite' : '';
+    lines.push(`- ${d.disciplina}: ${d.injustificadas} / ${d.limite_por_trimestre}${marca}`);
+  }
+  const limite = ds.filter((d) => d.situacao === 'atingiu o limite');
+  if (limite.length) {
+    lines.push('', `**Atenção:** em ${joinList(limite.map((d) => d.disciplina))} as faltas injustificadas já chegam ao limite que o regulamento indica para um trimestre, o que pode levar à retenção. Se tem justificação, entregue-a em «Faltas» e fale com o director de turma.`);
+  } else if (focusLimit) {
+    lines.push('', 'Neste momento não chega ao limite em nenhuma disciplina.');
+  }
+  lines.push('', '_O limite conta faltas injustificadas por trimestre (3, 4 ou 5, conforme as aulas por semana — Decreto Executivo n.º 106/26, art. 23.º). Como o sistema não guarda as datas dos trimestres, comparo o total do ano; confirme com a secretaria._');
+  return lines.join('\n');
+}
+
+function formatEducandos(lista) {
+  const lines = [lista.length === 1 ? '**O seu educando:**' : `**Os seus ${lista.length} educandos:**`];
+  for (const e of lista) {
+    if (!e.turma) {
+      lines.push(`\n**${e.aluno}** — ainda sem matrícula activa.`);
+      continue;
+    }
+    lines.push(`\n**${e.aluno}** — ${e.turma} · média geral ${formatGrade(e.media_geral)} (escala de 0 a ${e.escala_maxima})`);
+    lines.push(e.negativas.length
+      ? `- Negativas neste momento: ${e.negativas.map((n) => `${n.disciplina} (${formatGrade(n.media)})`).join(', ')}`
+      : '- Sem negativas neste momento.');
+    lines.push(`- Faltas: ${e.faltas_total} (${e.faltas_injustificadas} injustificadas)` +
+      (e.faltas_no_limite.length ? ` — **no limite em ${joinList(e.faltas_no_limite)}**` : ''));
+  }
+  lines.push('\nO ano lectivo ainda não terminou. Para o detalhe, abra «Meus Alunos».');
+  return lines.join('\n');
+}
+
 function formatByDiscipline(turmas, ambito) {
   const total = new Map();
   for (const t of turmas) {
@@ -435,7 +474,24 @@ async function routeWithoutAI(assistant, actor, message) {
     (aboutSelf || /\b(qual|quais|mostra|diz|cita|ver)\b/.test(text));
   const asksTeachers = /\b(professor|professora|professores|disciplinas)\b/.test(text) &&
     (aboutSelf || /\b(quem|quais|qual)\b/.test(text)) && !/\b(lancam|lanca|como)\b/.test(text);
-  if (!asksGrades && !asksAbsences && !asksEnrolment && !asksSchedule && !asksTeachers) return null;
+  const asksChildren = /\b(meus? filhos?|minhas? filhas?|meus? educandos?|minhas? educandas?|os meus alunos|alunos associados|meus alunos)\b/.test(text);
+  const asksAbsenceLimit = /\bfaltas?\b/.test(text) &&
+    /\b(a mais|demais|limite|retid|reprovar|chumbar|perder o ano|muitas)\b/.test(text);
+
+  if (asksChildren) {
+    const result = await aiTools.executeTool(actor, 'general', 'meus_educandos', {});
+    const lista = result.educandos || [];
+    if (!lista.length) return { reply: 'Não encontrei alunos associados a esta conta. Pode associá-los em «Meus Alunos».', toolsUsed: ['meus_educandos'] };
+    return { reply: formatEducandos(lista), toolsUsed: ['meus_educandos'] };
+  }
+
+  if ((asksAbsenceLimit || asksAbsences) && !asksGrades) {
+    const result = await aiTools.executeTool(actor, 'general', 'minhas_faltas', {});
+    if (result.erro) return { reply: 'Não consegui consultar as faltas neste momento. Tente mais tarde.', toolsUsed: ['minhas_faltas'] };
+    return { reply: formatFaltas(result, asksAbsenceLimit), toolsUsed: ['minhas_faltas'] };
+  }
+
+  if (!asksGrades && !asksEnrolment && !asksSchedule && !asksTeachers) return null;
   const evaluative = EVALUATIVE.test(text);
 
   // "Isso é bom?" sobre o horário não tem resposta nos dados: fica para a IA.
@@ -521,7 +577,7 @@ async function routeWithoutAI(assistant, actor, message) {
   }
   if (asksAbsences) {
     const f = result.faltas || { total: 0, justificadas: 0 };
-    lines.push(`${asksGrades ? '\n' : ''}Tem **${f.total}** falta(s) registada(s), das quais ${f.justificadas} justificada(s).`);
+    lines.push(`\nTem **${f.total}** falta(s) registada(s), das quais ${f.justificadas} justificada(s). Pergunte «tenho faltas a mais?» para ver o limite por disciplina.`);
   }
   lines.push('\nPode ver o detalhe no seu Portal.');
   return { reply: lines.join('\n'), toolsUsed: ['minha_situacao_academica'] };

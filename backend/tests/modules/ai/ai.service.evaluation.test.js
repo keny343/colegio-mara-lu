@@ -61,3 +61,35 @@ describe('Avaliação do aproveitamento do aluno (sem IA)', () => {
     expect(await aiService.routeWithoutAI('general', aluno, 'qual e o meu horario isso e bom')).toBeNull();
   });
 });
+
+describe('Faltas e educandos (sem IA)', () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  test('limite do regulamento conforme as aulas por semana', () => {
+    expect([1, 2, 3, 0].map(aiTools.limiteFaltas)).toEqual([3, 4, 5, 3]);
+  });
+
+  test('«tenho faltas a mais?» mostra injustificadas / limite e avisa quando atinge', async () => {
+    delete process.env.OPENAI_ENABLED;
+    jest.spyOn(aiTools, 'executeTool').mockResolvedValue({ disciplinas: [
+      { disciplina: 'Física', total: 5, justificadas: 1, injustificadas: 4, limite_por_trimestre: 4, situacao: 'atingiu o limite' },
+      { disciplina: 'Inglês', total: 1, justificadas: 1, injustificadas: 0, limite_por_trimestre: 3, situacao: 'dentro do limite' },
+    ] });
+    const r = await aiService.reply({ assistant: 'general', message: 'tenho faltas a mais?', history: [], userRole: 'aluno', user: aluno });
+    expect(r.reply).toContain('- Física: 4 / 4 — **atingiu o limite**');
+    expect(r.reply).toContain('**Atenção:** em Física');
+    expect(aiTools.executeTool).toHaveBeenCalledWith(aluno, 'general', 'minhas_faltas', {});
+  });
+
+  test('o encarregado vê os seus educandos', async () => {
+    delete process.env.OPENAI_ENABLED;
+    jest.spyOn(aiTools, 'executeTool').mockResolvedValue({ educandos: [
+      { aluno: 'Ana', turma: '5.ª A', escala_maxima: 10, media_geral: 6.3, negativas: [], faltas_total: 2, faltas_injustificadas: 1, faltas_no_limite: [] },
+      { aluno: 'Beto', turma: null },
+    ] });
+    const r = await aiService.reply({ assistant: 'general', message: 'como estão os meus filhos?', history: [], userRole: 'aluno', user: aluno });
+    expect(r.reply).toContain('**Os seus 2 educandos:**');
+    expect(r.reply).toContain('**Ana** — 5.ª A · média geral 6,3 (escala de 0 a 10)');
+    expect(r.reply).toContain('**Beto** — ainda sem matrícula activa.');
+  });
+});

@@ -285,6 +285,28 @@ const TOOLS = [
     },
   },
   {
+    name: 'minhas_faltas',
+    description: 'Faltas do próprio aluno por disciplina (total, justificadas, injustificadas) e o limite de faltas injustificadas por trimestre do regulamento, conforme as aulas por semana. Usa quando o aluno pergunta se tem faltas a mais.',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    assistants: ['general'],
+    allowed: (user) => user.role === 'aluno',
+    async run(user) {
+      const [alunos] = await db.query('SELECT id FROM alunos WHERE usuario_id = ? ORDER BY id LIMIT 1', [user.id]);
+      if (!alunos.length) return { disciplinas: [], mensagem: 'Sem ficha de aluno.' };
+      return faltasDoAluno(alunos[0].id);
+    },
+  },
+  {
+    name: 'meus_educandos',
+    description: 'Para o encarregado: os alunos associados a esta conta, com turma, média geral, disciplinas com negativa e faltas. Só os alunos desta conta.',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    assistants: ['general'],
+    allowed: (user) => user.role === 'aluno',
+    async run(user) {
+      return { educandos: await educandosDaConta(user.id) };
+    },
+  },
+  {
     name: 'minhas_inscricoes',
     description: 'Inscrições submetidas pela conta autenticada (aluno ou encarregado) e o estado de cada uma.',
     parameters: { type: 'object', properties: {}, additionalProperties: false },
@@ -703,6 +725,112 @@ async function alunosEmRisco(user, turmaId = null) {
   };
 }
 
+// ---------------------------------------------------------------------------
+// Faltas e educandos (só os alunos ligados à conta autenticada)
+// ---------------------------------------------------------------------------
+
+// Regulamento (DE 106/26, art. 23.º): faltas injustificadas por trimestre que
+// levam à retenção, conforme os tempos semanais da disciplina.
+function limiteFaltas(aulasPorSemana) {
+  if (aulasPorSemana <= 1) return 3;
+  if (aulasPorSemana === 2) return 4;
+  return 5;
+}
+
+async function matriculaActiva(alunoId) {
+  const [rows] = await db.query(
+    `SELECT m.id, m.turma_id, t.nome AS turma, t.serie_classe AS classe
+     FROM matriculas m JOIN turmas t ON t.id = m.turma_id
+     WHERE m.aluno_id = ? AND m.status = 'ativa'
+     ORDER BY m.ano_letivo DESC LIMIT 1`,
+    [alunoId]
+  );
+  return rows[0] || null;
+}
+
+async function faltasDoAluno(alunoId) {
+  const m = await matriculaActiva(alunoId);
+  if (!m) return { disciplinas: [], mensagem: 'Sem matrícula activa.' };
+  const [faltas] = await db.query(
+    `SELECT d.nome AS disciplina, COUNT(*) AS total,
+            SUM(CASE WHEN f.justificativa IS NOT NULL AND f.justificativa <> '' THEN 1 ELSE 0 END) AS justificadas
+     FROM faltas f JOIN disciplinas d ON d.id = f.disciplina_id
+     WHERE f.matricula_id = ?
+     GROUP BY d.id, d.nome`,
+    [m.id]
+  );
+  const [aulas] = await db.query(
+    `SELECT d.nome AS disciplina, COUNT(*) AS aulas
+     FROM horarios h JOIN disciplinas d ON d.id = h.disciplina_id
+     WHERE h.turma_id = ? GROUP BY d.id, d.nome`,
+    [m.turma_id]
+  );
+  const porSemana = new Map(aulas.map((a) => [a.disciplina, Number(a.aulas) || 0]));
+  const disciplinas = faltas.map((f) => {
+    const total = Number(f.total) || 0;
+    const justificadas = Number(f.justificadas) || 0;
+    const injustificadas = total - justificadas;
+    const semana = porSemana.get(f.disciplina) || 0;
+    const limite = limiteFaltas(semana);
+    return {
+      disciplina: f.disciplina,
+      total,
+      justificadas,
+      injustificadas,
+      aulas_por_semana: semana || null,
+      limite_por_trimestre: limite,
+      situacao: injustificadas >= limite ? 'atingiu o limite' : injustificadas >= limite - 1 ? 'perto do limite' : 'dentro do limite',
+    };
+  }).sort((a, b) => b.injustificadas - a.injustificadas);
+  return {
+    turma: m.turma,
+    disciplinas,
+    nota: 'O limite do regulamento conta faltas injustificadas por trimestre; o sistema não guarda as datas dos trimestres, por isso compara o total do ano com esse limite.',
+  };
+}
+
+async function educandosDaConta(usuarioId) {
+  const [alunos] = await db.query('SELECT id, nome FROM alunos WHERE usuario_id = ? ORDER BY nome LIMIT 10', [usuarioId]);
+  const lista = [];
+  for (const a of alunos) {
+    const m = await matriculaActiva(a.id);
+    if (!m) {
+      lista.push({ aluno: a.nome, turma: null, situacao: 'sem matrícula activa' });
+      continue;
+    }
+    const [notas] = await db.query(
+      `SELECT d.nome AS disciplina, n.periodo, n.nota
+       FROM notas n JOIN disciplinas d ON d.id = n.disciplina_id
+       WHERE n.matricula_id = ?`,
+      [m.id]
+    );
+    const porDisc = new Map();
+    for (const n of notas) {
+      if (!porDisc.has(n.disciplina)) porDisc.set(n.disciplina, {});
+      porDisc.get(n.disciplina)[rules.normalizarPeriodoKey(n.periodo)] = n.nota;
+    }
+    const { max } = rules.limitesNota(m.classe);
+    const medias = [...porDisc.entries()]
+      .map(([disciplina, periodos]) => ({ disciplina, media: rules.mediaPeriodos(periodos) }))
+      .filter((d) => d.media !== null)
+      .map((d) => ({ ...d, media: Number(d.media) }));
+    const negativas = medias.filter((d) => d.media < max / 2).sort((x, y) => x.media - y.media);
+    const faltas = await faltasDoAluno(a.id);
+    lista.push({
+      aluno: a.nome,
+      turma: m.turma,
+      classe: m.classe,
+      escala_maxima: max,
+      media_geral: medias.length ? Math.round((medias.reduce((t, d) => t + d.media, 0) / medias.length) * 10) / 10 : null,
+      negativas,
+      faltas_total: faltas.disciplinas.reduce((t, d) => t + d.total, 0),
+      faltas_injustificadas: faltas.disciplinas.reduce((t, d) => t + d.injustificadas, 0),
+      faltas_no_limite: faltas.disciplinas.filter((d) => d.situacao === 'atingiu o limite').map((d) => d.disciplina),
+    });
+  }
+  return lista;
+}
+
 function definitionsFor(user, assistant) {
   return toolsFor(user, assistant).map((tool) => ({
     type: 'function',
@@ -753,6 +881,9 @@ async function executeTool(user, assistant, name, rawArgs) {
 
 module.exports = {
   TOOLS,
+  faltasDoAluno,
+  educandosDaConta,
+  limiteFaltas,
   alunosEmRisco,
   REGRAS_AVALIACAO,
   ENTITIES,
