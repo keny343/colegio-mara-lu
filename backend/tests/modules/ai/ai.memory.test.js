@@ -145,7 +145,8 @@ describe('Memória — isolamento e persistência', () => {
       assistant: 'general',
       message: 'Lembra-te que gosto de tabelas',
     });
-    expect(result.reply).toMatch(/migração/);
+    expect(result.reply).toMatch(/Ainda não consigo guardar notas/);
+    expect(result.reply).not.toMatch(/migração|tabela/);
   });
 
   test('lista as perguntas anteriores da conversa', async () => {

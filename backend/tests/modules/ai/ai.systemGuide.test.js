@@ -92,4 +92,35 @@ describe('Guia operacional do Assistente Geral', () => {
   test('agradecimentos recebem resposta curta', () => {
     expect(systemGuide.buildGeneralMockReply('aluno', 'Obrigado')).toMatch(/^De nada\./);
   });
+
+  describe('linguagem simples', () => {
+    const TECHNICAL = /\b(401|403|429|consola|console|F12|cache|servidor|backend|back-end|API|SQL|OpenAI|DB_ANALYTICS)\b/i;
+
+    test.each([
+      ['admin', 'Não consigo guardar, dá erro 403'],
+      ['professor', 'O sistema está bloqueado'],
+      ['aluno', 'Como navego no menu?'],
+      ['admin', 'Explica-me o sistema'],
+    ])('a resposta ao perfil %s para "%s" não usa termos técnicos', (role, message) => {
+      expect(systemGuide.buildGeneralMockReply(role, message)).not.toMatch(TECHNICAL);
+    });
+
+    test('mostra o nome do menu junto do endereço', () => {
+      expect(systemGuide.buildGeneralMockReply('professor', 'Onde lanço as notas?'))
+        .toContain('«Lançar notas» (/professor/notas)');
+    });
+
+    test('o guia enviado ao modelo já não ensina códigos de erro', () => {
+      expect(systemGuide.buildGeneralSystemGuide('admin')).not.toMatch(/\b(401|403|429|OPENAI_|DB_ANALYTICS)/);
+    });
+
+    test('as instruções do Geral e do Institucional exigem linguagem simples', () => {
+      const aiService = require('../../../src/modules/ai/ai.service');
+      for (const assistant of ['general', 'institutional']) {
+        const text = aiService.buildFullInstructions(assistant, { userRole: 'admin' });
+        expect(text).toContain('LINGUAGEM SIMPLES');
+        expect(text).toContain('Nunca uses termos técnicos');
+      }
+    });
+  });
 });

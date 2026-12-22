@@ -12,10 +12,66 @@ const ROLE_LABELS = Object.freeze({
   admin: 'administrador',
 });
 
+// Nome que o utilizador vê no menu para cada página. As respostas devem
+// referir o menu, não o endereço técnico.
+const PAGE_LABELS = Object.freeze({
+  '/inscricao': 'Fazer inscrição',
+  '/assistente': 'Assistente IA',
+  '/portal': 'Início do Portal',
+  '/portal/faltas': 'Faltas',
+  '/portal/calendario': 'Calendário',
+  '/portal/mensagens': 'Mensagens',
+  '/portal/materiais': 'Materiais',
+  '/portal/plano-curricular': 'Plano',
+  '/portal/documentos': 'Documentos',
+  '/portal/perfil': 'Perfil',
+  '/portal/alunos': 'Meus Alunos',
+  '/portal/inscricoes': 'Inscrições',
+  '/portal/notificacoes': 'Notificações',
+  '/admin': 'Dashboard',
+  '/admin/inscricoes': 'Inscrições',
+  '/admin/series': 'Classes / Cursos',
+  '/admin/assistentes-ia': 'Assistentes IA',
+  '/admin/usuarios': 'Usuários',
+  '/admin/academico': 'Académico',
+  '/admin/plano-curricular': 'Plano curricular',
+  '/admin/notas': 'Notas',
+  '/admin/mensagens': 'Mensagens',
+  '/admin/perfil': 'Perfil',
+  '/professor': 'Dashboard',
+  '/professor/notas': 'Lançar notas',
+  '/professor/intervencoes': 'Tarefas de intervenção',
+  '/professor/materiais': 'Materiais',
+  '/professor/plano-curricular': 'Plano curricular',
+  '/professor/justificacoes': 'Justificações',
+  '/professor/faltas': 'Registar Faltas',
+  '/professor/mensagens': 'Mensagens',
+  '/professor/perfil': 'Perfil',
+});
+
+const ROUTE_PATTERN = new RegExp(
+  `(^|[^(\\w/])(${Object.keys(PAGE_LABELS)
+    .sort((a, b) => b.length - a.length)
+    .map((route) => route.replace(/[/-]/g, (c) => `\\${c}`))
+    .join('|')})(?![\\w/-])`,
+  'g'
+);
+
+/** "abra /admin/notas" → "abra «Notas» (/admin/notas)". */
+function humanizeRoutes(text) {
+  return String(text || '').replace(ROUTE_PATTERN, (match, before, route) =>
+    `${before}«${PAGE_LABELS[route]}» (${route})`
+  );
+}
+
+const MENU_GUIDE = 'Nomes dos menus que o utilizador vê (usa sempre o nome do menu; o endereço só entre parênteses, se ajudar): ' +
+  Object.entries(PAGE_LABELS).map(([route, label]) => `${route} = «${label}»`).join('; ') + '.';
+
 const COMMON_GUIDE = [
   'O Colégio Mara e Lu usa um portal web com autenticação por email e palavra-passe.',
   'Após o login, o utilizador é encaminhado para o Portal do aluno ou para a área administrativa/staff, consoante o perfil.',
-  'Mensagens de erro comuns: 401 (sessão expirada — volte a autenticar-se); 403 (sem permissão para aquele módulo); 429 (demasiados pedidos — aguarde alguns minutos).',
+  'Problemas comuns, explicados de forma simples: se a sessão terminou, basta sair e entrar de novo; se uma página diz que não tem acesso, essa função não pertence ao seu perfil; se aparece um aviso de "demasiados pedidos", deve esperar alguns minutos e tentar de novo. Se o problema continuar, contactar a secretaria ou a administração, dizendo a página e a hora.',
+  MENU_GUIDE,
   'Nunca peça nem partilhe palavras-passe, tokens ou chaves API.',
   'Para questões administrativas concretas (propinas, prazos oficiais, casos individuais), oriente o utilizador a contactar a administração.',
 ].join(' ');
@@ -54,7 +110,6 @@ const ROLE_GUIDES = Object.freeze({
     'Plano curricular: /admin/plano-curricular. Perfil e alteração das próprias credenciais: /admin/perfil.',
     'Mensagens: /admin/mensagens. Laboratório de dados e Assistentes IA: /admin/assistentes-ia ou módulos próprios apresentados na área administrativa.',
     'Assistente Geral: /assistente. Assistentes Institucional e BI: /admin/assistentes-ia.',
-    'Pode orientar sobre activação de OpenAI (OPENAI_ENABLED + OPENAI_API_KEY no backend) e ligação analítica DB_ANALYTICS_* sem revelar segredos.',
   ].join(' '),
 });
 
@@ -86,6 +141,10 @@ function buildGeneralSystemGuide(userRole) {
 }
 
 function buildGeneralMockReply(userRole, message) {
+  return humanizeRoutes(buildGeneralMockReplyText(userRole, message));
+}
+
+function buildGeneralMockReplyText(userRole, message) {
   const role = ROLE_GUIDES[userRole] ? userRole : 'aluno';
   const normalized = normalizeIntentText(message);
 
@@ -134,7 +193,7 @@ function buildGeneralMockReply(userRole, message) {
 
   if (/\b(?:onde acompanho|como acompanho|acompanhar o estado|acompanhar a inscricao)\b/.test(normalized) && /\binscri/.test(normalized)) {
     if (role === 'aluno') {
-      return 'Para acompanhar o estado da sua inscrição, abra /portal/inscricoes (Minhas Inscrições). Consulte o estado apresentado no respectivo pedido. Se precisar de esclarecimentos sobre a análise, contacte a secretaria.';
+      return 'Para acompanhar o estado da sua inscrição, abra /portal/inscricoes. Consulte o estado apresentado no respectivo pedido. Se precisar de esclarecimentos sobre a análise, contacte a secretaria.';
     }
     if (role === 'admin' || role === 'coordenador') {
       return 'Para acompanhar as inscrições recebidas pelo colégio, abra /admin/inscricoes. Consulte a lista de pedidos e o estado actualizado de cada processo; quando necessário, abra o registo para analisar os dados e documentos. Após a aprovação, a matrícula é tratada em /admin/academico.';
@@ -190,21 +249,22 @@ function buildGeneralMockReply(userRole, message) {
   }
 
   if (/\b(?:naveg|como usar|onde fica|modulo|menu)\b/.test(normalized)) {
-    return `Estou em modo de demonstração. ${ROLE_GUIDES[role]} Quando a API da OpenAI estiver activada, poderei interpretar perguntas mais abertas com maior flexibilidade.`;
+    return `${ROLE_GUIDES[role]} Diga-me o que pretende fazer e indico-lhe o caminho.`;
   }
 
   if (/\berro\b|\b403\b|\b401\b|\b429\b|nao consigo|bloquead/.test(normalized)) {
     return [
-      'Estou em modo de demonstração.',
-      '401: sessão expirada — volte a autenticar-se.',
-      '403: o seu perfil não tem permissão para esse módulo; confirme se a operação pertence ao seu perfil.',
-      '429: limite temporário de pedidos — aguarde alguns minutos e tente novamente.',
-      'Se o problema continuar, contacte a administração com a hora e a página onde ocorreu.',
-    ].join(' ');
+      'Vamos tentar resolver com passos simples:',
+      '1. Actualize a página e tente de novo.',
+      '2. Se continuar, saia da sua conta e volte a entrar.',
+      '3. Se aparecer um aviso de que não tem acesso, essa função não está disponível para o seu perfil.',
+      '4. Se aparecer um aviso de demasiados pedidos, espere alguns minutos.',
+      'Se o problema continuar, contacte a secretaria ou a administração e diga em que página estava e a que horas aconteceu.',
+    ].join('\n');
   }
 
   return [
-    'Sou o Assistente Geral do Colégio Mara e Lu, em modo de demonstração (OpenAI não activada).',
+    'Sou o Assistente Geral do Colégio Mara e Lu.',
     `O seu perfil actual é "${role}". ${ROLE_GUIDES[role]}`,
     'Posso orientar sobre tarefas e módulos existentes. Não invento dados académicos nem procedimentos que não estejam confirmados.',
   ].join(' ');
@@ -213,6 +273,8 @@ function buildGeneralMockReply(userRole, message) {
 module.exports = {
   COMMON_GUIDE,
   ROLE_GUIDES,
+  PAGE_LABELS,
+  humanizeRoutes,
   buildGeneralSystemGuide,
   buildGeneralMockReply,
 };

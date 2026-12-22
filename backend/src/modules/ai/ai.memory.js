@@ -337,7 +337,7 @@ async function handleCommand({ userId, assistant, message, previousQuestions = [
     }
   } catch (error) {
     if (isMissingStructure(error)) {
-      return reply('A memória entre sessões ainda não está activa nesta base de dados. A administração precisa de executar a migração dos assistentes.');
+      return reply('Ainda não consigo guardar notas para as próximas conversas. Tente mais tarde; se continuar, avise a equipa técnica.');
     }
     throw error;
   }

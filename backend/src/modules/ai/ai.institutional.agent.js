@@ -45,6 +45,29 @@ function buildSchemaText(schema) {
   ].join('\n\n').slice(0, 30000);
 }
 
+// Nomes simples para as contagens (sem falar de tabelas).
+const COUNT_LABELS = Object.freeze({
+  alunos: ['aluno registado', 'alunos registados'],
+  usuarios: ['utilizador', 'utilizadores'],
+  cursos: ['curso', 'cursos'],
+  turmas: ['turma', 'turmas'],
+  disciplinas: ['disciplina', 'disciplinas'],
+  matriculas: ['matrícula', 'matrículas'],
+  inscricoes: ['inscrição', 'inscrições'],
+  notas: ['nota lançada', 'notas lançadas'],
+  faltas: ['falta registada', 'faltas registadas'],
+  documentos: ['documento', 'documentos'],
+  notificacoes: ['notificação', 'notificações'],
+});
+const ROLE_COUNT_LABELS = Object.freeze({ professor: ['professor', 'professores'] });
+
+function describeCount({ table, role, total }) {
+  const labels = (role && ROLE_COUNT_LABELS[role]) || COUNT_LABELS[table] || ['registo', 'registos'];
+  const label = Number(total) === 1 ? labels[0] : labels[1];
+  const verb = Number(total) === 1 ? 'Existe' : 'Existem';
+  return `${verb} ${total} ${label} no sistema. O total inclui todos os registos, activos ou não.`;
+}
+
 async function answerWithDatabase(message, history, userId = null, context = null) {
   const model = aiEngine.resolveModel();
 
@@ -113,7 +136,9 @@ async function answerWithDatabase(message, history, userId = null, context = nul
         'Se os resultados estiverem vazios, informa que não foram encontrados registos para os critérios consultados.',
         'Distingue total de registos de registos activos quando a consulta não filtrar o estado.',
         'Não reveles palavras-passe, hashes, tokens, segredos ou credenciais.',
-        'Explica de forma concisa como interpretaste o resultado e apresenta totais/listagens quando forem úteis.',
+        'Apresenta o resultado de forma simples e directa, com totais ou listas quando forem úteis.',
+        'Fala para pessoas sem conhecimentos de informática: nunca menciones SQL, consultas, tabelas, colunas, base de dados ou nomes técnicos de campos. Diz, por exemplo, "há 120 alunos registados" em vez de "a tabela alunos tem 120 registos".',
+        'Sê conciso (cerca de 150 palavras) e escreve em português de Angola correcto.',
         context && aiMemory.buildContextBlock(context)
           ? `\n\nMEMÓRIA DA CONVERSA E DO UTILIZADOR:\n${aiMemory.buildContextBlock(context)}`
           : '',
@@ -182,27 +207,24 @@ async function reply({ message, history, userRole = 'admin', userId = null, cont
       const schema = await aiDatabase.getDatabaseSchema();
       const count = await aiDatabase.countTableFromQuestion(countQuestion, schema);
       if (count) {
-        const subject = count.role
-          ? `Existem ${count.total} utilizador(es) com o perfil ${count.role} (tabela ${count.table})`
-          : `A tabela ${count.table} contém ${count.total} registo(s)`;
         return {
           assistant: aiService.ASSISTANTS.institutional,
           mode: 'mock',
-          reply: `${subject} na base de dados actual. Esta contagem inclui todos os registos, independentemente do estado.`,
+          reply: describeCount(count),
           query: { database: 'defaultdb', rowsReturned: 1 },
         };
       }
       return {
         assistant: aiService.ASSISTANTS.institutional,
         mode: 'mock',
-        reply: 'Consegui consultar o esquema da base de dados, mas não identifiquei com segurança a tabela correspondente à sua pergunta. Active a ligação à IA para interpretar perguntas mais complexas.',
+        reply: 'Não percebi ao certo o que pretende contar. Pode reformular, por exemplo: "Quantos alunos temos?" ou "Quantos professores temos?"',
       };
     } catch (error) {
       if (error.code === 'ANALYTICS_DB_NOT_CONFIGURED') {
         return {
           assistant: aiService.ASSISTANTS.institutional,
           mode: 'mock',
-          reply: 'A ligação MySQL de leitura ainda não está configurada. Para consultar os dados reais, é necessário configurar as credenciais DB_ANALYTICS_* do utilizador colegio_bi no Render.',
+          reply: 'Neste momento não consigo consultar os dados do colégio. Tente mais tarde; se continuar, avise a equipa técnica.',
         };
       }
       throw error;
@@ -230,6 +252,7 @@ module.exports = {
   isOpenAIEnabled,
   extractOutputText: aiClient.extractOutputText,
   parsePlannedSql,
+  describeCount,
   buildSchemaText,
   answerWithDatabase,
   reply,

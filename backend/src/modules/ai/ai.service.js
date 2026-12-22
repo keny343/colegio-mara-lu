@@ -41,6 +41,17 @@ const RESPONSE_STYLE = [
   '- Nunca inventes menus, separadores, botões, permissões, rotas, valores ou mensagens de erro. Só cita rotas e opções que aparecem nas instruções ou no contexto desta chamada; se não souberes onde fica algo, diz que não tens essa informação.',
 ].join('\n');
 
+// Os Assistentes Geral e Institucional falam com alunos, encarregados,
+// professores e secretaria — não com técnicos de informática.
+const PLAIN_LANGUAGE = [
+  'LINGUAGEM SIMPLES (obrigatório):',
+  '- Fala como um funcionário prestável da secretaria, para pessoas sem conhecimentos de informática.',
+  '- Nunca uses termos técnicos: códigos de erro (401, 403, 429…), consola, F12, ferramentas de programador, cache, cookies, servidor, back-end, API, base de dados, tabela, SQL, registo de sistema, token, pedido HTTP, rede, navegador "modo anónimo".',
+  '- Refere-te às páginas pelo nome do menu que a pessoa vê (por exemplo «Notas» ou «Inscrições»), não por endereços técnicos.',
+  '- Se o problema parecer técnico, sugere no máximo estes passos simples: actualizar a página, sair e voltar a entrar, tentar mais tarde ou noutro dispositivo. Depois, orienta a pessoa a contactar a secretaria ou a administração, dizendo em que página estava e a que horas aconteceu.',
+  '- Não peças à pessoa que investigue o problema técnico por si.',
+].join('\n');
+
 function buildInstructions(assistant, options = {}) {
   if (assistant === 'general') {
     return [
@@ -55,6 +66,8 @@ function buildInstructions(assistant, options = {}) {
       'Para diagnosticar problemas, baseia-te no que o guia descreve sobre o módulo e no perfil do utilizador; não atribuas o problema a permissões ou configurações que o guia não menciona.',
       '',
       RESPONSE_STYLE,
+      '',
+      PLAIN_LANGUAGE,
       '',
       'GUIA OPERACIONAL DO SISTEMA:',
       systemGuide.buildGeneralSystemGuide(options.userRole),
@@ -72,7 +85,7 @@ function buildInstructions(assistant, options = {}) {
       'Se uma secção do catálogo ou configuração estiver indisponível, declara essa limitação e não preenchas a lacuna por suposição.',
       'Não afirmes que consultaste documentos que não foram fornecidos. Não reveles dados pessoais, notas individuais, matrículas, credenciais ou segredos.',
       'Quando a informação não estiver confirmada no contexto, orienta o utilizador a validar junto da administração.',
-      `\n\n${RESPONSE_STYLE}`,
+      `\n\n${RESPONSE_STYLE}\n\n${PLAIN_LANGUAGE}`,
     ].join(' ');
   }
 
@@ -186,7 +199,7 @@ function buildMockReply(assistant, message, institutionalContext = '', userRole 
 
     return [
       'Sou o Assistente Institucional do Colégio Mara e Lu.',
-      'Estou em modo de demonstração porque a ligação à OpenAI ainda não está activada.',
+      'Neste momento respondo apenas a perguntas frequentes; as respostas mais completas ainda não estão activas.',
       'Consigo explicar os períodos e as regras de avaliação já implementadas no sistema.',
       'O catálogo actualizado de cursos, disciplinas e configurações pode ser consultado directamente no sistema, mesmo em modo de demonstração.',
       'Não vou inventar calendários, propinas, prazos, contactos ou procedimentos que não estejam confirmados.',
@@ -293,6 +306,7 @@ module.exports = {
   buildInstructions,
   buildFullInstructions,
   RESPONSE_STYLE,
+  PLAIN_LANGUAGE,
   isOpenAIEnabled,
   extractOutputText: aiClient.extractOutputText,
   reply,

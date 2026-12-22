@@ -62,7 +62,8 @@ describe('Institutional database agent', () => {
     const result = await agent.reply({ message: 'Quantos alunos temos?' });
 
     expect(result.mode).toBe('mock');
-    expect(result.reply).toContain('3003');
+    expect(result.reply).toContain('Existem 3003 alunos registados no sistema');
+    expect(result.reply).not.toMatch(/tabela/);
     expect(aiDatabase.getDatabaseSchema).toHaveBeenCalledTimes(1);
     expect(aiDatabase.countTableFromQuestion).toHaveBeenCalledTimes(1);
     expect(global.fetch).not.toHaveBeenCalled();
@@ -81,7 +82,7 @@ describe('Institutional database agent', () => {
       history: [{ role: 'user', content: 'Quantos alunos temos?' }],
     });
 
-    expect(result.reply).toContain('8 utilizador(es) com o perfil professor');
+    expect(result.reply).toContain('Existem 8 professores no sistema');
     // O seguimento nomeia a sua própria entidade: não se junta "alunos",
     // o que tornaria a contagem ambígua e sem resposta.
     expect(aiDatabase.countTableFromQuestion).toHaveBeenCalledWith(
@@ -99,7 +100,8 @@ describe('Institutional database agent', () => {
     const result = await agent.reply({ message: 'Quantos alunos temos?' });
 
     expect(result.mode).toBe('mock');
-    expect(result.reply).toContain('DB_ANALYTICS_*');
+    expect(result.reply).toContain('não consigo consultar os dados do colégio');
+    expect(result.reply).not.toMatch(/DB_ANALYTICS|colegio_bi|Render|MySQL/);
   });
 
   test('uses existing institutional demo replies for questions outside simple count patterns', async () => {
