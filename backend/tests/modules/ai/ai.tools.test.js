@@ -25,6 +25,7 @@ describe('Ferramentas — quem pode usar o quê', () => {
 
   test('professor: as suas turmas, notas e pauta; nada de contagens globais', () => {
     expect(names(professor, 'general')).toEqual([
+      'alunos_em_risco',
       'catalogo_academico',
       'listar_turmas',
       'notas_da_turma',

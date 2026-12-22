@@ -286,6 +286,37 @@ function isRulesQuestion(message) {
   return true;
 }
 
+function formatRisk(turmas, ambito, onlyMissing) {
+  const lines = [onlyMissing
+    ? `**Provas por lançar** (${ambito}):`
+    : `**Alunos com negativas neste momento** (${ambito}; o ano ainda não terminou):`];
+  let algum = false;
+  for (const t of turmas) {
+    if (onlyMissing) {
+      if (!t.provas_por_lancar.length) continue;
+      algum = true;
+      lines.push(`\n**${t.turma}:** ${t.provas_por_lancar.map((p) => `${p.disciplina} — ${p.alunos} aluno(s)`).join('; ')}`);
+      continue;
+    }
+    const cabecalho = `\n**${t.turma}** — ${t.alunos_com_negativas} de ${t.alunos_total} aluno(s) com negativas` +
+      (t.alunos_perto_do_minimo ? `, ${t.alunos_perto_do_minimo} perto do mínimo` : '') + ` (mínimo ${formatGrade(t.minimo)}):`;
+    if (!t.alunos_com_negativas) {
+      lines.push(`\n**${t.turma}** — nenhum aluno com negativas` + (t.alunos_perto_do_minimo ? ` (${t.alunos_perto_do_minimo} perto do mínimo).` : '.'));
+      continue;
+    }
+    algum = true;
+    lines.push(cabecalho);
+    for (const a of t.lista) {
+      lines.push(`- ${a.aluno}: ${a.negativas.map((n) => `${n.disciplina} (${formatGrade(n.media)})`).join(', ')}`);
+    }
+    if (t.alunos_com_negativas > t.lista.length) lines.push(`- … e mais ${t.alunos_com_negativas - t.lista.length}.`);
+    if (t.provas_por_lancar.length) lines.push(`- Provas por lançar: ${t.provas_por_lancar.length} disciplina(s)/trimestre.`);
+  }
+  if (onlyMissing && !algum) lines.push('\nNão há provas por lançar nos trimestres já iniciados.');
+  if (!onlyMissing && algum) lines.push('\nSugestão: combine apoio com os alunos com mais negativas e informe os encarregados.');
+  return lines.join('\n');
+}
+
 async function routeWithoutAI(assistant, actor, message) {
   if (assistant !== 'general' && assistant !== 'institutional') return null;
   const text = aiAutonomy.normalizeText(message);
@@ -324,6 +355,21 @@ async function routeWithoutAI(assistant, actor, message) {
       reply: `Professores de ${disciplina}:\n` + linhas.map((l) => `- **${l.professor}** — ${l.disciplinas_e_turmas}`).join('\n'),
       toolsUsed: ['consultar_registos'],
     };
+  }
+
+  // Professor, coordenação e direcção: alunos em risco / provas por lançar.
+  if (actor.role !== 'aluno') {
+    const asksRisk = /\b(alunos?|estudantes?|quem)\b/.test(text) &&
+      /\b(em risco|com negativas?|negativas|com dificuldades?|a reprovar|vao reprovar|abaixo do minimo|precisam de apoio|mais fracos)\b/.test(text);
+    const asksMissing = /\b(notas?|provas?|avaliacoes)\b.*\b(por lancar|em falta|falta lancar|faltam|pendentes?)\b|\bfalta lancar\b/.test(text);
+    if (asksRisk || asksMissing) {
+      const result = await aiTools.executeTool(actor, assistant, 'alunos_em_risco', {});
+      if (result.erro === 'sem_permissao' || result.erro === 'ferramenta_desconhecida') return null;
+      if (result.erro) return { reply: 'Não consegui consultar as turmas neste momento. Tente novamente daqui a pouco.', toolsUsed: ['alunos_em_risco'] };
+      const turmas = result.turmas || [];
+      if (!turmas.length) return { reply: result.mensagem || 'Não encontrei turmas atribuídas a si.', toolsUsed: ['alunos_em_risco'] };
+      return { reply: formatRisk(turmas, result.ambito, asksMissing && !asksRisk), toolsUsed: ['alunos_em_risco'] };
+    }
   }
 
   if (actor.role !== 'aluno' || assistant !== 'general') return null;

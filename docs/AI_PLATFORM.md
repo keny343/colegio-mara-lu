@@ -13,7 +13,7 @@ o que falta.
 | 3 | Memória e contexto | Implementada; falta migração em produção e teste com OpenAI |
 | 4 | RAG e conhecimento | Base local de regras do sistema + legislação oficial (MED); ferramenta `pesquisar_regulamentos` |
 | 5 | Ferramentas e autonomia | Ferramentas de leitura implementadas; SQL livre desligado; falta validação na Groq |
-| 6 | Assistente Geral | Por iniciar |
+| 6 | Assistente Geral | Em curso: avaliação do aluno («estou bem?»), alunos em risco e provas por lançar para professor/coordenação/direcção, guia por perfil |
 | 7 | Assistente Institucional | Por iniciar |
 | 8 | Assistente BI | Em curso: explicações de seguimento, linguagem simples, aviso de poucos dados, conversa livre com a ferramenta `calcular_indicador`; exportação Excel/PDF de cada resposta |
 | 9 | Integração | Por iniciar |

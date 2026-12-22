@@ -403,6 +403,20 @@ const TOOLS = [
     },
   },
   {
+    name: 'alunos_em_risco',
+    description: 'Alunos com médias negativas ou perto do mínimo e provas por lançar, nas turmas a que o utilizador tem acesso (professor: só as suas disciplinas). Opcional: turma_id para uma só turma.',
+    parameters: {
+      type: 'object',
+      properties: { turma_id: { type: 'integer' } },
+      additionalProperties: false,
+    },
+    assistants: ['general', 'institutional'],
+    allowed: (user) => canSeeGrades(user) || user.role === 'professor',
+    async run(user, args) {
+      return alunosEmRisco(user, args && args.turma_id ? Number(args.turma_id) : null);
+    },
+  },
+  {
     name: 'notas_da_turma',
     description: 'Notas de uma disciplina numa turma (as mesmas do ecrã de notas). Exige o número da turma e da disciplina; usa primeiro listar_turmas se não os souberes.',
     parameters: {
@@ -557,6 +571,113 @@ function toolsFor(user, assistant) {
 }
 
 /** Definições no formato da Responses API. */
+// ---------------------------------------------------------------------------
+// alunos_em_risco: as turmas visíveis vêm de listar_turmas (mesmas permissões
+// do ecrã); as médias usam as regras de academicoRules.
+// ---------------------------------------------------------------------------
+
+const MAX_TURMAS_RISCO = 20;
+const MAX_ALUNOS_POR_TURMA = 12;
+
+async function alunosEmRisco(user, turmaId = null) {
+  const listar = TOOLS_BY_NAME.get('listar_turmas');
+  const visiveis = await listar.run(user, {});
+  if (visiveis.erro) return visiveis;
+  let entradas = visiveis.turmas || [];
+  if (turmaId) entradas = entradas.filter((t) => Number(t.turma_id) === turmaId);
+  if (!entradas.length) {
+    return turmaId
+      ? denied('Não tem acesso a esta turma.')
+      : { turmas: [], mensagem: 'Não há turmas atribuídas a este utilizador.' };
+  }
+
+  // Professor: só os pares turma+disciplina que lecciona.
+  const pares = entradas.filter((t) => t.disciplina_id);
+  const turmaIds = [...new Set(entradas.map((t) => Number(t.turma_id)))].slice(0, MAX_TURMAS_RISCO);
+  const params = [turmaIds];
+  let filtroDisciplina = '';
+  if (pares.length) {
+    filtroDisciplina = `AND (${pares.map(() => '(m.turma_id = ? AND tp.disciplina_id = ?)').join(' OR ')})`;
+    pares.forEach((p) => params.push(Number(p.turma_id), Number(p.disciplina_id)));
+  }
+
+  const [rows] = await db.query(
+    `SELECT t.id AS turma_id, t.nome AS turma, t.serie_classe AS classe,
+            m.id AS matricula_id, a.nome AS aluno,
+            d.id AS disciplina_id, d.nome AS disciplina,
+            n.periodo, n.nota
+     FROM turmas t
+     JOIN matriculas m ON m.turma_id = t.id AND m.status = 'ativa'
+     JOIN alunos a ON a.id = m.aluno_id
+     JOIN turma_professores tp ON tp.turma_id = t.id
+     JOIN disciplinas d ON d.id = tp.disciplina_id
+     LEFT JOIN notas n ON n.matricula_id = m.id AND n.disciplina_id = d.id
+     WHERE t.id IN (?) ${filtroDisciplina}
+     ORDER BY t.serie_classe, t.nome, a.nome, d.nome`,
+    params
+  );
+
+  const turmas = new Map();
+  for (const r of rows) {
+    if (!turmas.has(r.turma_id)) {
+      turmas.set(r.turma_id, { turma_id: r.turma_id, turma: r.turma, classe: r.classe, alunos: new Map(), porLancar: new Map() });
+    }
+    const t = turmas.get(r.turma_id);
+    const key = `${r.matricula_id}`;
+    if (!t.alunos.has(key)) t.alunos.set(key, { aluno: r.aluno, disciplinas: new Map() });
+    const al = t.alunos.get(key);
+    if (!al.disciplinas.has(r.disciplina)) al.disciplinas.set(r.disciplina, {});
+    if (r.periodo) al.disciplinas.get(r.disciplina)[rules.normalizarPeriodoKey(r.periodo)] = r.nota;
+  }
+
+  const resultado = [];
+  for (const t of turmas.values()) {
+    const { max } = rules.limitesNota(t.classe);
+    const minimo = max / 2;
+    const margem = max * 0.1;
+    const negativos = [];
+    let atencao = 0;
+    for (const al of t.alunos.values()) {
+      const negs = [];
+      let perto = false;
+      for (const [disciplina, periodos] of al.disciplinas) {
+        for (const tri of [1, 2, 3]) {
+          const pp = periodos[`${tri}PP`] !== undefined;
+          const pt = periodos[`${tri}PT`] !== undefined;
+          if (pp !== pt) {
+            const k = `${disciplina} (${tri}.º trimestre)`;
+            t.porLancar.set(k, (t.porLancar.get(k) || 0) + 1);
+          }
+        }
+        const media = rules.mediaPeriodos(periodos);
+        if (media === null) continue;
+        const v = Number(media);
+        if (v < minimo) negs.push({ disciplina, media: v });
+        else if (v < minimo + margem) perto = true;
+      }
+      if (negs.length) negativos.push({ aluno: al.aluno, negativas: negs.sort((a, b) => a.media - b.media) });
+      else if (perto) atencao += 1;
+    }
+    negativos.sort((a, b) => b.negativas.length - a.negativas.length);
+    resultado.push({
+      turma: t.turma,
+      classe: t.classe,
+      escala_maxima: max,
+      minimo,
+      alunos_total: t.alunos.size,
+      alunos_com_negativas: negativos.length,
+      alunos_perto_do_minimo: atencao,
+      lista: negativos.slice(0, MAX_ALUNOS_POR_TURMA),
+      provas_por_lancar: [...t.porLancar.entries()].map(([disciplina, alunos]) => ({ disciplina, alunos })).slice(0, 10),
+    });
+  }
+  return {
+    ambito: pares.length ? 'as suas disciplinas' : 'as turmas a que tem acesso',
+    nota: 'Médias com as notas lançadas até agora; o ano lectivo ainda não terminou.',
+    turmas: resultado,
+  };
+}
+
 function definitionsFor(user, assistant) {
   return toolsFor(user, assistant).map((tool) => ({
     type: 'function',
@@ -607,6 +728,7 @@ async function executeTool(user, assistant, name, rawArgs) {
 
 module.exports = {
   TOOLS,
+  alunosEmRisco,
   REGRAS_AVALIACAO,
   ENTITIES,
   LIST_LIMIT,

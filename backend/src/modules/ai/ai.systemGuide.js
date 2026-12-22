@@ -77,15 +77,15 @@ const PAGE_DETAILS = [
   '- «Faltas» (aluno): lista das faltas registadas; é aqui que se pede a justificação de uma falta.',
 ].join('\n');
 
-const COMMON_GUIDE = [
+const COMMON_GUIDE_BASE = [
   'O Colégio Mara e Lu usa um portal web com autenticação por email e palavra-passe.',
-  'Após o login, o utilizador é encaminhado para o Portal do aluno ou para a área administrativa/staff, consoante o perfil.',
   'Problemas comuns, explicados de forma simples: se a sessão terminou, basta sair e entrar de novo; se uma página diz que não tem acesso, essa função não pertence ao seu perfil; se aparece um aviso de "demasiados pedidos", deve esperar alguns minutos e tentar de novo. Se o problema continuar, contactar a secretaria ou a administração, dizendo a página e a hora.',
-  MENU_GUIDE,
-  PAGE_DETAILS,
+].join(' ');
+const COMMON_GUIDE_TAIL = [
   'Nunca peça nem partilhe palavras-passe, tokens ou chaves API.',
   'Para questões administrativas concretas (propinas, prazos oficiais, casos individuais), oriente o utilizador a contactar a administração.',
-].join(' ');
+];
+const COMMON_GUIDE = [COMMON_GUIDE_BASE, MENU_GUIDE, PAGE_DETAILS, ...COMMON_GUIDE_TAIL].join(' ');
 
 const ROLE_GUIDES = Object.freeze({
   aluno: [
@@ -141,10 +141,30 @@ function normalizeIntentText(value) {
     .trim();
 }
 
+// Só os menus e detalhes do perfil autenticado: instruções mais curtas
+// (menos tokens no plano gratuito) e sem revelar menus de outros perfis.
+const ROLE_ROUTES = Object.freeze({
+  aluno: (route) => route === '/inscricao' || route === '/assistente' || route.startsWith('/portal'),
+  professor: (route) => route === '/inscricao' || route === '/assistente' || route.startsWith('/professor'),
+  coordenador: (route) => route === '/inscricao' || route === '/assistente' ||
+    (route.startsWith('/admin') && !['/admin/series', '/admin/usuarios', '/admin/assistentes-ia'].includes(route)),
+  admin: (route) => route === '/inscricao' || route === '/assistente' || route.startsWith('/admin'),
+});
+
+function commonGuideFor(role) {
+  const allowed = ROLE_ROUTES[role] || ROLE_ROUTES.aluno;
+  const menus = 'Menus deste perfil (usa o nome do menu; o endereço só entre parênteses, se ajudar): ' +
+    Object.entries(PAGE_LABELS).filter(([route]) => allowed(route)).map(([route, label]) => `${route} = «${label}»`).join('; ') + '.';
+  const details = PAGE_DETAILS.split('\n').filter((line, index) =>
+    index === 0 || line.includes('(todos os perfis)') || line.includes(`(${role})`)
+  ).join('\n');
+  return [COMMON_GUIDE_BASE, menus, details, ...COMMON_GUIDE_TAIL].join(' ');
+}
+
 function buildGeneralSystemGuide(userRole) {
   const role = ROLE_GUIDES[userRole] ? userRole : 'aluno';
   return [
-    COMMON_GUIDE,
+    commonGuideFor(role),
     ROLE_GUIDES[role],
     OUT_OF_SCOPE,
     `Adapte sempre a resposta ao perfil "${role}". Não descreva operações administrativas a quem não é administrador.`,
@@ -283,6 +303,7 @@ function buildGeneralMockReplyText(userRole, message) {
 
 module.exports = {
   COMMON_GUIDE,
+  commonGuideFor,
   PAGE_DETAILS,
   ROLE_GUIDES,
   PAGE_LABELS,
