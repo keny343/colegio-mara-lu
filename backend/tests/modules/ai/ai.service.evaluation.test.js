@@ -81,6 +81,15 @@ describe('Faltas e educandos (sem IA)', () => {
     expect(aiTools.executeTool).toHaveBeenCalledWith(aluno, 'general', 'minhas_faltas', {});
   });
 
+  test('«quantas faltas ainda posso dar?» também mostra o limite', async () => {
+    delete process.env.OPENAI_ENABLED;
+    jest.spyOn(aiTools, 'executeTool').mockResolvedValue({ disciplinas: [
+      { disciplina: 'Inglês', total: 1, justificadas: 0, injustificadas: 1, limite_por_trimestre: 3, situacao: 'dentro do limite' },
+    ] });
+    const r = await aiService.reply({ assistant: 'general', message: 'Quantas faltas ainda posso dar?', history: [], userRole: 'aluno', user: aluno });
+    expect(r.reply).toContain('- Inglês: 1 / 3');
+  });
+
   test('o encarregado vê os seus educandos', async () => {
     delete process.env.OPENAI_ENABLED;
     jest.spyOn(aiTools, 'executeTool').mockResolvedValue({ educandos: [

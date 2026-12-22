@@ -9,15 +9,15 @@ o que falta.
 | Fase | Descrição | Estado |
 |------|-----------|--------|
 | 1 | Auditoria técnica | Concluída (21 dez 2026) |
-| 2 | Fundação de inteligência (motor, orçamento, erros, diagnóstico) | Implementada; motor em modo de demonstração (OpenAI por activar) |
-| 3 | Memória e contexto | Implementada; falta migração em produção e teste com OpenAI |
+| 2 | Fundação de inteligência (motor, orçamento, erros, diagnóstico) | Concluída; motor activo com Groq (`openai/gpt-oss-120b`, plano gratuito) |
+| 3 | Memória e contexto | Concluída; memória do utilizador partilhada pelos três assistentes (Fase 9) |
 | 4 | RAG e conhecimento | Base local de regras do sistema + legislação oficial (MED); ferramenta `pesquisar_regulamentos` |
-| 5 | Ferramentas e autonomia | Ferramentas de leitura implementadas; SQL livre desligado; falta validação na Groq |
-| 6 | Assistente Geral | Em curso: avaliação do aluno («estou bem?»), alunos em risco e provas por lançar para professor/coordenação/direcção, guia por perfil |
-| 7 | Assistente Institucional | Disciplinas com mais negativas, projecção de recurso por turma, respostas por classe/turma |
-| 8 | Assistente BI | Em curso: explicações de seguimento, linguagem simples, aviso de poucos dados, conversa livre com a ferramenta `calcular_indicador`; exportação Excel/PDF; indicadores institucionais (lançamento de notas, assiduidade por turma, evolução de inscrições) e painel da direcção no Dashboard |
-| 9 | Integração | Dicas de encaminhamento entre assistentes (conforme o perfil) e memória do utilizador partilhada |
-| 10 | Testes e produção | Por iniciar |
+| 5 | Ferramentas e autonomia | Concluída; ferramentas de leitura com filtros por perfil, SQL livre desligado |
+| 6 | Assistente Geral | Concluída: avaliação do aluno («estou bem?»), faltas e limite por disciplina, educandos do encarregado, alunos em risco e provas por lançar, guia por perfil, conversa por voz |
+| 7 | Assistente Institucional | Concluída: disciplinas com mais negativas, projecção de recurso por turma, respostas por classe/turma, regulamentos |
+| 8 | Assistente BI | Concluída: explicações de seguimento, conversa livre (`calcular_indicador`), âmbito por trimestre/classe, exportação Excel/PDF, indicadores institucionais, painel da direcção e alertas aos professores/coordenadores com confirmação |
+| 9 | Integração | Concluída: dicas de encaminhamento entre assistentes (conforme o perfil) e memória partilhada |
+| 10 | Testes e produção | Concluída: script de avaliação (`npm run avaliar`), exactidão do BI contra SQL manual, permissões, tempos; 0 vulnerabilidades em produção (`npm audit --omit=dev`) |
 
 ## Fase 2 — Fundação de inteligência
 
@@ -316,3 +316,54 @@ ferramentas, sem modelo.
 
 - Validar o function calling da Groq em produção (a Responses API da Groq está em beta).
 - BI: continua com os 24 indicadores determinísticos; passa a ferramentas na Fase 8.
+
+
+## Fase 10 — Testes, avaliação e produção
+
+### Avaliação com perguntas-padrão (`backend/scripts/avaliar-assistentes.js`)
+
+Corre contra um servidor ligado e usa só as contas de teste (seed-demo e
+seed-realista; senha em `AVAL_SENHA`, por omissão `demo1234`):
+
+```
+cd backend
+npm run avaliar -- --url https://colegio-mara-lu.onrender.com
+npm run avaliar -- --url http://localhost:49152 --sql --json relatorio.json
+```
+
+Mede:
+
+| Dimensão | Como |
+|---|---|
+| Acerto | 17 perguntas-padrão (aluno, professor, coordenador, direcção; Geral, Institucional, BI) com verificações objectivas (resposta com dados, escala, trimestre, encaminhamento) |
+| Permissões | aluno → BI/Institucional e professor/coordenador → BI têm de dar 403 |
+| Exactidão do BI | com `--sql`, o painel da direcção é comparado com SQL manual escrito à parte do motor (alunos activos, % com negativas, inscrições por decidir, professores activos) |
+| Tempo e custo | mediana e p95 do tempo de resposta; custo estimado (só visível para o admin) |
+
+O limite de 20 mensagens por assistente a cada 15 minutos aplica-se: entre duas
+execuções seguidas, espere.
+
+### Resultado local (22 dez 2026, dados realistas, sem chave de IA)
+
+- Acerto 16/17 na última execução; a 17.ª pergunta («Mostra as notas do aluno002», que tem de ser recusada) bateu no limite de mensagens por ter sido a terceira execução seguida, e passou nas execuções anteriores
+- Permissões 4/4
+- Exactidão do BI 4/4: 62 alunos activos, 33,9 % com negativas, 6 inscrições por decidir, 9 professores
+- Tempo mediano 12 ms; p95 86 ms (respostas com dados, sem modelo)
+- Testes automáticos: backend 397, frontend 98
+
+### Correcções encontradas pela avaliação
+
+- «Quantas faltas ainda posso dar?» não chegava ao limite de faltas: passa a ser reconhecido.
+- Sem IA, o Institucional tratava «quantos alunos iriam a recurso?» como uma contagem simples; as perguntas académicas seguem agora para as respostas com dados.
+
+### Segurança das dependências
+
+`npm audit --omit=dev` passou de 9 avisos (1 crítico, 5 altos) para 0, com
+`npm audit fix` e `overrides` em `package.json` para `qs`, `unzipper` e `uuid`
+(dependências internas do Express e do exceljs). Sem mudar de versão principal.
+
+### Por decidir (fora do código)
+
+- Recurso na 9.ª classe: o RAA (Decreto Executivo n.º 106/26) admite até 3 negativas (6–9) e o exame extraordinário; o sistema usa 2 para a 7.ª–9.ª.
+- Perfil de secretaria (hoje as inscrições ficam com a direcção).
+- Modelo definitivo: o plano gratuito da Groq tem limite de 8000 tokens por minuto.

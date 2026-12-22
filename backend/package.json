@@ -13,7 +13,8 @@
     "migrate:disciplina-classes": "node scripts/migrate-disciplina-classes.js",
     "migrate:academico": "node scripts/migrate-academico.js",
     "db:bootstrap": "node scripts/bootstrap-database.js",
-    "migrate:ai": "node scripts/migrate-ai.js"
+    "migrate:ai": "node scripts/migrate-ai.js",
+    "avaliar": "node scripts/avaliar-assistentes.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.108.2",
@@ -33,5 +34,10 @@
   "devDependencies": {
     "jest": "^29.7.0",
     "nodemon": "^3.0.2"
+  },
+  "overrides": {
+    "qs": "^6.16.3",
+    "unzipper": "^0.12.5",
+    "uuid": "^11.1.1"
   }
 }

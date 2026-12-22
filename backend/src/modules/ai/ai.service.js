@@ -476,7 +476,8 @@ async function routeWithoutAI(assistant, actor, message) {
     (aboutSelf || /\b(quem|quais|qual)\b/.test(text)) && !/\b(lancam|lanca|como)\b/.test(text);
   const asksChildren = /\b(meus? filhos?|minhas? filhas?|meus? educandos?|minhas? educandas?|os meus alunos|alunos associados|meus alunos)\b/.test(text);
   const asksAbsenceLimit = /\bfaltas?\b/.test(text) &&
-    /\b(a mais|demais|limite|retid|reprovar|chumbar|perder o ano|muitas)\b/.test(text);
+    (/\b(a mais|demais|limite|retid|reprovar|chumbar|perder o ano|muitas)\b/.test(text) ||
+      /\b(ainda )?posso (dar|ter|faltar)\b|\bquantas faltas (ainda )?(posso|me restam|tenho direito)/.test(text));
 
   if (asksChildren) {
     const result = await aiTools.executeTool(actor, 'general', 'meus_educandos', {});

@@ -216,7 +216,11 @@ async function reply({ message, history, userRole = 'admin', userId = null, cont
   const countQuestion = countPattern.test(aiDatabase.normalizeIdentifier(cleanMessage))
     ? cleanMessage
     : offlineMessage;
-  if (countPattern.test(aiDatabase.normalizeIdentifier(countQuestion))) {
+  // Perguntas académicas ("quantos iriam a recurso", "quantos têm negativas")
+  // seguem para as respostas com dados do assistente, não para a contagem simples.
+  const academicQuestion = /\b(recurso|negativ|risco|reprov|transit|chumb|passariam|por lancar)/
+    .test(aiDatabase.normalizeIdentifier(cleanMessage));
+  if (!academicQuestion && countPattern.test(aiDatabase.normalizeIdentifier(countQuestion))) {
     try {
       const schema = await aiDatabase.getDatabaseSchema();
       const count = await aiDatabase.countTableFromQuestion(countQuestion, schema);
