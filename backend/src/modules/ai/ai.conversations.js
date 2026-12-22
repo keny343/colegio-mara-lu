@@ -206,6 +206,33 @@ async function appendMessage({
   return id;
 }
 
+/**
+ * Mensagem de resposta de um assistente, só se a conversa for do utilizador.
+ * Usada para exportar relatórios a partir do que foi guardado no servidor.
+ */
+async function getOwnedAssistantMessage(userId, assistant, messageId) {
+  await aiSchema.assertSchemaReady();
+  if (!/^[0-9a-f-]{36}$/i.test(String(messageId || ''))) throw notFound();
+  const [rows] = await db.query(
+    `SELECT m.id, m.content, m.meta_json AS metaJson, m.created_at AS createdAt
+     FROM ai_messages m
+     INNER JOIN ai_conversations c ON c.id = m.conversation_id
+     WHERE m.id = ? AND c.user_id = ? AND c.assistant = ?
+       AND m.role = 'assistant' AND m.status = 'completed'
+     LIMIT 1`,
+    [messageId, userId, assistant]
+  );
+  if (!rows.length) throw notFound();
+  const row = rows[0];
+  let meta = null;
+  try {
+    meta = row.metaJson ? (typeof row.metaJson === 'string' ? JSON.parse(row.metaJson) : row.metaJson) : null;
+  } catch (_) {
+    meta = null;
+  }
+  return { id: row.id, content: row.content, meta, createdAt: row.createdAt };
+}
+
 async function deleteConversation(user, conversationId) {
   const assistant = await getOwnedConversationAssistant(user.id, conversationId);
   aiAccess.assertAssistantAccess(user, assistant);
@@ -225,5 +252,6 @@ module.exports = {
   ensureOwnedConversation,
   loadHistory,
   appendMessage,
+  getOwnedAssistantMessage,
   deleteConversation,
 };

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Activity, BarChart3, Bot, GraduationCap, MessageSquarePlus, Plus, Send,
   Sparkles, User, AlertCircle, Trash2, ClipboardList, CheckCircle2,
-  XCircle, RefreshCw, ShieldCheck, Clock3,
+  XCircle, RefreshCw, ShieldCheck, Clock3, Download,
 } from 'lucide-react';
 import {
   Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart,
@@ -70,11 +70,58 @@ function makeWelcome(assistant) {
   };
 }
 
-function MessageVisuals({ visuals }) {
+const SERVER_MESSAGE_ID = /^[0-9a-f-]{36}$/i;
+
+// Descarrega o relatório (Excel/PDF) gerado no servidor a partir da resposta guardada.
+function ExportButtons({ messageId }) {
+  const [busy, setBusy] = useState('');
+  const [exportError, setExportError] = useState('');
+  if (!messageId || !SERVER_MESSAGE_ID.test(messageId)) return null;
+
+  const download = async (format) => {
+    setBusy(format);
+    setExportError('');
+    try {
+      const response = await api.get(`/assistants/bi/messages/${messageId}/export`, {
+        params: { format },
+        responseType: 'blob',
+      });
+      const disposition = response.headers?.['content-disposition'] || '';
+      const match = /filename="([^"]+)"/.exec(disposition);
+      const url = window.URL.createObjectURL(response.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = match ? match[1] : `relatorio-bi.${format}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (requestError) {
+      setExportError('Não foi possível preparar o ficheiro. Tente novamente.');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  return (
+    <div className="ai-export-actions">
+      <button type="button" onClick={() => download('xlsx')} disabled={Boolean(busy)}>
+        <Download size={13} /> {busy === 'xlsx' ? 'A preparar…' : 'Excel'}
+      </button>
+      <button type="button" onClick={() => download('pdf')} disabled={Boolean(busy)}>
+        <Download size={13} /> {busy === 'pdf' ? 'A preparar…' : 'PDF'}
+      </button>
+      {exportError && <span className="ai-export-error">{exportError}</span>}
+    </div>
+  );
+}
+
+function MessageVisuals({ visuals, messageId }) {
   if (!visuals) return null;
 
   return (
     <div className="ai-visuals">
+      {visuals.metric && <ExportButtons messageId={messageId} />}
       {visuals.metric && (
         <div className="ai-metric-meta">
           <strong>{visuals.metric.name}</strong>
@@ -606,7 +653,7 @@ export default function AdminAssistentesIA() {
       updateConversation(activeAssistant, (items) => [
         ...items,
         {
-          id: `assistant-${Date.now()}`,
+          id: data.messageId || `assistant-${Date.now()}`,
           role: 'assistant',
           content: data.reply,
           mode: data.mode || 'unknown',
@@ -783,7 +830,7 @@ export default function AdminAssistentesIA() {
                   <div className="ai-message-content">
                     <div className="ai-message-author">{item.role === 'user' ? 'Administrador' : assistant.title}</div>
                     {item.role === 'assistant' ? <MarkdownText text={item.content} /> : <p>{item.content}</p>}
-                    <MessageVisuals visuals={item.visuals} />
+                    <MessageVisuals visuals={item.visuals} messageId={item.id} />
                     {label && <span className={`ai-mode-label ${label.className}`}>{label.text}</span>}
                   </div>
                 </article>

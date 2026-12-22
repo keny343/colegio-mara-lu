@@ -1,3 +1,4 @@
+const aiExport = require('./ai.export');
 const aiService = require('./ai.service');
 const aiBudget = require('./ai.budget');
 const aiAudit = require('./ai.audit');
@@ -144,7 +145,7 @@ async function sendMessage(req, res) {
       conversationId,
     });
 
-    await aiConversations.appendMessage({
+    const messageId = await aiConversations.appendMessage({
       conversationId,
       role: 'assistant',
       content: result.reply,
@@ -184,6 +185,7 @@ async function sendMessage(req, res) {
       data: {
         ...toPublicResult(result, req.user),
         conversationId,
+        messageId,
       },
       requestId: req.requestId || null,
     });
@@ -466,7 +468,37 @@ const deleteConversation = conversationHandler(
   'Não foi possível eliminar a conversa.'
 );
 
+// Exporta uma resposta do BI (Excel ou PDF) a partir do que ficou guardado.
+async function exportBiMessage(req, res) {
+  const format = aiExport.FORMATS[String(req.query.format || '').toLowerCase()];
+  if (!format) {
+    return res.status(400).json({ success: false, message: 'Formato inválido. Use xlsx ou pdf.' });
+  }
+  try {
+    const message = await aiConversations.getOwnedAssistantMessage(req.user.id, 'bi', req.params.messageId);
+    const report = aiExport.buildReport(message, req.user);
+    const buffer = await format.build(report);
+    const extension = String(req.query.format).toLowerCase();
+    res.setHeader('Content-Type', format.mime);
+    res.setHeader('Content-Disposition', `attachment; filename="${report.fileName}.${extension}"`);
+    res.setHeader('Cache-Control', 'no-store');
+    return res.send(buffer);
+  } catch (error) {
+    const status = error.status === 404 || error.status === 422 ? error.status : 500;
+    if (status === 500) console.error('[AI bi] Falha ao exportar:', error.code || error.message);
+    return res.status(status).json({
+      success: false,
+      message: status === 404
+        ? 'Resposta não encontrada.'
+        : status === 422
+          ? error.message
+          : 'Não foi possível preparar o ficheiro.',
+    });
+  }
+}
+
 module.exports = {
+  exportBiMessage,
   sendMessage,
   getUsage,
   getBiDiagnostics,
