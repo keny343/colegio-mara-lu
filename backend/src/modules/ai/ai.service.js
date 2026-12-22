@@ -56,7 +56,8 @@ const PLAIN_LANGUAGE = [
 
 const TOOLS_GUIDE = [
   'FERRAMENTAS:',
-  '- Tens ferramentas que consultam os dados reais do colégio, já com as permissões do utilizador. Usa-as sempre que a pergunta for sobre dados concretos (notas, faltas, inscrições, turmas, cursos, regras, totais). Nunca respondas a estas perguntas de memória.',
+  '- Tens ferramentas que consultam os dados reais do colégio, já com as permissões do utilizador. Usa-as sempre que a pergunta for sobre dados concretos (horário, disciplinas, professores, notas, faltas, inscrições, turmas, cursos, regras, totais). Nunca respondas a estas perguntas de memória.',
+  '- FAZ, NÃO EXPLIQUES: quando a pessoa pede uma informação que uma ferramenta dá (por exemplo "qual é o meu horário", "quem é o meu professor de Matemática", "quantas faltas tenho"), chama a ferramenta e mostra logo a informação, de forma organizada. Não respondas a explicar em que página a pessoa a pode ver; no máximo, acrescenta numa linha onde a encontra no sistema.',
   '- Se uma ferramenta precisar de algo que não sabes (por exemplo, a turma), usa primeiro listar_turmas ou pergunta ao utilizador. Não adivinhes números.',
   '- Se a ferramenta responder "sem_permissao", diz com simpatia que essa informação não está disponível para o perfil da pessoa. Se responder "indisponivel", pede para tentar mais tarde.',
   '- Se nenhuma ferramenta cobrir a pergunta, diz que ainda não consegues responder a isso e indica a página do sistema mais adequada.',
@@ -261,7 +262,48 @@ async function routeWithoutAI(assistant, actor, message) {
   const asksGrades = aboutSelf && /\b(notas?|medias?|aproveitamento|como estou)\b/.test(text);
   const asksAbsences = aboutSelf && /\bfaltas?\b/.test(text);
   const asksEnrolment = /\b(minhas? inscric|estado da (minha )?inscric|a inscricao|inscricao foi)/.test(text);
-  if (!asksGrades && !asksAbsences && !asksEnrolment) return null;
+  const asksSchedule = /\b(horario|calendario|aulas|que aula|a que horas)\b/.test(text) &&
+    (aboutSelf || /\b(qual|quais|mostra|diz|cita|ver)\b/.test(text));
+  const asksTeachers = /\b(professor|professora|professores|disciplinas)\b/.test(text) &&
+    (aboutSelf || /\b(quem|quais|qual)\b/.test(text)) && !/\b(lancam|lanca|como)\b/.test(text);
+  if (!asksGrades && !asksAbsences && !asksEnrolment && !asksSchedule && !asksTeachers) return null;
+
+  if (asksSchedule) {
+    const result = await aiTools.executeTool(actor, 'general', 'meu_horario', {});
+    const aulas = result.aulas || [];
+    if (!aulas.length) {
+      return { reply: 'Ainda não há horário registado para a sua turma. Se acha que é um engano, contacte a secretaria.', toolsUsed: ['meu_horario'] };
+    }
+    const porDia = new Map();
+    const DIAS = { segunda: 'Segunda', terca: 'Terça', quarta: 'Quarta', quinta: 'Quinta', sexta: 'Sexta', sabado: 'Sábado' };
+    for (const a of aulas) {
+      const key = aiAutonomy.normalizeText(a.dia).replace(/ feira$/, '');
+      const dia = DIAS[key] || String(a.dia || '');
+      const sala = a.sala ? (/^(sala|lab)/i.test(a.sala) ? a.sala : `sala ${a.sala}`) : '';
+      if (!porDia.has(dia)) porDia.set(dia, []);
+      porDia.get(dia).push(`${a.inicio}–${a.fim} ${a.disciplina}${sala ? ` (${sala})` : ''}`);
+    }
+    return {
+      reply: 'O seu horário:\n' + Array.from(porDia.entries())
+        .map(([dia, linhas]) => `- **${dia}:** ${linhas.join('; ')}`)
+        .join('\n'),
+      toolsUsed: ['meu_horario'],
+    };
+  }
+
+  if (asksTeachers) {
+    const result = await aiTools.executeTool(actor, 'general', 'minhas_disciplinas', {});
+    const disciplinas = result.disciplinas || [];
+    if (!disciplinas.length) {
+      return { reply: 'Ainda não encontrei disciplinas para a sua turma. Se acha que é um engano, contacte a secretaria.', toolsUsed: ['minhas_disciplinas'] };
+    }
+    return {
+      reply: 'As suas disciplinas e professores:\n' + disciplinas
+        .map((d) => `- **${d.disciplina}:** ${d.professor || 'professor ainda não atribuído'}`)
+        .join('\n'),
+      toolsUsed: ['minhas_disciplinas'],
+    };
+  }
 
   if (asksEnrolment) {
     const result = await aiTools.executeTool(actor, 'general', 'minhas_inscricoes', {});

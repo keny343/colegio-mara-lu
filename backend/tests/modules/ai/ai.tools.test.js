@@ -16,6 +16,7 @@ describe('Ferramentas — quem pode usar o quê', () => {
       'catalogo_academico',
       'meu_horario',
       'minha_situacao_academica',
+      'minhas_disciplinas',
       'minhas_inscricoes',
       'regras_avaliacao',
     ]);

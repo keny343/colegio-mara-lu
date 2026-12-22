@@ -268,6 +268,22 @@ const TOOLS = [
     },
   },
   {
+    name: 'minhas_disciplinas',
+    description: 'Disciplinas da turma do aluno autenticado e o(s) professor(es) de cada uma. Usa quando o aluno pergunta pelas disciplinas ou por quem é o professor de alguma disciplina.',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    assistants: ['general'],
+    allowed: (user) => user.role === 'aluno',
+    async run(user) {
+      const result = await callHandler(controllers.portal().minhasDisciplinasAluno, { user });
+      return fromHandler(result, (rows) => ({
+        disciplinas: (Array.isArray(rows) ? rows : []).map((d) => ({
+          disciplina: d.disciplina,
+          professor: d.professor || null,
+        })),
+      }));
+    },
+  },
+  {
     name: 'minhas_inscricoes',
     description: 'Inscrições submetidas pela conta autenticada (aluno ou encarregado) e o estado de cada uma.',
     parameters: { type: 'object', properties: {}, additionalProperties: false },

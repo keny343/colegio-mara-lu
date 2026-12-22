@@ -452,4 +452,34 @@ describe('AI service — modo de demonstração e integração', () => {
       expect(body.instructions).toContain('FERRAMENTAS:');
     });
   });
+
+  describe('o assistente mostra a informação em vez de explicar onde está', () => {
+    const aiTools = require('../../../src/modules/ai/ai.tools');
+    const aluno = { id: 4, role: 'aluno' };
+
+    test('"cita o meu horário" mostra as aulas por dia', async () => {
+      delete process.env.OPENAI_ENABLED;
+      jest.spyOn(aiTools, 'executeTool').mockResolvedValue({ aulas: [
+        { dia: 'segunda', inicio: '07:30', fim: '09:00', disciplina: 'Matemática', sala: 'Sala 12' },
+        { dia: 'terca', inicio: '07:30', fim: '09:00', disciplina: 'Programação', sala: '2' },
+      ] });
+      const result = await aiService.reply({ assistant: 'general', message: 'cita o meu horário', user: aluno, userId: 4, userRole: 'aluno' });
+      expect(result.reply).toContain('**Segunda:** 07:30–09:00 Matemática (Sala 12)');
+      expect(result.reply).toContain('**Terça:** 07:30–09:00 Programação (sala 2)');
+      expect(result.toolsUsed).toEqual(['meu_horario']);
+    });
+
+    test('"quem são os meus professores" lista disciplina e professor', async () => {
+      delete process.env.OPENAI_ENABLED;
+      const spy = jest.spyOn(aiTools, 'executeTool').mockResolvedValue({ disciplinas: [{ disciplina: 'Física', professor: 'Paula' }] });
+      const result = await aiService.reply({ assistant: 'general', message: 'Quem são os meus professores?', user: aluno, userId: 4, userRole: 'aluno' });
+      expect(spy).toHaveBeenCalledWith(aluno, 'general', 'minhas_disciplinas', {});
+      expect(result.reply).toContain('**Física:** Paula');
+    });
+
+    test('as instruções com ferramentas mandam mostrar a informação directamente', () => {
+      const text = aiService.buildFullInstructions('general', { userRole: 'aluno', withTools: true });
+      expect(text).toContain('FAZ, NÃO EXPLIQUES');
+    });
+  });
 });
