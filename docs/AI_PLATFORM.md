@@ -15,7 +15,7 @@ o que falta.
 | 5 | Ferramentas e autonomia | Ferramentas de leitura implementadas; SQL livre desligado; falta validação na Groq |
 | 6 | Assistente Geral | Por iniciar |
 | 7 | Assistente Institucional | Por iniciar |
-| 8 | Assistente BI | Por iniciar |
+| 8 | Assistente BI | Em curso: explicações de seguimento, linguagem simples, aviso de poucos dados, conversa livre com a ferramenta `calcular_indicador` |
 | 9 | Integração | Por iniciar |
 | 10 | Testes e produção | Por iniciar |
 

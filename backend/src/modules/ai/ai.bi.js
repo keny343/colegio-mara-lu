@@ -185,6 +185,155 @@ function buildUnmatchedReply(message) {
   ].join('\n');
 }
 
+const LANGUAGE_RULES = [
+  'Explica de forma clara o significado dos números para a direcção, que não é da área de informática.',
+  'Linguagem simples: nunca uses nomes de campos, tabelas, código ou valores técnicos (ex.: "ativo = 1", "registos aluno-disciplina-trimestre", "snapshot", "query", "SQL"). Diz "conta activa", "resultados de cada aluno por disciplina e trimestre", "fotografia de hoje".',
+  'Português de Angola correcto (norma europeia): activo, activa, actual, efectivo, reflectir, direcção, projecto. Nunca "ativo", "atual", "refletindo".',
+  'Descreve só o que os números mostram. Não inventes causas nem consequências que os dados não provam; no máximo, sugere o que vale a pena verificar.',
+  'Usa o significado de cada valor tal como vem em "O QUE CADA VALOR QUER DIZER".',
+  'Se houver a leitura "Poucos dados", começa por esse aviso e não tires conclusões sobre o colégio a partir das percentagens.',
+];
+
+// ---------------------------------------------------------------------------
+// Conversa livre: quando a mensagem não corresponde a um indicador, o BI
+// conversa como os outros assistentes e calcula indicadores com uma
+// ferramenta (sempre do catálogo fechado, nunca SQL).
+// ---------------------------------------------------------------------------
+
+const MAX_TOOL_RESULT_CHARS = 6000;
+
+function indicatorCatalogue() {
+  return aiMetrics.listMetrics().map((m) => `- ${m.id}: ${m.name} — ${m.description}`).join('\n');
+}
+
+function biToolDefinitions() {
+  return [{
+    type: 'function',
+    name: 'calcular_indicador',
+    description: 'Calcula um indicador do catálogo com os dados reais do colégio (só leitura, valores agregados). Usa-o sempre que precisares de números; nunca respondas números de memória.',
+    parameters: {
+      type: 'object',
+      properties: {
+        indicador: { type: 'string', enum: Object.keys(aiMetrics.METRICS) },
+        ambito: {
+          type: 'string',
+          description: 'Opcional: classe, turma, curso ou período em palavras (ex.: "10.ª classe no 2.º trimestre").',
+        },
+      },
+      required: ['indicador'],
+      additionalProperties: false,
+    },
+  }];
+}
+
+function compactPayload(payload) {
+  const result = {
+    indicador: payload.metric.name,
+    descricao: payload.metric.description,
+    periodo: payload.metric.period,
+    dados_insuficientes: payload.insufficientData || undefined,
+    valores: (payload.cards || []).map((c) => ({ [c.label]: c.value })),
+    significado: (payload.cards || []).map((c) => CARD_MEANINGS[c.label]).filter(Boolean),
+    leituras: (payload.insights || []).map((i) => `${i.title}: ${i.detail}`),
+    tabela: payload.table?.rows ? payload.table.rows.slice(0, 15) : undefined,
+  };
+  let text = JSON.stringify(result);
+  if (text.length > MAX_TOOL_RESULT_CHARS) {
+    result.tabela = result.tabela ? result.tabela.slice(0, 5) : undefined;
+    result.nota = 'Tabela encurtada; o ecrã mostra a tabela completa.';
+    text = JSON.stringify(result).slice(0, MAX_TOOL_RESULT_CHARS);
+  }
+  return text;
+}
+
+async function converse({ message, history, userId, context }) {
+  const calculated = [];
+  const instructions = [
+    'És o Assistente de Business Intelligence do Colégio Mara e Lu e conversas com a direcção.',
+    'Conversa de forma natural: responde a cumprimentos, agradecimentos, perguntas sobre o que sabes fazer, pedidos de comparação, de explicação ou de recomendação, sempre ligando a conversa aos indicadores do colégio.',
+    'Para qualquer número, usa a ferramenta calcular_indicador (podes chamá-la mais de uma vez para comparar). Nunca inventes valores, tendências ou rankings.',
+    'Se a pessoa pedir algo que nenhum indicador mede (ex.: propinas, presenças diárias, satisfação), diz isso com clareza e sugere o indicador mais próximo.',
+    'Recomendações são sugestões para a direcção decidir; nunca digas que executaste uma acção.',
+    'Se a pergunta for ambígua, faz uma pergunta curta de esclarecimento.',
+    ...LANGUAGE_RULES,
+    'Responde em no máximo cerca de 120 palavras, com Markdown simples (listas e **negrito**).',
+    '',
+    'INDICADORES DISPONÍVEIS (id: nome — descrição):',
+    indicatorCatalogue(),
+    ...(context && aiMemory.buildContextBlock(context)
+      ? ['', 'MEMÓRIA DA CONVERSA E DO UTILIZADOR:', aiMemory.buildContextBlock(context)]
+      : []),
+  ].join('\n');
+
+  const response = await aiEngine.respondWithTools({
+    assistant: 'bi',
+    userId,
+    instructions,
+    input: [...aiEngine.normalizeHistory(history), { role: 'user', content: message }],
+    tools: biToolDefinitions(),
+    execute: async (name, rawArgs) => {
+      if (name !== 'calcular_indicador') {
+        return JSON.stringify({ erro: 'ferramenta_desconhecida' });
+      }
+      let args = rawArgs;
+      try {
+        args = typeof rawArgs === 'string' ? JSON.parse(rawArgs || '{}') : (rawArgs || {});
+      } catch (_) {
+        return JSON.stringify({ erro: 'argumentos_invalidos' });
+      }
+      const metric = aiMetrics.METRICS[args.indicador];
+      if (!metric) return JSON.stringify({ erro: 'indicador_desconhecido' });
+      try {
+        const scope = String(args.ambito || '').slice(0, 200);
+        const payload = await aiMetrics.runMetric(metric.id, `${metric.name} ${scope}`.trim());
+        payload.insights = aiInsights.buildInsights(payload);
+        calculated.push(payload);
+        return compactPayload(payload);
+      } catch (error) {
+        console.error('[AI bi] calcular_indicador falhou:', error.code || error.message);
+        return JSON.stringify({ erro: 'indisponivel', mensagem: 'Não foi possível calcular este indicador agora.' });
+      }
+    },
+  });
+
+  const last = calculated[calculated.length - 1] || null;
+  return {
+    assistant: aiService.ASSISTANTS.bi,
+    mode: 'openai',
+    reply: aiService.isDegenerate(response.text)
+      ? 'Desculpe, não consegui preparar uma resposta clara desta vez. Pode repetir a pergunta?'
+      : toAngolanPortuguese(response.text),
+    model: response.model,
+    usage: response.usage,
+    costUsd: response.costUsd,
+    reservedUsd: response.reservedUsd,
+    toolsUsed: response.toolsUsed,
+    visuals: last
+      ? {
+        cards: last.cards,
+        insights: last.insights,
+        chart: last.chart,
+        table: last.table,
+        generatedAt: last.generatedAt,
+        metric: last.metric,
+      }
+      : null,
+    metric: last ? last.metric : null,
+  };
+}
+
+// Sem IA: cumprimentos e agradecimentos têm resposta própria.
+function buildSmallTalkReply(message) {
+  const normalized = aiAutonomy.normalizeText(message);
+  if (/obrigad|valeu/.test(normalized)) {
+    return 'De nada! Se quiser, posso calcular outro indicador — por exemplo, o aproveitamento por turma ou a distribuição de faltas.';
+  }
+  if (/^(ok|okay|certo|entendi|percebi|fixe|beleza)/.test(normalized)) {
+    return 'Combinado. Quando quiser, peça outro indicador ou diga «explica» para eu explicar o último resultado.';
+  }
+  return 'Olá! Posso calcular indicadores do colégio com os dados reais — por exemplo, o resumo executivo, o aproveitamento por turma ou as médias por disciplina. O que quer analisar?';
+}
+
 async function interpretWithOpenAI(message, history, payload, userId = null, context = null, explaining = false) {
   const instructions = [
     ...(explaining
@@ -194,11 +343,7 @@ async function interpretWithOpenAI(message, history, payload, userId = null, con
     'Recebeste resultados analíticos já calculados no backend. Usa apenas esses valores.',
     'Não inventes métricas, percentagens, rankings ou tendências ausentes dos dados.',
     'As leituras automáticas fornecidas pelo backend são cálculos determinísticos derivados destes resultados. Podes explicá-las, mas não afirmes que uma recomendação foi executada.',
-    'Explica de forma clara o significado dos números para a direcção, que não é da área de informática.',
-    'Linguagem simples: nunca uses nomes de campos, tabelas, código ou valores técnicos (ex.: "ativo = 1", "registos aluno-disciplina-trimestre", "snapshot", "query", "SQL"). Diz "conta activa", "resultados de cada aluno por disciplina e trimestre", "fotografia de hoje".',
-    'Português de Angola correcto (norma europeia): activo, activa, actual, efectivo, reflectir, direcção, projecto. Nunca "ativo", "atual", "refletindo", "você está acessando".',
-    'Descreve só o que os números mostram. Não inventes causas nem consequências que os dados não provam (ex.: não digas que um aluno inactivo "não tem acesso ao portal" ou que os dados têm "boa qualidade"); no máximo, sugere o que vale a pena verificar.',
-    'Se houver a leitura "Poucos dados", começa por esse aviso e não tires conclusões sobre o colégio a partir das percentagens.',
+    ...LANGUAGE_RULES,
     'Se os dados forem insuficientes, declara-o explicitamente.',
     'Não repitas a lista de valores: o sistema já mostra os cartões, a tabela e o gráfico. Dá o resultado principal numa frase e depois 2 ou 3 frases curtas sobre o que significa (máximo de cerca de 100 palavras). Markdown simples, sem tabelas.',
     payload.individualData
@@ -271,6 +416,27 @@ async function reply({ message, history, userId = null, context = null }) {
     ? rememberedMetric
     : aiMetrics.matchMetric(effectiveMessage) ||
       (rememberedMetric && aiAutonomy.isFollowUpMessage(cleanMessage) ? rememberedMetric : null);
+  if (!matched && aiAutonomy.isSmallTalk(cleanMessage) && !aiEngine.isEnabled()) {
+    return {
+      assistant: aiService.ASSISTANTS.bi,
+      mode: 'deterministic',
+      reply: buildSmallTalkReply(cleanMessage),
+      visuals: null,
+      metric: null,
+    };
+  }
+
+  // Com IA, o que não é um indicador directo vira conversa (com ferramenta).
+  if (!matched && aiEngine.isEnabled()) {
+    try {
+      return await converse({ message: cleanMessage, history, userId, context });
+    } catch (error) {
+      console.error('[AI bi] Conversa falhou:', error.code || error.message);
+      if (error.code === 'AI_BUDGET_EXHAUSTED') throw error;
+      // Em falha da IA, volta à lista de indicadores (sem números inventados).
+    }
+  }
+
   if (!matched) {
     return {
       assistant: aiService.ASSISTANTS.bi,
@@ -363,6 +529,9 @@ async function reply({ message, history, userId = null, context = null }) {
 
 module.exports = {
   reply,
+  converse,
+  compactPayload,
+  buildSmallTalkReply,
   CARD_MEANINGS,
   isExplanationRequest,
   buildPlainExplanation,

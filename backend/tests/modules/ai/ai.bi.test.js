@@ -261,3 +261,70 @@ describe('Assistente BI — significado dos cartões e grafia', () => {
     expect(toAngolanPortuguese('Ver `ativo = 1`')).toBe('Ver `ativo = 1`');
   });
 });
+
+describe('Assistente BI — conversa livre', () => {
+  const aiEngine = require('../../../src/modules/ai/ai.engine');
+  const payload = {
+    metric: { id: 'aproveitamento_global', name: 'Aproveitamento académico por período', description: 'd', formula: 'f', source: 's', period: 'p' },
+    generatedAt: '2026-12-22T00:00:00.000Z',
+    cards: [{ label: 'Resultados incompletos', value: 0 }],
+    table: { rows: [{ turma: '10A', taxa: 100 }] },
+    chart: null,
+  };
+
+  afterEach(() => jest.restoreAllMocks());
+
+  test('sem indicador directo, conversa e calcula com a ferramenta; devolve o gráfico do último cálculo', async () => {
+    jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(true);
+    jest.spyOn(aiEngine, 'isEnabled').mockReturnValue(true);
+    const runMetric = jest.spyOn(aiMetrics, 'runMetric').mockResolvedValue(payload);
+    const respond = jest.spyOn(aiEngine, 'respondWithTools').mockImplementation(async ({ tools, execute, instructions }) => {
+      expect(tools[0].name).toBe('calcular_indicador');
+      expect(instructions).toContain('aproveitamento_global');
+      const out = JSON.parse(await execute('calcular_indicador', JSON.stringify({ indicador: 'aproveitamento_global', ambito: '10.ª classe' })));
+      expect(out.valores).toEqual([{ 'Resultados incompletos': 0 }]);
+      expect(out.significado[0]).toContain('Incompleto não é reprovado');
+      return { text: 'A turma 10A está com bom aproveitamento atual.', toolsUsed: ['calcular_indicador'], usage: {} };
+    });
+
+    const result = await aiBi.reply({ message: 'O que devo fazer para melhorar os resultados?', history: [] });
+
+    expect(respond).toHaveBeenCalled();
+    expect(runMetric).toHaveBeenCalledWith('aproveitamento_global', expect.stringContaining('10.ª classe'));
+    expect(result.reply).toContain('actual');
+    expect(result.visuals.table.rows).toHaveLength(1);
+    expect(result.metric.id).toBe('aproveitamento_global');
+  });
+
+  test('a ferramenta recusa indicadores fora do catálogo', async () => {
+    jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(true);
+    jest.spyOn(aiEngine, 'isEnabled').mockReturnValue(true);
+    const runMetric = jest.spyOn(aiMetrics, 'runMetric');
+    jest.spyOn(aiEngine, 'respondWithTools').mockImplementation(async ({ execute }) => {
+      const out = JSON.parse(await execute('calcular_indicador', { indicador: 'DROP TABLE alunos' }));
+      expect(out.erro).toBe('indicador_desconhecido');
+      return { text: 'Não tenho esse indicador.', toolsUsed: [] };
+    });
+
+    const result = await aiBi.reply({ message: 'Quanto pagam de propinas?', history: [] });
+    expect(runMetric).not.toHaveBeenCalled();
+    expect(result.visuals).toBeNull();
+  });
+
+  test('se a conversa falhar, volta à lista de indicadores sem inventar números', async () => {
+    jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(true);
+    jest.spyOn(aiEngine, 'isEnabled').mockReturnValue(true);
+    jest.spyOn(aiEngine, 'respondWithTools').mockRejectedValue(Object.assign(new Error('x'), { code: 'OPENAI_TIMEOUT' }));
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+
+    const result = await aiBi.reply({ message: 'Fala-me do colégio', history: [] });
+    expect(result.reply).toContain('Não identifiquei um indicador');
+  });
+
+  test('sem IA, cumprimentos têm resposta própria', async () => {
+    jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(true);
+    jest.spyOn(aiEngine, 'isEnabled').mockReturnValue(false);
+    expect((await aiBi.reply({ message: 'Obrigado', history: [] })).reply).toContain('De nada');
+    expect((await aiBi.reply({ message: 'Olá', history: [] })).reply).toContain('O que quer analisar');
+  });
+});
