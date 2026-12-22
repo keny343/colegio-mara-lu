@@ -345,7 +345,9 @@ async function interpretWithOpenAI(message, history, payload, userId = null, con
     'As leituras automáticas fornecidas pelo backend são cálculos determinísticos derivados destes resultados. Podes explicá-las, mas não afirmes que uma recomendação foi executada.',
     ...LANGUAGE_RULES,
     'Se os dados forem insuficientes, declara-o explicitamente.',
-    'Não repitas a lista de valores: o sistema já mostra os cartões, a tabela e o gráfico. Dá o resultado principal numa frase e depois 2 ou 3 frases curtas sobre o que significa (máximo de cerca de 100 palavras). Markdown simples, sem tabelas.',
+    'NÃO faças uma lista com os valores dos cartões: o sistema já os mostra por cima da tua resposta. Começa por uma frase com o resultado principal e depois escreve 2 ou 3 frases curtas sobre o que significa (máximo de cerca de 100 palavras). Markdown simples, sem tabelas.',
+    'Proporções sempre em percentagem ou em "X de Y" (ex.: "mais de 80 %", "977 de 1196"); nunca em fracções escritas por extenso.',
+    'Números à portuguesa: vírgula nas casas decimais (81,6 %).',
     payload.individualData
       ? 'Esta resposta contém uma listagem académica solicitada pelo administrador. Podes apresentar apenas os campos académicos presentes nos resultados, como nome do aluno, classe, turma, curso, posição, média e situação; nunca exponhas contactos nem outros dados pessoais.'
       : 'Não reveles dados pessoais individuais.',

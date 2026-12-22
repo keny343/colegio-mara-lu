@@ -56,6 +56,17 @@ function markdownToLines(markdown) {
   return lines;
 }
 
+// Números à portuguesa (81,6 em vez de 81.6) no PDF; o Excel guarda números.
+function formatValue(value) {
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value.toLocaleString('pt-PT', { maximumFractionDigits: 2 });
+  }
+  if (typeof value === 'string' && /^-?\d+(?:\.\d+)?$/.test(value.trim())) {
+    return Number(value).toLocaleString('pt-PT', { maximumFractionDigits: 2 });
+  }
+  return value ?? '';
+}
+
 function formatDate(value) {
   const date = value ? new Date(value) : new Date();
   if (Number.isNaN(date.getTime())) return String(value || '');
@@ -255,7 +266,7 @@ function drawTable(doc, table) {
   };
 
   drawRow(columns.map((c) => c.label), true);
-  rows.forEach((row) => drawRow(columns.map((c) => row[c.key] ?? ''), false));
+  rows.forEach((row) => drawRow(columns.map((c) => formatValue(row[c.key])), false));
   doc.fillColor('#666').fontSize(8).moveDown(0.3);
   if (table.rows.length > rows.length || table.columns.length > columns.length) {
     doc.text('Tabela resumida. A versão completa está no ficheiro Excel.');
@@ -298,7 +309,7 @@ function buildPdf(report) {
       section(doc, 'Indicadores');
       report.cards.forEach((card) => {
         doc.font('Helvetica').text(pdfSafe(`${card.label}: `), { continued: true })
-          .font('Helvetica-Bold').text(pdfSafe(card.value));
+          .font('Helvetica-Bold').text(pdfSafe(formatValue(card.value)));
       });
     }
 
@@ -344,6 +355,7 @@ const FORMATS = Object.freeze({
 module.exports = {
   FORMATS,
   pdfSafe,
+  formatValue,
   markdownToLines,
   buildReport,
   buildXlsx,

@@ -84,3 +84,9 @@ describe('Exportação do Assistente BI', () => {
     expect(missing.statusCode).toBe(404);
   });
 });
+
+test('formata números à portuguesa no PDF', () => {
+  expect(aiExport.formatValue(81.6)).toBe('81,6');
+  expect(aiExport.formatValue('100.0')).toBe('100');
+  expect(aiExport.formatValue('10.ª A')).toBe('10.ª A');
+});

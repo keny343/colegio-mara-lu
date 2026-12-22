@@ -327,7 +327,7 @@ const METRICS = Object.freeze({
     description: 'Número de registos na tabela alunos (ficha de aluno).',
     formula: 'COUNT(*) FROM alunos',
     source: 'alunos',
-    period: 'actual (snapshot)',
+    period: 'situação actual',
     chart: null,
     keywords: [/total\s+de\s+alunos/, /quantos\s+alunos/, /n[uú]mero\s+de\s+alunos/, /alunos\s+existem/, /alunos\s+regist/, /quantidade\s+de\s+estudantes/, /total\s+de\s+estudantes/, /quantos\s+estudantes/, /quantas\s+pessoas\s+estudam/, /contagem\s+de\s+alunos/, /universo\s+de\s+alunos/],
     async run() {
@@ -348,7 +348,7 @@ const METRICS = Object.freeze({
     description: 'Alunos cuja conta de utilizador está activa (usuarios.ativo = 1).',
     formula: 'COUNT(*) FROM alunos a JOIN usuarios u ON u.id = a.usuario_id WHERE u.ativo = 1',
     source: 'alunos + usuarios',
-    period: 'actual (snapshot)',
+    period: 'situação actual',
     chart: null,
     keywords: [/alunos?\s+activ/, /alunos?\s+ativ/, /quantos\s+alunos\s+est[aã]o\s+activ/, /estudantes?\s+activ/, /estudantes?\s+ativ/, /contas?\s+activas?\s+dos?\s+alunos/],
     async run() {
@@ -372,7 +372,7 @@ const METRICS = Object.freeze({
     description: 'Utilizadores com role professor.',
     formula: "COUNT(*) FROM usuarios WHERE role = 'professor'",
     source: 'usuarios',
-    period: 'actual (snapshot)',
+    period: 'situação actual',
     chart: null,
     keywords: [/quantos\s+professores/, /total\s+de\s+professores/, /n[uú]mero\s+de\s+professores/, /quantos\s+docentes/, /total\s+de\s+docentes/, /corpo\s+docente/],
     async run() {
@@ -393,7 +393,7 @@ const METRICS = Object.freeze({
     description: 'Cursos com ativo = 1.',
     formula: 'COUNT(*) FROM cursos WHERE ativo = 1',
     source: 'cursos',
-    period: 'actual (snapshot)',
+    period: 'situação actual',
     chart: null,
     keywords: [/quantos\s+cursos/, /cursos\s+dispon/, /cursos\s+existem/, /total\s+de\s+cursos/, /oferta\s+formativa/, /cursos\s+activos/, /cursos\s+ativos/],
     async run() {
@@ -421,7 +421,7 @@ const METRICS = Object.freeze({
     description: 'Disciplinas com ativo = 1.',
     formula: 'COUNT(*) FROM disciplinas WHERE ativo = 1',
     source: 'disciplinas',
-    period: 'actual (snapshot)',
+    period: 'situação actual',
     chart: null,
     keywords: [/quantas\s+disciplinas/, /disciplinas\s+regist/, /total\s+de\s+disciplinas/, /cadeiras\s+existem/, /total\s+de\s+cadeiras/],
     async run() {
@@ -442,7 +442,7 @@ const METRICS = Object.freeze({
     description: 'Turmas com ativo = 1.',
     formula: 'COUNT(*) FROM turmas WHERE ativo = 1',
     source: 'turmas',
-    period: 'actual (snapshot)',
+    period: 'situação actual',
     chart: null,
     keywords: [/quantas\s+turmas/, /turmas\s+existem/, /total\s+de\s+turmas/, /turmas\s+activas/, /turmas\s+ativas/, /quantidade\s+de\s+turmas/],
     async run() {
@@ -463,7 +463,7 @@ const METRICS = Object.freeze({
     description: "Matrículas com status = 'ativa'.",
     formula: "COUNT(*) FROM matriculas WHERE status = 'ativa'",
     source: 'matriculas',
-    period: 'actual (snapshot)',
+    period: 'situação actual',
     chart: null,
     keywords: [/matr[ií]culas?\s+activ/, /matr[ií]culas?\s+ativ/, /quantas\s+matr[ií]culas/, /n[uú]mero\s+de\s+matr[ií]culas\s+activas?/, /matriculados?\s+activos?/, /matriculados?\s+ativos?/],
     async run() {
@@ -484,7 +484,7 @@ const METRICS = Object.freeze({
     description: 'Contagem de matrículas agrupada por status.',
     formula: 'COUNT(*) GROUP BY status FROM matriculas',
     source: 'matriculas',
-    period: 'actual (snapshot)',
+    period: 'situação actual',
     chart: 'pie',
     keywords: [/matr[ií]culas?\s+por\s+estado/, /estado\s+das?\s+matr[ií]culas/, /matr[ií]culas?\s+cancelad/, /matr[ií]culas?\s+conclu/, /situa[cç][aã]o\s+das?\s+matr[ií]culas/, /distribui[cç][aã]o\s+das?\s+matr[ií]culas/],
     async run() {
@@ -531,7 +531,7 @@ const METRICS = Object.freeze({
     description: 'Total de registos na tabela inscricoes.',
     formula: 'COUNT(*) FROM inscricoes',
     source: 'inscricoes',
-    period: 'actual (snapshot)',
+    period: 'situação actual',
     chart: null,
     keywords: [/inscri[cç][oõ]es?\s+realiz/, /quantas\s+inscri/, /total\s+de\s+inscri/, /n[uú]mero\s+de\s+candidaturas/, /candidaturas?\s+recebid/, /inscri[cç][oõ]es?\s+por\s+estado/],
     async run() {
@@ -1211,7 +1211,7 @@ const METRICS = Object.freeze({
     description: 'Indicadores estruturais e resultados de aprovação trimestral calculados por aluno e disciplina, sem contar notas individuais como aprovações.',
     formula: 'Contagens institucionais + taxa de aprovação dos resultados aluno-disciplina-trimestre completos.',
     source: 'alunos, usuarios, cursos, turmas, disciplinas, matriculas, inscricoes, notas',
-    period: 'snapshot institucional + resultados trimestrais completos',
+    period: 'situação actual + resultados trimestrais completos',
     chart: 'bar',
     keywords: [/resumo\s+executivo/, /indicadores?\s+[uú]teis/, /tend[eê]ncias?/, /panorama/, /vis[aã]o\s+geral/, /vis[aã]o\s+global/, /situa[cç][aã]o\s+geral/, /estado\s+geral\s+do\s+col[eé]gio/, /como\s+est[aá]\s+o\s+col[eé]gio/, /relat[oó]rio\s+de\s+gest[aã]o/, /indicadores\s+da\s+escola/, /balan[cç]o\s+da\s+institui[cç][aã]o/, /faz\s+um\s+resumo\s+da\s+escola/],
     async run() {
@@ -1261,7 +1261,7 @@ const METRICS = Object.freeze({
     description: 'Cruza indicadores institucionais com resultados académicos completos e incompletos por classe, disciplina e trimestre.',
     formula: 'Snapshot institucional + agregação dos resultados por classe/disciplina/trimestre; aprovação = resultados completos positivos / resultados completos.',
     source: 'alunos, usuarios, cursos, turmas, disciplinas, matriculas, inscricoes, notas',
-    period: 'snapshot institucional + resultados por classe, disciplina e trimestre',
+    period: 'situação actual + resultados por classe, disciplina e trimestre',
     chart: 'bar',
     keywords: [],
     async run() {
