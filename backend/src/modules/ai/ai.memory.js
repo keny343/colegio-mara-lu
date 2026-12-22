@@ -172,6 +172,25 @@ async function listMemories(userId, assistant) {
   }
 }
 
+// Contexto partilhado: o que a pessoa pediu para lembrar vale nos três
+// assistentes (são sempre memórias do próprio utilizador).
+async function listAllMemories(userId) {
+  try {
+    const [rows] = await db.query(
+      `SELECT id, content, assistant, created_at AS createdAt
+         FROM ai_user_memory
+        WHERE user_id = ?
+        ORDER BY created_at ASC
+        LIMIT ${MAX_MEMORIES * 3}`,
+      [userId]
+    );
+    return rows;
+  } catch (error) {
+    if (isMissingStructure(error)) return [];
+    throw error;
+  }
+}
+
 async function addMemory(userId, assistant, content) {
   const [[{ total }]] = await db.query(
     'SELECT COUNT(*) AS total FROM ai_user_memory WHERE user_id = ? AND assistant = ?',
@@ -370,6 +389,7 @@ module.exports = {
   classifyCommand,
   rejectReason,
   listMemories,
+  listAllMemories,
   addMemory,
   deleteMemory,
   clearMemories,

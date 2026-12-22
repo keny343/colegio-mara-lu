@@ -1,4 +1,5 @@
 const aiExport = require('./ai.export');
+const aiRouting = require('./ai.routing');
 const aiAlerts = require('./ai.alerts');
 const aiInsights = require('./ai.insights');
 const aiMetrics = require('./ai.metrics');
@@ -89,7 +90,7 @@ async function runWithMemory({ assistant, message, history, user, conversationId
   await aiMemory.saveState(conversationId, state);
   const [earlierTopics, memories] = await Promise.all([
     aiMemory.loadEarlierTopics(conversationId, aiConversations.HISTORY_LIMIT),
-    aiMemory.listMemories(user.id, assistant),
+    aiMemory.listAllMemories(user.id),
   ]);
 
   const result = await runAssistant({
@@ -103,6 +104,12 @@ async function runWithMemory({ assistant, message, history, user, conversationId
   // O BI regista o último indicador para seguimentos em conversas longas.
   if (result && result.metric && result.metric.id && result.metric.id !== state.metric) {
     await aiMemory.saveState(conversationId, { ...state, metric: result.metric.id });
+  }
+  // Integração: indica outro assistente quando a pergunta é da área dele.
+  const suggestion = aiRouting.suggestFor(assistant, message, user, result);
+  if (suggestion && result && typeof result.reply === 'string') {
+    result.reply = `${result.reply}\n\n${suggestion.text}`;
+    result.suggestedAssistant = suggestion.assistant;
   }
   return result;
 }

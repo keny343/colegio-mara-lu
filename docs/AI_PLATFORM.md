@@ -14,9 +14,9 @@ o que falta.
 | 4 | RAG e conhecimento | Base local de regras do sistema + legislação oficial (MED); ferramenta `pesquisar_regulamentos` |
 | 5 | Ferramentas e autonomia | Ferramentas de leitura implementadas; SQL livre desligado; falta validação na Groq |
 | 6 | Assistente Geral | Em curso: avaliação do aluno («estou bem?»), alunos em risco e provas por lançar para professor/coordenação/direcção, guia por perfil |
-| 7 | Assistente Institucional | Por iniciar |
+| 7 | Assistente Institucional | Disciplinas com mais negativas, projecção de recurso por turma, respostas por classe/turma |
 | 8 | Assistente BI | Em curso: explicações de seguimento, linguagem simples, aviso de poucos dados, conversa livre com a ferramenta `calcular_indicador`; exportação Excel/PDF; indicadores institucionais (lançamento de notas, assiduidade por turma, evolução de inscrições) e painel da direcção no Dashboard |
-| 9 | Integração | Por iniciar |
+| 9 | Integração | Dicas de encaminhamento entre assistentes (conforme o perfil) e memória do utilizador partilhada |
 | 10 | Testes e produção | Por iniciar |
 
 ## Fase 2 — Fundação de inteligência
