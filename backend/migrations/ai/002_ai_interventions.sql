@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS ai_intervention_plans (
     FOREIGN KEY (created_by) REFERENCES usuarios(id) ON DELETE RESTRICT,
   CONSTRAINT fk_ai_intervention_approved_by
     FOREIGN KEY (approved_by) REFERENCES usuarios(id) ON DELETE SET NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE IF NOT EXISTS ai_intervention_tasks (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS ai_intervention_tasks (
     FOREIGN KEY (professor_id) REFERENCES usuarios(id) ON DELETE SET NULL,
   CONSTRAINT fk_ai_intervention_task_notification
     FOREIGN KEY (notification_id) REFERENCES notificacoes(id) ON DELETE SET NULL
- ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+ ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Mantém compatibilidade se uma versão anterior desta migração já tiver criado a tabela.
 ALTER TABLE ai_intervention_tasks
@@ -80,4 +80,4 @@ CREATE TABLE IF NOT EXISTS ai_intervention_audit (
     FOREIGN KEY (plan_id) REFERENCES ai_intervention_plans(id) ON DELETE CASCADE,
   CONSTRAINT fk_ai_intervention_audit_actor
     FOREIGN KEY (actor_id) REFERENCES usuarios(id) ON DELETE RESTRICT
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

@@ -11,10 +11,16 @@
  *
  * Protecção: recusa-se a correr se a tabela `usuarios` já tiver registos,
  * porque setup_aiven.sql apaga e recria as tabelas. Nunca usar em produção
- * com dados reais.
+ * com dados reais. Se a base tiver tabelas de uma tentativa anterior (sem
+ * utilizadores), só as apaga com --reset.
  *
- *   node scripts/bootstrap-database.js          # só estrutura
- *   node scripts/bootstrap-database.js --seed   # estrutura + demonstração
+ * Collation: tudo em utf8mb4_general_ci, a mesma da ligação do mysql2.
+ * No TiDB, misturar collations (unicode_ci, bin, general_ci) dá
+ * "Illegal mix of collations" em comparações entre colunas e literais.
+ *
+ *   node scripts/bootstrap-database.js                  # só estrutura
+ *   node scripts/bootstrap-database.js --seed           # estrutura + demonstração
+ *   node scripts/bootstrap-database.js --reset --seed   # apaga tabelas vazias de tentativas anteriores
  */
 require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
 const fs = require('fs');
@@ -24,6 +30,8 @@ const mysql = require('mysql2/promise');
 
 const ROOT = path.join(__dirname, '..');
 const withSeed = process.argv.includes('--seed');
+const withReset = process.argv.includes('--reset');
+const COLLATION = 'utf8mb4_general_ci';
 
 function connectionOptions(database) {
   return {
@@ -65,7 +73,7 @@ async function main() {
   console.log(`Base de dados: ${database} em ${process.env.DB_HOST || '127.0.0.1'}`);
 
   const admin = await mysql.createConnection(connectionOptions(undefined));
-  await admin.query(`CREATE DATABASE IF NOT EXISTS \`${database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
+  await admin.query(`CREATE DATABASE IF NOT EXISTS \`${database}\` CHARACTER SET utf8mb4 COLLATE ${COLLATION}`);
   await admin.end();
 
   const conn = await mysql.createConnection(connectionOptions(database));
@@ -80,6 +88,25 @@ async function main() {
         );
       }
     }
+
+    const [existing] = await conn.query(
+      'SELECT table_name AS name FROM information_schema.tables WHERE table_schema = DATABASE()'
+    );
+    if (existing.length) {
+      if (!withReset) {
+        throw new Error(
+          `A base já tem ${existing.length} tabela(s) (sem utilizadores), provavelmente de uma tentativa anterior. ` +
+          'Para as apagar e começar do zero, corra outra vez com --reset.'
+        );
+      }
+      console.log(`0. A apagar ${existing.length} tabela(s) de uma tentativa anterior`);
+      await conn.query('SET FOREIGN_KEY_CHECKS=0');
+      for (const { name } of existing) {
+        await conn.query(`DROP TABLE IF EXISTS \`${String(name).replace(/`/g, '')}\``);
+      }
+      await conn.query('SET FOREIGN_KEY_CHECKS=1');
+    }
+    await conn.query(`ALTER DATABASE \`${database}\` CHARACTER SET utf8mb4 COLLATE ${COLLATION}`);
 
     console.log('1. Estrutura base');
     await runSqlFile(conn, 'setup_aiven.sql');

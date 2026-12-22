@@ -32,6 +32,9 @@ npm run db:bootstrap -- --seed
 ```
 
 O script recusa-se a correr se `usuarios` já tiver registos, porque recria as tabelas.
+Se uma tentativa anterior deixou tabelas vazias, corre `npm run db:bootstrap -- --reset --seed`.
+Todas as tabelas ficam em `utf8mb4_general_ci`, a collation da ligação do `mysql2`;
+no TiDB, misturar collations dá "Illegal mix of collations".
 
 ## 3. Conta de leitura do BI (no SQL Editor do TiDB)
 

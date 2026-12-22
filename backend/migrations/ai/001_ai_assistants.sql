@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS ai_conversations (
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   INDEX idx_ai_conversations_owner (user_id, assistant, updated_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE IF NOT EXISTS ai_messages (
   id CHAR(36) NOT NULL,
@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS ai_messages (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   INDEX idx_ai_messages_conversation (conversation_id, created_at, id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE IF NOT EXISTS ai_usage_budget (
   id TINYINT UNSIGNED NOT NULL,
@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS ai_usage_budget (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE IF NOT EXISTS ai_usage_reservations (
   id CHAR(36) NOT NULL,
@@ -42,7 +42,7 @@ CREATE TABLE IF NOT EXISTS ai_usage_reservations (
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   INDEX idx_ai_reservations_expiry (expires_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE IF NOT EXISTS ai_usage_ledger (
   request_id CHAR(36) NOT NULL,
@@ -60,7 +60,7 @@ CREATE TABLE IF NOT EXISTS ai_usage_ledger (
   PRIMARY KEY (request_id),
   INDEX idx_ai_ledger_assistant (assistant, created_at),
   INDEX idx_ai_ledger_status (status, created_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 CREATE TABLE IF NOT EXISTS ai_request_audit (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -83,7 +83,7 @@ CREATE TABLE IF NOT EXISTS ai_request_audit (
   INDEX idx_ai_audit_user (user_id, created_at),
   INDEX idx_ai_audit_assistant (assistant, created_at),
   INDEX idx_ai_audit_request (request_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 -- Cria o orçamento inicial apenas se ainda não existir; preserva o valor actual.
 INSERT IGNORE INTO ai_usage_budget (id, budget_usd, spent_usd)
