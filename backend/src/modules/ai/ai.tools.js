@@ -15,6 +15,7 @@
 const db = require('../../config/database');
 const rules = require('../../utils/academicoRules');
 const institutionalKnowledge = require('./ai.institutional');
+const knowledge = require('./ai.knowledge');
 
 const MAX_RESULT_CHARS = 6000;
 const LIST_LIMIT = 50;
@@ -479,6 +480,25 @@ const TOOLS = [
     allowed: () => true,
     async run() {
       return { regras: REGRAS_AVALIACAO };
+    },
+  },
+  {
+    name: 'pesquisar_regulamentos',
+    description: 'Pesquisa as regras do colégio e resumos da legislação angolana de avaliação (recurso, exame extraordinário, melhoria de nota, reclamação de notas, transição, faltas, exames nacionais, 2.ª chamada). Devolve trechos com a referência oficial. Usa para perguntas sobre regras, não para dados de um aluno.',
+    parameters: {
+      type: 'object',
+      properties: {
+        pergunta: { type: 'string', description: 'A pergunta ou o tema, em poucas palavras.' },
+      },
+      required: ['pergunta'],
+      additionalProperties: false,
+    },
+    assistants: ['general', 'institutional'],
+    allowed: () => true,
+    async run(_user, args) {
+      const pergunta = String(args.pergunta || '').slice(0, 300);
+      if (!pergunta.trim()) return { erro: 'pedido_invalido', mensagem: 'Indique o tema a pesquisar.' };
+      return knowledge.toToolResult(pergunta);
     },
   },
   {

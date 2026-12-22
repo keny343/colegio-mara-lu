@@ -18,6 +18,7 @@ describe('Ferramentas — quem pode usar o quê', () => {
       'minha_situacao_academica',
       'minhas_disciplinas',
       'minhas_inscricoes',
+      'pesquisar_regulamentos',
       'regras_avaliacao',
     ]);
   });
@@ -28,6 +29,7 @@ describe('Ferramentas — quem pode usar o quê', () => {
       'listar_turmas',
       'notas_da_turma',
       'pauta_da_turma',
+      'pesquisar_regulamentos',
       'regras_avaliacao',
     ]);
   });

@@ -5,6 +5,7 @@ const aiClient = require('./ai.client');
 const aiEngine = require('./ai.engine');
 const aiMemory = require('./ai.memory');
 const aiTools = require('./ai.tools');
+const knowledge = require('./ai.knowledge');
 
 const ASSISTANTS = Object.freeze({
   general: {
@@ -63,6 +64,7 @@ const TOOLS_GUIDE = [
   '- Antes de dizeres que não tens acesso a uma informação, confirma se alguma ferramenta a dá (por exemplo, professores de uma disciplina estão em consultar_registos com entidade "professores" e filtro "disciplina").',
   '- Se nenhuma ferramenta cobrir a pergunta, diz que ainda não consegues responder a isso e indica apenas o nome do menu mais adequado da lista de menus; não descrevas submenus, filtros ou passos dentro dessa página.',
   '- Mostra só o que a pessoa pediu; não exponhas dados de outras pessoas para além do necessário.',
+  '- Regras e legislação (recurso, exame extraordinário, melhoria de nota, reclamações, transição, faltas, exames nacionais): usa pesquisar_regulamentos e responde só com o que vier nos resultados, citando a referência. As regras do sistema têm prioridade; a legislação é informativa e o caso concreto confirma-se com a secretaria. Se não houver resultados, diz que não tens essa regra e indica a secretaria.',
   '- Notas: enquanto o ano lectivo não terminar ou faltarem provas, não digas que a pessoa está "aprovada" — diz "neste momento" e aponta como pontos de atenção as médias de trimestre ou as provas abaixo do mínimo (5 até à 6.ª classe, 10 a partir da 7.ª).',
 ].join('\n');
 
@@ -269,6 +271,19 @@ function formatGrade(value) {
  * Encaminhamento por regras (modo sem IA) para perguntas frequentes do
  * aluno sobre os seus próprios dados. Usa as mesmas ferramentas do modo IA.
  */
+const RULES_QUESTION = /recurso|reprov|chumb|transi[tç]|transitar|reclam|revis[aã]o (da|de) prova|melhoria|melhorar (a )?(minha )?nota|extraordin[aá]ri|(2\.?\s*[ªa]|segunda) chamada|faltei|perdi o exame|decreto|regulamento|lei de bases|legisla/i;
+
+// Perguntas gerais ("como funciona a avaliação…") já têm um resumo completo
+// das regras do sistema; as fontes entram quando o tema é específico.
+const SPECIFIC_RULES = /reclam|revis[aã]o (da|de) prova|melhoria|melhorar (a )?(minha )?nota|extraordin[aá]ri|faltei|perdi o exame|decreto|regulamento|lei de bases|legisla/i;
+
+function isRulesQuestion(message) {
+  const text = String(message || '');
+  if (!RULES_QUESTION.test(text)) return false;
+  if (/\bavalia[cç][aã]o\b/i.test(text) && !SPECIFIC_RULES.test(text)) return false;
+  return true;
+}
+
 async function routeWithoutAI(assistant, actor, message) {
   if (assistant !== 'general' && assistant !== 'institutional') return null;
   const text = aiAutonomy.normalizeText(message);
@@ -437,6 +452,13 @@ async function reply({ assistant, message, history, userRole, userId = null, con
     if (routed) {
       return { assistant: ASSISTANTS[assistant], mode: 'mock', reply: routed.reply, toolsUsed: routed.toolsUsed };
     }
+    // Sem IA: perguntas sobre regras e legislação são respondidas com as fontes.
+    if (isRulesQuestion(contextualMessage)) {
+      const answer = knowledge.buildDirectAnswer(contextualMessage);
+      if (answer) {
+        return { assistant: ASSISTANTS[assistant], mode: 'mock', reply: answer, toolsUsed: ['pesquisar_regulamentos'] };
+      }
+    }
     const institutionalContext = assistant === 'institutional' && needsCatalogContext
       ? await institutionalKnowledge.getInstitutionalContext()
       : '';
@@ -492,6 +514,7 @@ async function reply({ assistant, message, history, userRole, userId = null, con
 }
 
 module.exports = {
+  isRulesQuestion,
   ASSISTANTS,
   MAX_MESSAGE_LENGTH,
   normalizeMessage,

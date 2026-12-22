@@ -1,0 +1,128 @@
+[
+  {
+    "slug": "sistema-escalas-aprovacao",
+    "tipo": "sistema",
+    "titulo": "Escalas e aprovação por disciplina (regra aplicada no sistema)",
+    "referencia": "Sistema do Colégio — regras de avaliação implementadas",
+    "url": null,
+    "texto": "No sistema, da 1.ª à 6.ª classe as notas vão de 0 a 10 e a disciplina é aprovada com pelo menos 5. Da 7.ª à 13.ª classe as notas vão de 0 a 20 e a disciplina é aprovada com pelo menos 10. Há 3 trimestres, cada um com prova parcial e prova trimestral (1PP, 1PT, 2PP, 2PT, 3PP, 3PT). Um aluno sem todas as notas de um período fica incompleto, não reprovado.",
+    "palavras_chave": "escala notas aprovação aprovar passar média mínima 5 10 valores trimestre parcial trimestral incompleto"
+  },
+  {
+    "slug": "sistema-exame-defesa",
+    "tipo": "sistema",
+    "titulo": "Exame Nacional e Defesa Final (regra aplicada no sistema)",
+    "referencia": "Sistema do Colégio — configuração de avaliação por classe e curso",
+    "url": null,
+    "texto": "No sistema, quando a classe tem Exame Nacional ou Defesa Final configurado, a média final da disciplina é 70% da média da escola e 30% da nota do exame ou da defesa. Se a média inicial ficar abaixo do mínimo, há 2.ª chamada. A configuração é definida por classe e, quando aplicável, por curso.",
+    "palavras_chave": "exame nacional defesa final média final ponderação 70 30 segunda chamada 2.ª chamada"
+  },
+  {
+    "slug": "sistema-recurso",
+    "tipo": "sistema",
+    "titulo": "Recurso (regra aplicada no sistema)",
+    "referencia": "Sistema do Colégio — pauta final e recurso",
+    "url": null,
+    "texto": "No sistema: da 1.ª à 6.ª classe não há recurso. Da 7.ª à 9.ª classe o aluno pode ir a recurso com até duas negativas, excepto se forem Língua Portuguesa e Matemática ao mesmo tempo. Da 10.ª à 13.ª classe pode ir a recurso com até três negativas, excepto se incluírem Língua Portuguesa e uma disciplina-chave do curso.",
+    "palavras_chave": "recurso exame de recurso negativas reprovar disciplinas língua portuguesa matemática disciplina chave nuclear transitar"
+  },
+  {
+    "slug": "raa-106-26-escalas",
+    "tipo": "legislacao",
+    "titulo": "Regulamento da Avaliação das Aprendizagens — escalas de classificação",
+    "referencia": "Decreto Executivo n.º 106/26 (RAA), art. 14.º",
+    "url": "https://angolex.com/paginas/decreto-executivo/regulamento-da-avaliacao-das-aprendizagens-dos-subsistemas-da-educacao-pre-escolar-ensino-geral-e-educacao-de-adultos-raa-106a-26a.html",
+    "texto": "O ensino primário usa uma escala de 1 a 10 valores (Excelente, Bom, Suficiente, Insuficiente); nos ciclos I e II do primário a avaliação é qualitativa e descritiva. O ensino secundário usa uma escala de 0 a 20 valores (Excelente, Bom, Suficiente, Insuficiente, Mau). As classificações trimestrais e finais são arredondadas às unidades.",
+    "palavras_chave": "escala classificação valores primário secundário arredondamento qualitativa"
+  },
+  {
+    "slug": "raa-106-26-avaliacoes",
+    "tipo": "legislacao",
+    "titulo": "Regulamento da Avaliação das Aprendizagens — avaliações realizadas",
+    "referencia": "Decreto Executivo n.º 106/26 (RAA), arts. 20.º e 22.º",
+    "url": "https://angolex.com/paginas/decreto-executivo/regulamento-da-avaliacao-das-aprendizagens-dos-subsistemas-da-educacao-pre-escolar-ensino-geral-e-educacao-de-adultos-raa-106a-26a.html",
+    "texto": "No ensino primário e no I e II ciclos do secundário realizam-se a avaliação contínua por disciplina, a prova trimestral e o exame nacional. No secundário, o exame nacional é feito na 9.ª e na 12.ª classes. Nas classes de transição, a prova do III trimestre é elaborada pela subdirecção pedagógica. As fórmulas das médias estão no Anexo III do regulamento.",
+    "palavras_chave": "avaliação contínua prova trimestral exame nacional 9.ª 12.ª classe fórmula média anexo"
+  },
+  {
+    "slug": "raa-106-26-aprovacao-primario",
+    "tipo": "legislacao",
+    "titulo": "Aprovação e reprovação no ensino primário",
+    "referencia": "Decreto Executivo n.º 106/26 (RAA), art. 19.º",
+    "url": "https://angolex.com/paginas/decreto-executivo/regulamento-da-avaliacao-das-aprendizagens-dos-subsistemas-da-educacao-pre-escolar-ensino-geral-e-educacao-de-adultos-raa-106a-26a.html",
+    "texto": "No ensino primário o aluno é aprovado com classificação final de Suficiente em todas as disciplinas. Reprova com classificação final inferior a 5 valores em qualquer disciplina, com frequência inferior a dois terços das aulas ou por acto de indisciplina grave.",
+    "palavras_chave": "aprovação reprovação primário suficiente 5 valores frequência dois terços faltas indisciplina reprovar reprovação reprovam chumbar"
+  },
+  {
+    "slug": "raa-106-26-transicao-i-ciclo",
+    "tipo": "legislacao",
+    "titulo": "Transição no I ciclo do secundário (7.ª a 9.ª classe)",
+    "referencia": "Decreto Executivo n.º 106/26 (RAA), art. 23.º, n.os 1 a 7",
+    "url": "https://angolex.com/paginas/decreto-executivo/regulamento-da-avaliacao-das-aprendizagens-dos-subsistemas-da-educacao-pre-escolar-ensino-geral-e-educacao-de-adultos-raa-106a-26a.html",
+    "texto": "Nas classes de transição transita-se com 10 ou mais valores em todas as disciplinas. Na 7.ª e na 8.ª classes pode transitar-se com nota de 7 a 9 em até duas disciplinas, excepto Língua Portuguesa e Matemática; a disciplina não aprovada é recuperada em exame extraordinário até ao I trimestre da classe seguinte, e não é possível matricular-se na 9.ª com disciplina da 8.ª por aprovar. Na 9.ª classe aprova-se com 10 ou mais valores em todas as disciplinas. Há retenção por faltas injustificadas num trimestre: 3, 4 ou 5 faltas, conforme a disciplina tenha 1, 2 ou mais tempos semanais.",
+    "palavras_chave": "transição transitar 7.ª 8.ª 9.ª classe negativas exame extraordinário faltas injustificadas retenção língua portuguesa matemática reprovar reprovação reprovam chumbar"
+  },
+  {
+    "slug": "raa-106-26-transicao-ii-ciclo",
+    "tipo": "legislacao",
+    "titulo": "Transição no II ciclo do secundário (10.ª a 12.ª classe)",
+    "referencia": "Decreto Executivo n.º 106/26 (RAA), art. 23.º, n.os 10 a 15",
+    "url": "https://angolex.com/paginas/decreto-executivo/regulamento-da-avaliacao-das-aprendizagens-dos-subsistemas-da-educacao-pre-escolar-ensino-geral-e-educacao-de-adultos-raa-106a-26a.html",
+    "texto": "Na 10.ª e na 11.ª classes pode transitar-se com nota de 7 a 9 em até três disciplinas, desde que não sejam ao mesmo tempo Língua Portuguesa e duas disciplinas da área de formação; a disciplina não aprovada é recuperada em exame extraordinário até ao I trimestre da classe seguinte, e não é possível inscrever-se na 12.ª com disciplina da 11.ª por aprovar. Na 12.ª classe aprova-se com 10 ou mais valores em todas as disciplinas.",
+    "palavras_chave": "transição transitar 10.ª 11.ª 12.ª classe negativas área de formação exame extraordinário língua portuguesa"
+  },
+  {
+    "slug": "raa-106-26-exame-recurso",
+    "tipo": "legislacao",
+    "titulo": "Exame de recurso",
+    "referencia": "Decreto Executivo n.º 106/26 (RAA), art. 33.º",
+    "url": "https://angolex.com/paginas/decreto-executivo/regulamento-da-avaliacao-das-aprendizagens-dos-subsistemas-da-educacao-pre-escolar-ensino-geral-e-educacao-de-adultos-raa-106a-26a.html",
+    "texto": "O exame de recurso aplica-se à 6.ª, 9.ª e 12.ª classes. Na 6.ª classe pode ir a recurso quem tiver até duas negativas entre 3 e 4 valores, sem serem ao mesmo tempo Língua Portuguesa e Matemática; aprova-se com 5 valores. Na 9.ª classe, até três médias finais negativas entre 6 e 9, sem serem ao mesmo tempo Língua Portuguesa e Matemática; aprova-se com 10. Na 12.ª classe, até três médias negativas entre 6 e 9, com algumas combinações de disciplinas excluídas; aprova-se com 10. A nota do exame de recurso é única e substitui a anterior.",
+    "palavras_chave": "recurso exame de recurso 6.ª 9.ª 12.ª classe negativas nota mínima substitui língua portuguesa matemática"
+  },
+  {
+    "slug": "raa-106-26-exame-extraordinario",
+    "tipo": "legislacao",
+    "titulo": "Exame extraordinário",
+    "referencia": "Decreto Executivo n.º 106/26 (RAA), art. 34.º",
+    "url": "https://angolex.com/paginas/decreto-executivo/regulamento-da-avaliacao-das-aprendizagens-dos-subsistemas-da-educacao-pre-escolar-ensino-geral-e-educacao-de-adultos-raa-106a-26a.html",
+    "texto": "O exame extraordinário destina-se, entre outros, a alunos das classes de transição do I e II ciclos do secundário que transitaram com disciplinas por aprovar. Só pode ser feito uma vez por disciplina em cada ano lectivo e a nota obtida substitui a anterior.",
+    "palavras_chave": "exame extraordinário disciplina por aprovar transição uma vez nota substitui"
+  },
+  {
+    "slug": "raa-106-26-melhoria",
+    "tipo": "legislacao",
+    "titulo": "Exame de melhoria de nota",
+    "referencia": "Decreto Executivo n.º 106/26 (RAA), art. 36.º",
+    "url": "https://angolex.com/paginas/decreto-executivo/regulamento-da-avaliacao-das-aprendizagens-dos-subsistemas-da-educacao-pre-escolar-ensino-geral-e-educacao-de-adultos-raa-106a-26a.html",
+    "texto": "Pode pedir-se exame de melhoria de nota com notas de 5 a 8 no ensino primário e de 10 a 16 no secundário, em até 3 disciplinas no primário e até 5 no secundário. Faz-se na época do exame de recurso, só no ano lectivo em que a disciplina foi aprovada. Fica a nota mais alta. O pedido é feito até 48 horas depois da publicação dos resultados.",
+    "palavras_chave": "melhoria de nota exame de melhoria subir nota 48 horas pedido melhorar melhor nota alta"
+  },
+  {
+    "slug": "raa-106-26-reclamacao",
+    "tipo": "legislacao",
+    "titulo": "Reclamação e revisão de provas",
+    "referencia": "Decreto Executivo n.º 106/26 (RAA), art. 38.º",
+    "url": "https://angolex.com/paginas/decreto-executivo/regulamento-da-avaliacao-das-aprendizagens-dos-subsistemas-da-educacao-pre-escolar-ensino-geral-e-educacao-de-adultos-raa-106a-26a.html",
+    "texto": "O aluno ou o encarregado de educação pode reclamar da avaliação final do ano lectivo, por escrito e de forma fundamentada, dirigindo-se à direcção da escola até 48 horas depois da publicação dos resultados. Se a reclamação for aceite, a direcção cria uma comissão para reavaliar a prova. As reclamações dos exames nacionais seguem o regulamento dos exames nacionais.",
+    "palavras_chave": "reclamação reclamar revisão de prova nota injusta 48 horas direcção comissão encarregado"
+  },
+  {
+    "slug": "de-81-26-exames-nacionais",
+    "tipo": "legislacao",
+    "titulo": "Regulamento dos Exames Nacionais 2025-2026",
+    "referencia": "Decreto Executivo n.º 81/26, arts. 1.º, 4.º, 18.º, 19.º e 21.º",
+    "url": "https://angolex.com/paginas/decreto-executivo/regulamento-dos-exames-nacionais-para-o-ano-lectivo-2025a-2026a-81a-26a.html",
+    "texto": "Os exames nacionais do ano lectivo 2025-2026 abrangem a 6.ª classe, a 9.ª classe e a 12.ª classe (e as classes equivalentes da educação de adultos). As datas são definidas por edital do Ministério da Educação. Reprova quem tiver média final inferior a 5 valores (primário) ou a 10 valores (secundário) em qualquer disciplina. A 2.ª chamada destina-se a quem faltou à 1.ª por motivo justificado (por exemplo doença ou falecimento de familiar próximo) e deve ser pedida até 24 horas depois da prova perdida.",
+    "palavras_chave": "exame nacional exames nacionais 6.ª 9.ª 12.ª classe datas edital segunda chamada 2.ª chamada faltar exame 24 horas faltei faltar falta perdi"
+  },
+  {
+    "slug": "lei-32-20-bases",
+    "tipo": "legislacao",
+    "titulo": "Lei de Bases do Sistema de Educação e Ensino",
+    "referencia": "Lei n.º 17/16, de 7 de Outubro, alterada e republicada pela Lei n.º 32/20, de 12 de Agosto",
+    "url": "https://lex.ao/docs/assembleia-nacional/2020/lei-n-o-32-20-de-12-de-agosto/",
+    "texto": "A Lei de Bases estabelece os princípios e a organização do sistema de educação e ensino em Angola, incluindo a estrutura dos subsistemas, as idades de referência, a gratuitidade do ensino primário e as modalidades de ensino. A organização do ensino primário e secundário geral é desenvolvida pelo Decreto Presidencial n.º 162/23, de 1 de Agosto.",
+    "palavras_chave": "lei de bases sistema de educação ensino primário secundário gratuitidade estrutura idades organização"
+  }
+]

@@ -11,7 +11,7 @@ o que falta.
 | 1 | Auditoria técnica | Concluída (21 dez 2026) |
 | 2 | Fundação de inteligência (motor, orçamento, erros, diagnóstico) | Implementada; motor em modo de demonstração (OpenAI por activar) |
 | 3 | Memória e contexto | Implementada; falta migração em produção e teste com OpenAI |
-| 4 | RAG e conhecimento | Por iniciar |
+| 4 | RAG e conhecimento | Base local de regras do sistema + legislação oficial (MED); ferramenta `pesquisar_regulamentos` |
 | 5 | Ferramentas e autonomia | Ferramentas de leitura implementadas; SQL livre desligado; falta validação na Groq |
 | 6 | Assistente Geral | Por iniciar |
 | 7 | Assistente Institucional | Por iniciar |
@@ -206,6 +206,31 @@ Responses API (`backend/src/modules/ai/ai.provider.js`):
 Activação no Render: `OPENAI_ENABLED=true`, `AI_PROVIDER=groq`, `GROQ_API_KEY=<chave>`
 e, opcionalmente, `OPENAI_MODEL`. Validar com
 `/api/assistants/engine/diagnostics?probe=1` (não consome tokens).
+
+## Fase 4 — Conhecimento (regras do sistema e legislação)
+
+- Fontes em `backend/knowledge/fontes.json`, uma por tema, com `tipo`
+  (`sistema` ou `legislacao`), título, referência oficial, ligação e texto
+  curto escrito por nós (resumo, não cópia do diploma).
+- `ai.knowledge.js` pesquisa localmente por palavras-chave (sem acentos, com
+  pesos para título/palavras-chave). Não usa embeddings nem serviços pagos.
+- Em empate, as regras do sistema vêm antes da legislação. A legislação é
+  sempre apresentada como informativa: o caso concreto confirma-se com a
+  secretaria.
+- Com IA: ferramenta `pesquisar_regulamentos` (todos os perfis, Geral e
+  Institucional). Sem IA: perguntas específicas (recurso, reclamação,
+  melhoria, exame extraordinário, 2.ª chamada, faltei ao exame, legislação)
+  mostram a melhor fonte com a referência.
+- Fontes usadas: Decreto Executivo n.º 106/26 (Regulamento da Avaliação das
+  Aprendizagens), Decreto Executivo n.º 81/26 (Exames Nacionais 2025-2026),
+  Lei n.º 17/16 alterada pela Lei n.º 32/20 (Lei de Bases).
+- **Por confirmar com a direcção pedagógica:** o RAA 106/26 permite recurso na
+  9.ª classe com até três negativas (6 a 9) e prevê exame extraordinário na
+  7.ª/8.ª e 10.ª/11.ª; o sistema aplica até duas negativas na 7.ª–9.ª. O peso
+  70/30 do exame também não aparece nos textos consultados (o diploma remete
+  para o Anexo III).
+- Para acrescentar uma fonte: nova entrada no JSON + `npm test`
+  (o teste valida campos, tipo e ligação das leis).
 
 ## Fase 5 — Ferramentas (leitura) e fim do SQL livre
 
