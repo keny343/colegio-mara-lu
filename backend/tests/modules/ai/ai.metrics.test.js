@@ -317,6 +317,19 @@ describe('AI metrics catalogue', () => {
     expect(result.table.rows.some((row) => row.aluno === 'Carla' || row.aluno === 'Elisa')).toBe(false);
   });
 
+  test('turmas sem curso mas com disciplinas atribuídas (primário, I ciclo) contam nas taxas', async () => {
+    jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(true);
+    const query = jest.spyOn(analyticsDb, 'query').mockResolvedValue([[
+      academicRow({ matricula_id: 5, aluno_id: 20, aluno: 'Aluno 7.ª', curso_id: null, tem_atribuicoes: 1, disciplina_id: 1, disciplina: 'Matemática' }),
+      academicRow({ matricula_id: 6, aluno_id: 21, aluno: 'Sem atribuições', curso_id: null, tem_atribuicoes: 0, disciplina_id: 1 }),
+    ]]);
+
+    const result = await aiMetrics.runMetric('aproveitamento_global', 'Quais são os resultados anuais?');
+    expect(query.mock.calls[0][0].sql).toContain('turma_professores');
+    expect(result.cards.find((card) => card.label === 'Alunos com resultado positivo').value).toBe(1);
+    expect(result.cards.find((card) => card.label === 'Alunos em turmas sem currículo confirmado').value).toBe(1);
+  });
+
   test('anual apresenta alunos positivos e negativos e exclui quem tem avaliações em falta', async () => {
     jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(true);
     jest.spyOn(analyticsDb, 'query').mockResolvedValue([[

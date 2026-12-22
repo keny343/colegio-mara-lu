@@ -207,6 +207,23 @@ Activação no Render: `OPENAI_ENABLED=true`, `AI_PROVIDER=groq`, `GROQ_API_KEY=
 e, opcionalmente, `OPENAI_MODEL`. Validar com
 `/api/assistants/engine/diagnostics?probe=1` (não consome tokens).
 
+## Dados de teste realistas
+
+`npm run seed:realista` (em `backend/`) cria 6 turmas (5.ª, 7.ª, 9.ª, 10.ª e
+11.ª de Informática, 12.ª de Ciências Económicas e Jurídicas), 61 alunos,
+8 professores, horários, notas dos 3 trimestres (o 3.º ainda a decorrer em 3
+turmas), faltas e 8 inscrições em vários estados.
+
+- Semente fixa: voltar a correr não duplica nem altera nada.
+- Só cria/usa registos próprios: e-mails `@teste.colegio.ao` e as turmas da
+  lista. Senha das contas: a mesma da demonstração.
+- Base remota (TiDB): exige `--confirmar`.
+- Remover: `npm run seed:realista -- --limpar --confirmar`.
+
+O BI passou a usar como currículo de cada turma as disciplinas atribuídas aos
+professores (as mesmas da pauta). Antes, turmas sem curso (primário e
+I ciclo) ficavam fora das taxas.
+
 ## Fase 4 — Conhecimento (regras do sistema e legislação)
 
 - Fontes em `backend/knowledge/fontes.json`, uma por tema, com `tipo`

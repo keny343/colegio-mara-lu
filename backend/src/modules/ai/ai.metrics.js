@@ -79,9 +79,10 @@ function percentagem(parte, total) {
  * configurado com as notas. Assim, uma disciplina sem qualquer lançamento
  * também aparece como incompleta (não desaparece da análise).
  *
- * O currículo disponível no modelo actual é inferido de disciplinas activas,
- * intervalo de classes e curso. Turmas sem curso associado não têm currículo
- * verificável e são excluídas das taxas para evitar resultados enganadores.
+ * O currículo de cada turma são as disciplinas atribuídas aos professores
+ * dessa turma (as mesmas que aparecem na pauta). Sem atribuições, é inferido
+ * das disciplinas activas, das classes e do curso; turmas sem atribuições e
+ * sem curso não têm currículo verificável e são excluídas das taxas.
  */
 async function loadStudentAcademicMatrix() {
   const [rows] = await analyticsDb.query({
@@ -94,6 +95,7 @@ async function loadStudentAcademicMatrix() {
             t.serie_classe AS classe,
             t.curso_id,
             c.nome AS curso,
+            tpa.turma_id IS NOT NULL AS tem_atribuicoes,
             d.id AS disciplina_id,
             d.nome AS disciplina,
             MAX(CASE WHEN n.periodo = '1PP' THEN n.nota END) AS nota_1pp,
@@ -106,11 +108,17 @@ async function loadStudentAcademicMatrix() {
           INNER JOIN alunos a ON a.id = m.aluno_id
           INNER JOIN turmas t ON t.id = m.turma_id
           LEFT JOIN cursos c ON c.id = t.curso_id
+          LEFT JOIN (SELECT DISTINCT turma_id FROM turma_professores) tpa ON tpa.turma_id = t.id
           LEFT JOIN disciplinas d
             ON d.ativo = 1
-            AND (NOT EXISTS (SELECT 1 FROM disciplina_classes dc0 WHERE dc0.disciplina_id = d.id)
-                 OR EXISTS (SELECT 1 FROM disciplina_classes dc WHERE dc.disciplina_id = d.id AND dc.serie_classe = t.serie_classe))
-            AND (d.curso_id = t.curso_id OR d.curso_id IS NULL)
+            AND (
+              (tpa.turma_id IS NOT NULL AND EXISTS (
+                SELECT 1 FROM turma_professores tp WHERE tp.turma_id = t.id AND tp.disciplina_id = d.id))
+              OR (tpa.turma_id IS NULL
+                AND (NOT EXISTS (SELECT 1 FROM disciplina_classes dc0 WHERE dc0.disciplina_id = d.id)
+                     OR EXISTS (SELECT 1 FROM disciplina_classes dc WHERE dc.disciplina_id = d.id AND dc.serie_classe = t.serie_classe))
+                AND (d.curso_id = t.curso_id OR d.curso_id IS NULL))
+            )
           LEFT JOIN notas n
             ON n.matricula_id = m.id
             AND n.disciplina_id = d.id
@@ -119,7 +127,7 @@ async function loadStudentAcademicMatrix() {
             AND t.ativo = 1
             AND t.serie_classe BETWEEN 0 AND 13
           GROUP BY m.id, m.aluno_id, a.nome, t.id, t.nome, t.serie_classe,
-                   t.curso_id, c.nome, d.id, d.nome
+                   t.curso_id, c.nome, tpa.turma_id, d.id, d.nome
           ORDER BY t.serie_classe, t.nome, a.nome, d.nome`,
     timeout: QUERY_TIMEOUT_MS,
   });
@@ -138,7 +146,9 @@ async function loadStudentAcademicMatrix() {
         curso_id: row.curso_id == null ? null : Number(row.curso_id),
         curso: row.curso || null,
         disciplinas: [],
-        curriculo_verificavel: row.curso_id != null,
+        // Verificável quando a turma tem disciplinas atribuídas (as mesmas da
+        // pauta) ou, sem atribuições, quando tem curso para inferir o currículo.
+        curriculo_verificavel: row.curso_id != null || Number(row.tem_atribuicoes) === 1,
       });
     }
     const student = students.get(key);
