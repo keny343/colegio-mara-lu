@@ -1,5 +1,4 @@
 const analyticsDb = require('../../config/analyticsDatabase');
-const aiBudget = require('./ai.budget');
 const aiMetrics = require('./ai.metrics');
 const aiService = require('./ai.service');
 const aiAutonomy = require('./ai.autonomy');
@@ -7,7 +6,6 @@ const aiInsights = require('./ai.insights');
 const aiEngine = require('./ai.engine');
 const aiMemory = require('./ai.memory');
 
-const MAX_OUTPUT_TOKENS = aiBudget.MAX_OUTPUT_TOKENS;
 
 function formatMetricContext(payload) {
   const lines = [
@@ -138,6 +136,8 @@ async function interpretWithOpenAI(message, history, payload, userId = null, con
     'Explica de forma clara, em português de Angola, o significado dos números para a direcção.',
     'Menciona sempre a definição, a fonte e o período do indicador.',
     'Se os dados forem insuficientes, declara-o explicitamente.',
+    'Sê conciso (cerca de 150 palavras): diz primeiro o resultado principal e depois o que significa. Podes usar Markdown simples (listas e **negrito**), sem tabelas — o sistema já mostra a tabela e o gráfico.',
+    'Escreve em português de Angola correcto.',
     payload.individualData
       ? 'Esta resposta contém uma listagem académica solicitada pelo administrador. Podes apresentar apenas os campos académicos presentes nos resultados, como nome do aluno, classe, turma, curso, posição, média e situação; nunca exponhas contactos nem outros dados pessoais.'
       : 'Não reveles dados pessoais individuais.',
@@ -154,7 +154,7 @@ async function interpretWithOpenAI(message, history, payload, userId = null, con
     userId,
     instructions,
     input: [...aiEngine.normalizeHistory(history), { role: 'user', content: message }],
-    maxOutputTokens: MAX_OUTPUT_TOKENS,
+    maxOutputTokens: aiEngine.getMaxOutputTokens(),
   });
 
   return {

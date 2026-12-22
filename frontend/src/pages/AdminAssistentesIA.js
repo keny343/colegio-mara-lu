@@ -9,6 +9,7 @@ import {
   ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
 import api from '../services/api';
+import MarkdownText from '../components/MarkdownText';
 import AssistantMemoryPanel from '../components/AssistantMemoryPanel';
 import './AdminAssistentesIA.css';
 
@@ -780,7 +781,7 @@ export default function AdminAssistentesIA() {
                   </div>
                   <div className="ai-message-content">
                     <div className="ai-message-author">{item.role === 'user' ? 'Administrador' : assistant.title}</div>
-                    <p>{item.content}</p>
+                    {item.role === 'assistant' ? <MarkdownText text={item.content} /> : <p>{item.content}</p>}
                     <MessageVisuals visuals={item.visuals} />
                     {label && <span className={`ai-mode-label ${label.className}`}>{label.text}</span>}
                   </div>

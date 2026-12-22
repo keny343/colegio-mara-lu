@@ -31,6 +31,16 @@ function normalizeMessage(message) {
 const normalizeHistory = (history) => aiEngine.normalizeHistory(history);
 const isOpenAIEnabled = () => aiEngine.isEnabled();
 
+// Regras de forma comuns aos três assistentes em modo IA.
+const RESPONSE_STYLE = [
+  'FORMA DA RESPOSTA:',
+  '- Escreve em português de Angola correcto (norma europeia), com frases curtas e tom cordial.',
+  '- Sê conciso: no máximo cerca de 150 palavras e 5 passos. Se o tema precisar de mais, dá o essencial e oferece-te para detalhar.',
+  '- Podes usar Markdown simples: listas, **negrito** e `código`. Não uses tabelas nem títulos com mais de três #.',
+  '- Se a pergunta for vaga ou houver várias causas possíveis, começa pelas 2 ou 3 mais prováveis e faz no fim uma pergunta de clarificação.',
+  '- Nunca inventes menus, separadores, botões, permissões, rotas, valores ou mensagens de erro. Só cita rotas e opções que aparecem nas instruções ou no contexto desta chamada; se não souberes onde fica algo, diz que não tens essa informação.',
+].join('\n');
+
 function buildInstructions(assistant, options = {}) {
   if (assistant === 'general') {
     return [
@@ -42,6 +52,9 @@ function buildInstructions(assistant, options = {}) {
       'Se a pergunta estiver fora do âmbito do sistema, declara a limitação.',
       'Não afirmes que consultaste dados, documentos ou sistemas aos quais não recebeste acesso.',
       'Nunca solicites palavras-passe, tokens, chaves API ou outros segredos.',
+      'Para diagnosticar problemas, baseia-te no que o guia descreve sobre o módulo e no perfil do utilizador; não atribuas o problema a permissões ou configurações que o guia não menciona.',
+      '',
+      RESPONSE_STYLE,
       '',
       'GUIA OPERACIONAL DO SISTEMA:',
       systemGuide.buildGeneralSystemGuide(options.userRole),
@@ -59,6 +72,7 @@ function buildInstructions(assistant, options = {}) {
       'Se uma secção do catálogo ou configuração estiver indisponível, declara essa limitação e não preenchas a lacuna por suposição.',
       'Não afirmes que consultaste documentos que não foram fornecidos. Não reveles dados pessoais, notas individuais, matrículas, credenciais ou segredos.',
       'Quando a informação não estiver confirmada no contexto, orienta o utilizador a validar junto da administração.',
+      `\n\n${RESPONSE_STYLE}`,
     ].join(' ');
   }
 
@@ -278,6 +292,7 @@ module.exports = {
   buildMockReply,
   buildInstructions,
   buildFullInstructions,
+  RESPONSE_STYLE,
   isOpenAIEnabled,
   extractOutputText: aiClient.extractOutputText,
   reply,

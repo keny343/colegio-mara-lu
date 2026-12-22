@@ -1,0 +1,8 @@
+.md-text{line-height:1.55;overflow-wrap:anywhere}
+.md-text>*:first-child{margin-top:0}
+.md-text>*:last-child{margin-bottom:0}
+.md-text p{margin:.35rem 0}
+.md-text h3,.md-text h4,.md-text h5,.md-text h6{margin:.7rem 0 .3rem;font-size:.95em;font-weight:700}
+.md-text ul,.md-text ol{margin:.3rem 0 .45rem;padding-left:1.25rem}
+.md-text li{margin:.15rem 0}
+.md-text code{font-family:ui-monospace,Consolas,monospace;font-size:.88em;background:rgba(0,0,0,.06);padding:.05rem .3rem;border-radius:4px}

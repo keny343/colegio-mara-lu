@@ -6,6 +6,7 @@
 const aiProvider = require('./ai.provider');
 
 const TIMEOUT_MS = 30000;
+const TRUNCATED_NOTICE = '_(Resposta interrompida por ter atingido o limite de tamanho. Escreve «continua» para eu completar.)_';
 const PROBE_TIMEOUT_MS = 10000;
 // Pedidos recusados antes de o modelo ser executado: não geram consumo.
 const NOT_BILLED_STATUS = new Set([400, 401, 403, 404, 422]);
@@ -87,6 +88,16 @@ async function createResponse({ model, instructions, input, maxOutputTokens }) {
     });
   }
 
+  // Resposta cortada pelo limite: devolve o que veio, com aviso, em vez de a
+  // apresentar como completa.
+  if (payload.incomplete_details?.reason === 'max_output_tokens') {
+    return {
+      text: `${text}\n\n${TRUNCATED_NOTICE}`,
+      usage: payload.usage || null,
+      truncated: true,
+    };
+  }
+
   return { text, usage: payload.usage || null };
 }
 
@@ -109,4 +120,4 @@ async function retrieveModel(model) {
   return { ok: false, code };
 }
 
-module.exports = { createResponse, retrieveModel, extractOutputText, TIMEOUT_MS };
+module.exports = { createResponse, retrieveModel, extractOutputText, TIMEOUT_MS, TRUNCATED_NOTICE };

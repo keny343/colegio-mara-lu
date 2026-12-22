@@ -116,4 +116,53 @@ describe('Fornecedores de IA', () => {
     expect(url).toBe('https://api.openai.com/v1/responses');
     expect(JSON.parse(options.body).store).toBe(false);
   });
+
+  describe('limite de saída e respostas cortadas', () => {
+    test('400 tokens na OpenAI e 1200 num plano gratuito', () => {
+      delete process.env.AI_PROVIDER;
+      expect(aiEngine.getMaxOutputTokens()).toBe(400);
+      process.env.AI_PROVIDER = 'groq';
+      expect(aiEngine.getMaxOutputTokens()).toBe(1200);
+    });
+
+    test('AI_MAX_OUTPUT_TOKENS ajusta o limite dentro de 100–2000', () => {
+      process.env.AI_MAX_OUTPUT_TOKENS = '800';
+      expect(aiEngine.getMaxOutputTokens()).toBe(800);
+      process.env.AI_MAX_OUTPUT_TOKENS = '99999';
+      expect(aiEngine.getMaxOutputTokens()).toBe(2000);
+    });
+
+    test('o pedido à Groq leva o limite de 1200', async () => {
+      process.env.AI_PROVIDER = 'groq';
+      process.env.GROQ_API_KEY = 'gsk-teste';
+      global.fetch = jest.fn().mockResolvedValue(ok(null));
+      await aiEngine.respond({ assistant: 'general', instructions: 'x', input: [] });
+      expect(JSON.parse(global.fetch.mock.calls[0][1].body).max_output_tokens).toBe(1200);
+    });
+
+    test('uma resposta cortada pelo limite traz aviso em vez de parecer completa', async () => {
+      process.env.AI_PROVIDER = 'groq';
+      process.env.GROQ_API_KEY = 'gsk-teste';
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          output_text: '### 4. Possíveis conflitos\n- **Cache do navegador',
+          incomplete_details: { reason: 'max_output_tokens' },
+          usage: { input_tokens: 100, output_tokens: 1200, total_tokens: 1300 },
+        }),
+      });
+      const result = await aiEngine.respond({ assistant: 'general', instructions: 'x', input: [] });
+      expect(result.text).toContain('Cache do navegador');
+      expect(result.text).toContain(aiClient.TRUNCATED_NOTICE);
+    });
+  });
+
+  test('as instruções do Assistente Geral pedem respostas curtas e proíbem inventar menus', () => {
+    const aiService = require('../../../src/modules/ai/ai.service');
+    const text = aiService.buildFullInstructions('general', { userRole: 'admin' });
+    expect(text).toContain('cerca de 150 palavras');
+    expect(text).toContain('Nunca inventes menus');
+    expect(text).toContain('pergunta de clarificação');
+  });
 });

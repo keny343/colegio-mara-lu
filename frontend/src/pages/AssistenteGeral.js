@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Bot, Plus, Send, Trash2, MessageSquare, AlertCircle, Loader2 } from 'lucide-react';
 import api from '../services/api';
+import MarkdownText from '../components/MarkdownText';
 import AssistantMemoryPanel from '../components/AssistantMemoryPanel';
 import './AssistenteGeral.css';
 
@@ -162,7 +163,7 @@ export default function AssistenteGeral() {
                   <span className="general-ai-message-icon">{item.role === 'assistant' ? <Bot size={17} /> : 'U'}</span>
                   <div>
                     <strong>{item.role === 'assistant' ? 'Assistente Geral' : 'Tu'}</strong>
-                    <p>{item.content}</p>
+                    {item.role === 'assistant' ? <MarkdownText text={item.content} /> : <p>{item.content}</p>}
                     {item.mode === 'mock' && <small>Modo de demonstração</small>}
                     {item.mode === 'openai' && <small>Resposta IA</small>}
                     {item.mode === 'memory' && <small>Memória</small>}

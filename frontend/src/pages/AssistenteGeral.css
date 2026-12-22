@@ -30,3 +30,7 @@
 .general-ai-disclaimer{margin:10px 2px 0;font-size:11px;color:#8b9198}
 .general-ai-error{display:flex;align-items:center;gap:7px;color:#a33b32;background:#fff2f0;border-radius:8px;padding:10px 12px;margin:0 0 12px;font-size:13px}
 @media(max-width:760px){.general-ai-page{padding:10px}.general-ai-header{align-items:flex-start;flex-direction:column;padding:18px}.general-ai-content{grid-template-columns:1fr}.general-ai-history{border-right:0;border-bottom:1px solid #e9ecef;max-height:180px;overflow:auto}.general-ai-chat{padding:16px}.general-ai-messages{min-height:300px;max-height:55vh}.general-ai-composer>div{align-items:flex-end}.general-ai-composer small{max-width:55%}}
+/* Respostas em Markdown */
+.general-ai-message .md-text{margin-top:5px;font-size:14px;color:#30363b}
+.general-ai-message .md-text p{white-space:normal;margin:.35rem 0 0}
+.general-ai-message .md-text strong{font-size:inherit;color:inherit}

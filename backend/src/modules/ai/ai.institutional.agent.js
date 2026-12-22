@@ -7,7 +7,6 @@ const aiEngine = require('./ai.engine');
 const aiMemory = require('./ai.memory');
 
 const MAX_MESSAGE_LENGTH = aiEngine.MAX_MESSAGE_LENGTH;
-const MAX_OUTPUT_TOKENS = 400;
 
 // Mantidos por compatibilidade: a implementação vive no motor partilhado.
 const normalizeHistory = (history) => aiEngine.normalizeHistory(history);
@@ -75,7 +74,7 @@ async function answerWithDatabase(message, history, userId = null, context = nul
     questionInput.reduce((sum, item) => sum + item.content.length, 0);
   const reservationCost = aiEngine.estimateCost({
     inputChars: inputChars * 2,
-    outputTokens: MAX_OUTPUT_TOKENS * 2,
+    outputTokens: aiEngine.getMaxOutputTokens() * 2,
     model,
   });
   // Duas chamadas (planear SQL e responder) partilham uma única reserva.
@@ -85,7 +84,7 @@ async function answerWithDatabase(message, history, userId = null, context = nul
     model,
     reservedCost: reservationCost,
   });
-  const callModel = (request) => session.call({ maxOutputTokens: MAX_OUTPUT_TOKENS, ...request });
+  const callModel = (request) => session.call({ maxOutputTokens: aiEngine.getMaxOutputTokens(), ...request });
 
   try {
     const planned = await callModel({

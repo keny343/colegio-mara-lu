@@ -54,6 +54,17 @@ function resolveModel() {
   return model;
 }
 
+// Limite de tokens de saída. Na OpenAI (paga) mantém-se 400, como no
+// orçamento; num plano gratuito sobe para 1200, porque os modelos de
+// raciocínio gastam parte do limite a "pensar" e as respostas ficavam cortadas.
+// AI_MAX_OUTPUT_TOKENS permite ajustar (100–2000).
+function getMaxOutputTokens() {
+  const configured = Number.parseInt(process.env.AI_MAX_OUTPUT_TOKENS, 10);
+  if (Number.isInteger(configured)) return Math.min(2000, Math.max(100, configured));
+  const provider = aiProvider.getProvider();
+  return provider && provider.free ? 1200 : aiBudget.MAX_OUTPUT_TOKENS;
+}
+
 function estimateCost({ inputChars, outputTokens, model }) {
   return aiBudget.estimateCostUsd({ inputChars, outputTokens, model, pricing: getPricing(model) });
 }
@@ -126,7 +137,7 @@ async function openSession({ assistant, userId = null, model, reservedCost }) {
     usage.totalTokens += parsed.totalTokens;
   };
 
-  async function call({ instructions, input, maxOutputTokens = aiBudget.MAX_OUTPUT_TOKENS }) {
+  async function call({ instructions, input, maxOutputTokens = getMaxOutputTokens() }) {
     if (closed) throw new Error('A sessão de IA já foi encerrada.');
     calls += 1;
     try {
@@ -210,7 +221,7 @@ async function respond({
   userId = null,
   instructions,
   input,
-  maxOutputTokens = aiBudget.MAX_OUTPUT_TOKENS,
+  maxOutputTokens = getMaxOutputTokens(),
   reserveMultiplier = 1,
 }) {
   const model = resolveModel();
@@ -271,7 +282,7 @@ async function getStatus({ probe = false } = {}) {
     model,
     modelSource: String(process.env.OPENAI_MODEL || '').trim() ? 'OPENAI_MODEL' : 'default',
     modelPriced: Boolean(getPricing(model)),
-    maxOutputTokens: aiBudget.MAX_OUTPUT_TOKENS,
+    maxOutputTokens: getMaxOutputTokens(),
     mode: isEnabled() ? 'openai' : 'mock',
     provider: { status: 'skipped' },
   };
@@ -304,6 +315,7 @@ module.exports = {
   toUsage,
   getPricing,
   estimateCost,
+  getMaxOutputTokens,
   inputLength,
   openSession,
   respond,
