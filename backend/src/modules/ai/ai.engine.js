@@ -13,6 +13,7 @@
  */
 const aiBudget = require('./ai.budget');
 const aiClient = require('./ai.client');
+const aiProvider = require('./ai.provider');
 
 const DEFAULT_MODEL = 'gpt-6-luna';
 const MAX_MESSAGE_LENGTH = 4000;
@@ -21,26 +22,40 @@ const MAX_HISTORY_ITEMS = 10;
 function isEnabled() {
   return (
     process.env.OPENAI_ENABLED === 'true' &&
-    Boolean(process.env.OPENAI_API_KEY) &&
+    Boolean(aiProvider.getProvider()) &&
+    Boolean(aiProvider.getApiKey()) &&
     typeof globalThis.fetch === 'function'
   );
 }
 
 function getConfiguredModel() {
   const configured = String(process.env.OPENAI_MODEL || '').trim();
-  return configured || DEFAULT_MODEL;
+  const provider = aiProvider.getProvider();
+  return configured || (provider ? provider.defaultModel : DEFAULT_MODEL);
+}
+
+// Preço do modelo no fornecedor activo. Num plano gratuito o custo é 0, mas a
+// reserva/liquidação e a auditoria continuam a ser registadas.
+function getPricing(model) {
+  const provider = aiProvider.getProvider();
+  if (provider && provider.free) return { input: 0, output: 0 };
+  return aiBudget.getModelPricing(model);
 }
 
 // Devolve o modelo apenas se tiver preços definidos no controlo de orçamento.
 function resolveModel() {
   const model = getConfiguredModel();
-  if (!aiBudget.getModelPricing(model)) {
+  if (!getPricing(model)) {
     const error = new Error('O modelo configurado não está autorizado no controlo de custos.');
     error.status = 503;
     error.code = 'AI_MODEL_NOT_PRICED';
     throw error;
   }
   return model;
+}
+
+function estimateCost({ inputChars, outputTokens, model }) {
+  return aiBudget.estimateCostUsd({ inputChars, outputTokens, model, pricing: getPricing(model) });
 }
 
 function normalizeHistory(history, { maxItems = MAX_HISTORY_ITEMS } = {}) {
@@ -128,7 +143,7 @@ async function openSession({ assistant, userId = null, model, reservedCost }) {
 
   function chargeableCost() {
     if (unknownUsage) return { cost: reservedCost, estimated: true };
-    const actual = aiBudget.calculateActualCost(usage, model);
+    const actual = aiBudget.calculateActualCost(usage, model, getPricing(model));
     return actual == null
       ? { cost: reservedCost, estimated: true }
       : { cost: actual, estimated: false };
@@ -199,7 +214,7 @@ async function respond({
   reserveMultiplier = 1,
 }) {
   const model = resolveModel();
-  const reservedCost = aiBudget.estimateCostUsd({
+  const reservedCost = estimateCost({
     inputChars: inputLength(instructions, input) * reserveMultiplier,
     outputTokens: maxOutputTokens * reserveMultiplier,
     model,
@@ -239,19 +254,23 @@ function toPublicError(cause) {
 }
 
 /**
- * Estado do motor, sem segredos. Com { probe: true }, confirma junto da
- * OpenAI que a chave é aceite e que o modelo existe (GET /v1/models/:id),
+ * Estado do motor, sem segredos. Com { probe: true }, confirma junto do
+ * fornecedor que a chave é aceite e que o modelo existe (GET /models/:id),
  * pedido que não gera consumo de tokens.
  */
 async function getStatus({ probe = false } = {}) {
   const model = getConfiguredModel();
+  const provider = aiProvider.getProvider();
   const status = {
     enabledFlag: process.env.OPENAI_ENABLED === 'true',
-    apiKeyConfigured: Boolean(process.env.OPENAI_API_KEY),
+    providerId: provider ? provider.id : null,
+    providerSupported: Boolean(provider),
+    freePlan: Boolean(provider && provider.free),
+    apiKeyConfigured: Boolean(aiProvider.getApiKey(provider)),
     fetchAvailable: typeof globalThis.fetch === 'function',
     model,
     modelSource: String(process.env.OPENAI_MODEL || '').trim() ? 'OPENAI_MODEL' : 'default',
-    modelPriced: Boolean(aiBudget.getModelPricing(model)),
+    modelPriced: Boolean(getPricing(model)),
     maxOutputTokens: aiBudget.MAX_OUTPUT_TOKENS,
     mode: isEnabled() ? 'openai' : 'mock',
     provider: { status: 'skipped' },
@@ -283,6 +302,8 @@ module.exports = {
   resolveModel,
   normalizeHistory,
   toUsage,
+  getPricing,
+  estimateCost,
   inputLength,
   openSession,
   respond,

@@ -19,8 +19,10 @@ function getModelPricing(model) {
   return MODEL_PRICES[model] || null;
 }
 
-function estimateCostUsd({ inputChars, outputTokens, model }) {
-  const pricing = getModelPricing(model);
+// `pricing` permite ao motor passar o preço do fornecedor activo (ex.: 0 num
+// plano gratuito); sem ele, usa-se a tabela MODEL_PRICES.
+function estimateCostUsd({ inputChars, outputTokens, model, pricing: override = null }) {
+  const pricing = override || getModelPricing(model);
   if (!pricing) {
     const error = new Error('O modelo configurado não tem preços definidos no controlo de orçamento.');
     error.status = 503;
@@ -36,8 +38,8 @@ function estimateCostUsd({ inputChars, outputTokens, model }) {
   );
 }
 
-function calculateActualCost(usage, model) {
-  const pricing = getModelPricing(model);
+function calculateActualCost(usage, model, override = null) {
+  const pricing = override || getModelPricing(model);
   if (!pricing || !usage) return null;
   const input = Number(usage.inputTokens) || 0;
   const output = Number(usage.outputTokens) || 0;

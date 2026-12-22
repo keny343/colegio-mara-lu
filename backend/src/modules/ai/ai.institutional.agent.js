@@ -1,5 +1,4 @@
 const analyticsDb = require('../../config/analyticsDatabase');
-const aiBudget = require('./ai.budget');
 const aiService = require('./ai.service');
 const aiDatabase = require('./ai.database');
 const aiAutonomy = require('./ai.autonomy');
@@ -74,7 +73,7 @@ async function answerWithDatabase(message, history, userId = null, context = nul
   ];
   const inputChars = plannerInstructions.length +
     questionInput.reduce((sum, item) => sum + item.content.length, 0);
-  const reservationCost = aiBudget.estimateCostUsd({
+  const reservationCost = aiEngine.estimateCost({
     inputChars: inputChars * 2,
     outputTokens: MAX_OUTPUT_TOKENS * 2,
     model,

@@ -1,9 +1,10 @@
 /**
- * Cliente único da Responses API da OpenAI.
- * Não conhece orçamento nem assistentes: faz a chamada e classifica a falha.
+ * Cliente único da Responses API (OpenAI ou fornecedor compatível, ver
+ * ai.provider.js). Não conhece orçamento nem assistentes: faz a chamada e
+ * classifica a falha.
  */
-const RESPONSES_URL = 'https://api.openai.com/v1/responses';
-const MODELS_URL = 'https://api.openai.com/v1/models';
+const aiProvider = require('./ai.provider');
+
 const TIMEOUT_MS = 30000;
 const PROBE_TIMEOUT_MS = 10000;
 // Pedidos recusados antes de o modelo ser executado: não geram consumo.
@@ -31,20 +32,38 @@ function clientError(message, { status, code, billable, usage = null }) {
   return Object.assign(new Error(message), { status, code, billable, usage });
 }
 
+function requireProvider() {
+  const provider = aiProvider.getProvider();
+  if (!provider) {
+    throw clientError('O fornecedor de IA configurado não é suportado.', {
+      status: 503,
+      code: 'AI_PROVIDER_UNSUPPORTED',
+      billable: false,
+    });
+  }
+  return provider;
+}
+
 async function createResponse({ model, instructions, input, maxOutputTokens }) {
-  const response = await globalThis.fetch(RESPONSES_URL, {
+  const provider = requireProvider();
+  const body = {
+    model,
+    instructions,
+    input,
+    max_output_tokens: maxOutputTokens,
+  };
+  // Não guardar a conversa no fornecedor (parâmetro só existe na OpenAI).
+  if (provider.supportsStore) body.store = false;
+  const reasoning = aiProvider.reasoningFor(model);
+  if (reasoning) body.reasoning = reasoning;
+
+  const response = await globalThis.fetch(`${provider.baseUrl}/responses`, {
     method: 'POST',
     headers: {
-      Authorization: `Bearer ${process.env.OPENAI_API_KEY}`,
+      Authorization: `Bearer ${aiProvider.getApiKey(provider)}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({
-      model,
-      instructions,
-      input,
-      max_output_tokens: maxOutputTokens,
-      store: false,
-    }),
+    body: JSON.stringify(body),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
 
@@ -73,9 +92,12 @@ async function createResponse({ model, instructions, input, maxOutputTokens }) {
 
 // Confirma que a chave é aceite e que o modelo existe. Não gera consumo de tokens.
 async function retrieveModel(model) {
-  const response = await globalThis.fetch(`${MODELS_URL}/${encodeURIComponent(model)}`, {
+  const provider = requireProvider();
+  // O id pode ter "/" (ex.: openai/gpt-oss-120b); cada segmento é codificado.
+  const modelPath = String(model).split('/').map(encodeURIComponent).join('/');
+  const response = await globalThis.fetch(`${provider.baseUrl}/models/${modelPath}`, {
     method: 'GET',
-    headers: { Authorization: `Bearer ${process.env.OPENAI_API_KEY}` },
+    headers: { Authorization: `Bearer ${aiProvider.getApiKey(provider)}` },
     signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
   });
   if (response.ok) return { ok: true };

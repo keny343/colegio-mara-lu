@@ -186,3 +186,23 @@ e os comandos de memória avisam que falta a migração.
 - Executar `npm run migrate:ai` na base de produção (TiDB).
 - Validar o bloco de memória com a OpenAI activa: sem o modelo real, as
   respostas continuam a vir do modo de demonstração e não são conversação livre.
+
+## Fornecedor gratuito para testes (Groq)
+
+O motor passou a suportar uma lista fechada de fornecedores compatíveis com a
+Responses API (`backend/src/modules/ai/ai.provider.js`):
+
+| `AI_PROVIDER` | Endpoint | Chave | Modelo por omissão | Custo |
+|---------------|----------|-------|--------------------|-------|
+| `openai` (omissão) | `https://api.openai.com/v1` | `OPENAI_API_KEY` | `gpt-6-luna` | tabela em `ai.budget.js` |
+| `groq` | `https://api.groq.com/openai/v1` | `GROQ_API_KEY` | `openai/gpt-oss-120b` | 0 (plano gratuito) |
+
+- Não se aceita um URL vindo do ambiente: a chave só é enviada para estes destinos.
+- Com a Groq, o orçamento continua a registar cada chamada (com custo 0), a auditoria mantém-se e os limites de mensagens também.
+- `store: false` só é enviado à OpenAI; modelos de raciocínio (gpt-oss) recebem `reasoning.effort = low` para a resposta caber nos 400 tokens.
+- Limites do plano gratuito da Groq (publicados para `openai/gpt-oss-120b`, Dezembro 2026): cerca de 30 pedidos/min, 1 000/dia, 8 000 tokens/min e 200 000/dia. As instruções do Assistente Geral têm ~1 000 tokens, por isso chegam para testes.
+- Limitação conhecida: o Assistente Institucional em modo IA envia o esquema da base (até ~8 000 tokens) para planear SQL e pode exceder os 8 000 tokens/min do plano gratuito. Este fluxo vai ser substituído por ferramentas nas Fases 5 e 7.
+
+Activação no Render: `OPENAI_ENABLED=true`, `AI_PROVIDER=groq`, `GROQ_API_KEY=<chave>`
+e, opcionalmente, `OPENAI_MODEL`. Validar com
+`/api/assistants/engine/diagnostics?probe=1` (não consome tokens).
