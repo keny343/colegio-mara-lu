@@ -249,6 +249,25 @@ const TOOLS = [
     },
   },
   {
+    name: 'meu_horario',
+    description: 'Horário semanal das aulas do aluno autenticado (dia, hora, disciplina, sala). Usa quando o aluno pergunta pelo horário ou pelo calendário de aulas.',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+    assistants: ['general'],
+    allowed: (user) => user.role === 'aluno',
+    async run(user) {
+      const result = await callHandler(controllers.portal().meusHorarios, { user });
+      return fromHandler(result, (rows) => ({
+        aulas: (Array.isArray(rows) ? rows : []).map((h) => ({
+          dia: h.dia_semana,
+          inicio: String(h.hora_inicio || '').slice(0, 5),
+          fim: String(h.hora_fim || '').slice(0, 5),
+          disciplina: h.disciplina,
+          sala: h.sala || null,
+        })),
+      }));
+    },
+  },
+  {
     name: 'minhas_inscricoes',
     description: 'Inscrições submetidas pela conta autenticada (aluno ou encarregado) e o estado de cada uma.',
     parameters: { type: 'object', properties: {}, additionalProperties: false },

@@ -19,3 +19,17 @@ test('nunca interpreta HTML vindo do modelo', () => {
   expect(container.querySelector('img')).toBeNull();
   expect(container.textContent).toContain('<img src=x');
 });
+
+test('mostra tabelas, incluindo as que o modelo junta numa só linha', () => {
+  const inline = '| Disciplina | Média | |------------|------------| | Física | 11,0 | | Matemática | 14,5 |';
+  const blocks = parseBlocks(`Notas:\n${inline}\nFim.`);
+  expect(blocks.map((b) => b.type)).toEqual(['p', 'table', 'p']);
+  expect(blocks[1].header).toEqual(['Disciplina', 'Média']);
+  expect(blocks[1].rows).toEqual([['Física', '11,0'], ['Matemática', '14,5']]);
+  const { container } = render(<MarkdownText text={inline} />);
+  expect(container.querySelectorAll('td')).toHaveLength(4);
+});
+
+test('linhas normais com uma barra não viram tabela', () => {
+  expect(parseBlocks('Opção A | Opção B').map((b) => b.type)).toEqual(['p']);
+});

@@ -35,7 +35,8 @@ const isOpenAIEnabled = () => aiEngine.isEnabled();
 // Regras de forma comuns aos três assistentes em modo IA.
 const RESPONSE_STYLE = [
   'FORMA DA RESPOSTA:',
-  '- Escreve em português de Angola correcto (norma europeia), com frases curtas e tom cordial.',
+  '- Escreve em português de Angola correcto (norma europeia), com frases curtas e tom cordial. Trata a pessoa por "você", com o imperativo formal: "Abra", "Escolha", "Carregue em". Evita formas brasileiras como "acessar", "clicar", "Faz login", "atualizar" (escreve "entrar", "carregar em", "actualizar").',
+  '- Ao explicar como fazer algo, descreve apenas os passos que estão no guia. Se o guia só indica o menu, diz qual menu abrir e não inventes o que há dentro da página.',
   '- Sê conciso: no máximo cerca de 150 palavras e 5 passos. Se o tema precisar de mais, dá o essencial e oferece-te para detalhar.',
   '- Podes usar Markdown simples: listas, **negrito** e `código`. Não uses tabelas nem títulos com mais de três #.',
   '- Se a pergunta for vaga ou houver várias causas possíveis, começa pelas 2 ou 3 mais prováveis e faz no fim uma pergunta de clarificação.',
@@ -60,6 +61,7 @@ const TOOLS_GUIDE = [
   '- Se a ferramenta responder "sem_permissao", diz com simpatia que essa informação não está disponível para o perfil da pessoa. Se responder "indisponivel", pede para tentar mais tarde.',
   '- Se nenhuma ferramenta cobrir a pergunta, diz que ainda não consegues responder a isso e indica a página do sistema mais adequada.',
   '- Mostra só o que a pessoa pediu; não exponhas dados de outras pessoas para além do necessário.',
+  '- Notas: enquanto o ano lectivo não terminar ou faltarem provas, não digas que a pessoa está "aprovada" — diz "neste momento" e aponta como pontos de atenção as médias de trimestre ou as provas abaixo do mínimo (5 até à 6.ª classe, 10 a partir da 7.ª).',
 ].join('\n');
 
 function buildInstructions(assistant, options = {}) {

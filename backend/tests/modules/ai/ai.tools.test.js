@@ -14,6 +14,7 @@ describe('Ferramentas — quem pode usar o quê', () => {
   test('aluno: só os seus dados e informação geral', () => {
     expect(names(aluno, 'general')).toEqual([
       'catalogo_academico',
+      'meu_horario',
       'minha_situacao_academica',
       'minhas_inscricoes',
       'regras_avaliacao',

@@ -67,11 +67,22 @@ function humanizeRoutes(text) {
 const MENU_GUIDE = 'Nomes dos menus que o utilizador vê (usa sempre o nome do menu; o endereço só entre parênteses, se ajudar): ' +
   Object.entries(PAGE_LABELS).map(([route, label]) => `${route} = «${label}»`).join('; ') + '.';
 
+// O que existe dentro das páginas mais perguntadas (confirmado no frontend).
+// Só estes passos podem ser descritos; o resto, apenas o menu a abrir.
+const PAGE_DETAILS = [
+  'DETALHE DAS PÁGINAS (só estes passos existem; não descrevas botões, filtros ou exportações que não estejam aqui):',
+  '- «Mensagens» (todos os perfis): página "Mensagens e Notificações". Mostra quantas mensagens estão por ler e tem o botão «Marcar todas como lidas». Para escrever: em «Destinatário» escolhe-se para quem é; o aluno só pode escolher "Coordenador ou professor específico", depois escreve o nome ou o email na caixa "Pessoa específica" e escolhe a pessoa na lista. Preenche-se «Título» e «Mensagem» e carrega-se em «Enviar mensagem». Numa mensagem recebida há o botão «Responder». O professor também pode escrever a "Todos os meus alunos" ou ao(s) seu(s) coordenador(es); o administrador pode escrever a grupos (todos, professores, alunos, coordenadores).',
+  '- «Calendário» (aluno): página "Calendário Escolar", com o mês actual; as setas mudam de mês. Mostra o horário das aulas da turma e alguns eventos escolares. Não tem filtros nem exportação.',
+  '- «Início do Portal» (aluno): secções "Notificações recentes", "As minhas disciplinas", "Horários" e "Notas e Médias".',
+  '- «Faltas» (aluno): lista das faltas registadas; é aqui que se pede a justificação de uma falta.',
+].join('\n');
+
 const COMMON_GUIDE = [
   'O Colégio Mara e Lu usa um portal web com autenticação por email e palavra-passe.',
   'Após o login, o utilizador é encaminhado para o Portal do aluno ou para a área administrativa/staff, consoante o perfil.',
   'Problemas comuns, explicados de forma simples: se a sessão terminou, basta sair e entrar de novo; se uma página diz que não tem acesso, essa função não pertence ao seu perfil; se aparece um aviso de "demasiados pedidos", deve esperar alguns minutos e tentar de novo. Se o problema continuar, contactar a secretaria ou a administração, dizendo a página e a hora.',
   MENU_GUIDE,
+  PAGE_DETAILS,
   'Nunca peça nem partilhe palavras-passe, tokens ou chaves API.',
   'Para questões administrativas concretas (propinas, prazos oficiais, casos individuais), oriente o utilizador a contactar a administração.',
 ].join(' ');
@@ -272,6 +283,7 @@ function buildGeneralMockReplyText(userRole, message) {
 
 module.exports = {
   COMMON_GUIDE,
+  PAGE_DETAILS,
   ROLE_GUIDES,
   PAGE_LABELS,
   humanizeRoutes,

@@ -6,3 +6,7 @@
 .md-text ul,.md-text ol{margin:.3rem 0 .45rem;padding-left:1.25rem}
 .md-text li{margin:.15rem 0}
 .md-text code{font-family:ui-monospace,Consolas,monospace;font-size:.88em;background:rgba(0,0,0,.06);padding:.05rem .3rem;border-radius:4px}
+.md-table-wrap{overflow-x:auto;margin:.45rem 0}
+.md-text table{border-collapse:collapse;font-size:.92em;min-width:60%}
+.md-text th,.md-text td{border:1px solid #eadfd5;padding:.3rem .55rem;text-align:left}
+.md-text th{background:#f6efe8;font-weight:700}
