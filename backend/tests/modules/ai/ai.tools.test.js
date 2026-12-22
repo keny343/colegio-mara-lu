@@ -32,10 +32,12 @@ describe('Ferramentas — quem pode usar o quê', () => {
     ]);
   });
 
-  test('só o administrador tem consultar_registos, e só no Institucional', () => {
+  test('só o administrador tem consultar_registos (no Geral e no Institucional)', () => {
     expect(names(admin, 'institutional')).toContain('consultar_registos');
-    expect(names(admin, 'general')).not.toContain('consultar_registos');
+    expect(names(admin, 'general')).toContain('consultar_registos');
     expect(names(coordenador, 'institutional')).not.toContain('consultar_registos');
+    expect(names(professor, 'general')).not.toContain('consultar_registos');
+    expect(names(aluno, 'general')).not.toContain('consultar_registos');
   });
 
   test('as definições seguem o formato da Responses API', () => {
@@ -63,9 +65,18 @@ describe('Ferramentas — execução segura', () => {
   });
 
   test('o modelo não consegue usar uma ferramenta de outro assistente', async () => {
-    const result = await aiTools.executeTool(admin, 'general', 'consultar_registos', { entidade: 'alunos', operacao: 'contar' });
+    const result = await aiTools.executeTool(admin, 'bi', 'consultar_registos', { entidade: 'alunos', operacao: 'contar' });
     expect(result.erro).toBe('ferramenta_desconhecida');
     expect(db.query).not.toHaveBeenCalled();
+  });
+
+  test('administrador no Geral: professores de Física', async () => {
+    db.query.mockResolvedValueOnce([[{ professor: 'Paula', disciplinas_e_turmas: 'Física (Demo 10A)' }]]);
+    const result = await aiTools.executeTool(admin, 'general', 'consultar_registos', {
+      entidade: 'professores', operacao: 'listar', filtros: { disciplina: 'Física' },
+    });
+    expect(result.linhas[0].professor).toBe('Paula');
+    expect(db.query.mock.calls[0][1]).toEqual(['%Física%']);
   });
 
   test('ferramenta inexistente e argumentos inválidos devolvem erro explicável', async () => {

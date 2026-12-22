@@ -60,7 +60,8 @@ const TOOLS_GUIDE = [
   '- FAZ, NÃO EXPLIQUES: quando a pessoa pede uma informação que uma ferramenta dá (por exemplo "qual é o meu horário", "quem é o meu professor de Matemática", "quantas faltas tenho"), chama a ferramenta e mostra logo a informação, de forma organizada. Não respondas a explicar em que página a pessoa a pode ver; no máximo, acrescenta numa linha onde a encontra no sistema.',
   '- Se uma ferramenta precisar de algo que não sabes (por exemplo, a turma), usa primeiro listar_turmas ou pergunta ao utilizador. Não adivinhes números.',
   '- Se a ferramenta responder "sem_permissao", diz com simpatia que essa informação não está disponível para o perfil da pessoa. Se responder "indisponivel", pede para tentar mais tarde.',
-  '- Se nenhuma ferramenta cobrir a pergunta, diz que ainda não consegues responder a isso e indica a página do sistema mais adequada.',
+  '- Antes de dizeres que não tens acesso a uma informação, confirma se alguma ferramenta a dá (por exemplo, professores de uma disciplina estão em consultar_registos com entidade "professores" e filtro "disciplina").',
+  '- Se nenhuma ferramenta cobrir a pergunta, diz que ainda não consegues responder a isso e indica apenas o nome do menu mais adequado da lista de menus; não descrevas submenus, filtros ou passos dentro dessa página.',
   '- Mostra só o que a pessoa pediu; não exponhas dados de outras pessoas para além do necessário.',
   '- Notas: enquanto o ano lectivo não terminar ou faltarem provas, não digas que a pessoa está "aprovada" — diz "neste momento" e aponta como pontos de atenção as médias de trimestre ou as provas abaixo do mínimo (5 até à 6.ª classe, 10 a partir da 7.ª).',
 ].join('\n');
@@ -255,8 +256,27 @@ function formatGrade(value) {
  * aluno sobre os seus próprios dados. Usa as mesmas ferramentas do modo IA.
  */
 async function routeWithoutAI(assistant, actor, message) {
-  if (assistant !== 'general' || actor.role !== 'aluno') return null;
+  if (assistant !== 'general') return null;
   const text = aiAutonomy.normalizeText(message);
+
+  // Administrador: "quem são os professores de Física?"
+  const teachersOf = text.match(/\bprofessor(?:es|as)? (?:de|da|do) ([a-z ]{3,40}?)(?:\?|$| na | da turma| do curso)/);
+  if (actor.role === 'admin' && teachersOf) {
+    const disciplina = teachersOf[1].trim();
+    const result = await aiTools.executeTool(actor, 'general', 'consultar_registos', {
+      entidade: 'professores', operacao: 'listar', filtros: { disciplina },
+    });
+    const linhas = (result.linhas || []).filter((l) => l.disciplinas_e_turmas);
+    if (!linhas.length) {
+      return { reply: `Não encontrei professores atribuídos a "${disciplina}".`, toolsUsed: ['consultar_registos'] };
+    }
+    return {
+      reply: `Professores de ${disciplina}:\n` + linhas.map((l) => `- **${l.professor}** — ${l.disciplinas_e_turmas}`).join('\n'),
+      toolsUsed: ['consultar_registos'],
+    };
+  }
+
+  if (actor.role !== 'aluno') return null;
   // Só perguntas na primeira pessoa (as minhas notas), não "como lanço notas".
   const aboutSelf = /\b(minha|minhas|meu|meus|tenho|estou|eu)\b/.test(text);
   const asksGrades = aboutSelf && /\b(notas?|medias?|aproveitamento|como estou)\b/.test(text);

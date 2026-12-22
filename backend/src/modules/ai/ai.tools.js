@@ -483,7 +483,7 @@ const TOOLS = [
   },
   {
     name: 'consultar_registos',
-    description: 'Conta ou lista registos do colégio com filtros simples (sem SQL). Entidades: alunos (matriculados), matriculas, turmas, professores, disciplinas, inscricoes. Listas até 50 linhas, só com dados académicos básicos.',
+    description: 'Conta ou lista registos do colégio com filtros simples (sem SQL). Entidades: alunos (matriculados), matriculas, turmas, professores (com as disciplinas e turmas que dão; filtra por disciplina para saber quem dá Física, por exemplo), disciplinas, inscricoes. Listas até 50 linhas, só com dados académicos básicos.',
     parameters: {
       type: 'object',
       properties: {
@@ -506,7 +506,9 @@ const TOOLS = [
       required: ['entidade', 'operacao'],
       additionalProperties: false,
     },
-    assistants: ['institutional'],
+    // O administrador usa-a no Geral e no Institucional (ex.: "quem são os
+    // professores de Física?"); os restantes perfis não têm acesso global.
+    assistants: ['general', 'institutional'],
     allowed: (user) => user.role === 'admin',
     async run(user, args = {}) {
       const operacao = args.operacao === 'listar' ? 'listar' : 'contar';
