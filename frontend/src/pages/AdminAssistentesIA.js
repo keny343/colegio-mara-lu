@@ -688,7 +688,7 @@ export default function AdminAssistentesIA() {
           visuals: data.visuals || null,
         },
       ]);
-      voice.onAssistantReply(data.reply);
+      voice.onAssistantReply(data.speech || data.reply);
       if (data.mode === 'memory') setMemoryVersion((value) => value + 1);
       refreshBudget();
       refreshHistory(activeAssistant);

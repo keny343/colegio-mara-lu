@@ -118,7 +118,7 @@ export default function AssistenteGeral() {
         content: data.reply,
         mode: data.mode || null,
       }));
-      voice.onAssistantReply(data.reply);
+      voice.onAssistantReply(data.speech || data.reply);
       if (data.mode === 'memory') setMemoryVersion((value) => value + 1);
       await refreshHistory();
     } catch (requestError) {

@@ -103,9 +103,15 @@ async function runWithMemory({ assistant, message, history, user, conversationId
   });
 
   // O BI regista o último indicador para seguimentos em conversas longas.
-  if (result && result.metric && result.metric.id && result.metric.id !== state.metric) {
-    await aiMemory.saveState(conversationId, { ...state, metric: result.metric.id });
+  // Também guarda a sugestão feita no fim da resposta: um "sim" executa-a.
+  const novoEstado = { ...state };
+  let mudou = false;
+  if (result && result.metric && result.metric.id && result.metric.id !== state.metric) { novoEstado.metric = result.metric.id; mudou = true; }
+  if (result && Object.prototype.hasOwnProperty.call(result, 'suggestion') && (result.suggestion || null) !== (state.sugestao || null)) {
+    novoEstado.sugestao = result.suggestion || null;
+    mudou = true;
   }
+  if (mudou) await aiMemory.saveState(conversationId, novoEstado);
   // Integração: indica outro assistente quando a pergunta é da área dele.
   const suggestion = aiRouting.suggestFor(assistant, message, user, result);
   if (suggestion && result && typeof result.reply === 'string') {

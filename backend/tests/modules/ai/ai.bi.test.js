@@ -94,7 +94,8 @@ describe('Assistente BI', () => {
       expect.objectContaining({ title: 'Avaliações em falta' }),
       expect.objectContaining({ title: 'Currículo por confirmar' }),
     ]));
-    expect(result.reply).toContain('Leituras automáticas');
+    expect(result.reply).toContain('**Avaliações em falta:**');
+    expect(result.reply).toContain('**O que sugiro:**');
   });
 
   test('continua a métrica BI anterior quando o utilizador altera o trimestre', async () => {

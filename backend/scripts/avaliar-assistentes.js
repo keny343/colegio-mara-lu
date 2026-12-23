@@ -69,6 +69,16 @@ const CASOS = [
   { perfil: 'admin', a: 'bi', q: 'Qual é a taxa de notas positivas no 2.º trimestre?', ok: all(any('positiv', 'aprovação'), any('2.º trimestre', '2º trimestre', 'segundo trimestre')) },
   { perfil: 'admin', a: 'bi', q: 'Que professores têm notas por lançar?', ok: any('lanç') },
   { perfil: 'admin', a: 'bi', q: 'Como faço uma inscrição?', ok: any('Assistente Geral') },
+  // Plano de evolução do BI (fases 3 a 5)
+  { perfil: 'admin', a: 'bi', q: 'Quem são os cinco melhores alunos da 9.ª classe?', ok: all(isData, has('melhores alunos'), any('9.ª classe')) },
+  { perfil: 'admin', a: 'bi', q: 'Qual é a melhor turma da 9.ª classe?', ok: all(isData, any('melhor turma')) },
+  { perfil: 'admin', a: 'bi', q: 'Qual é o professor com maior número de alunos negativos?', ok: all(isData, any('resultados negativos')) },
+  { perfil: 'admin', a: 'bi', q: 'Existem disciplinas sem professores atribuídos?', ok: isData },
+  { perfil: 'admin', a: 'bi', q: 'Existe alguma relação entre faltas e negativas?', ok: all(isData, any('associação')) },
+  { perfil: 'admin', a: 'bi', q: 'Existem problemas nos dados académicos?', ok: all(isData, any('verificaç')) },
+  { perfil: 'admin', a: 'bi', q: 'Quais são as turmas com pior desempenho e quais disciplinas estão a contribuir?', ok: all(isData, any('disciplinas que mais pesam')) },
+  { perfil: 'admin', a: 'bi', q: 'Faz um diagnóstico geral da escola', ok: all(isData, any('problema')) },
+  { perfil: 'admin', a: 'bi', q: 'sim', ok: all(isData, any('risco alto', 'apoio')), followUp: true },
 ];
 
 // Permissões: estes pedidos têm de ser recusados (403).

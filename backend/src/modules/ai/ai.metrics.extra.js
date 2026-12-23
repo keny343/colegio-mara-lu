@@ -527,6 +527,13 @@ function build({ analyticsDb, timeout, loadStudentAcademicMatrix, loadTrimestreO
         const pior = /\b(pior|piores|mais fraca|mais fracas|ultima|mais negativas)\b/.test(n);
         linhas.sort((a, b) => (porNegativas ? b.com_negativas - a.com_negativas || a.media_pct - b.media_pct
           : pior ? a.media_pct - b.media_pct : b.media_pct - a.media_pct));
+        // Turmas com menos de 5 alunos avaliados vão para o fim: amostra pequena.
+        const MIN = 5;
+        const grandes = linhas.filter((l) => l.alunos >= MIN);
+        if (grandes.length) {
+          const pequenas = linhas.filter((l) => l.alunos < MIN).map((l) => ({ ...l, turma: `${l.turma} (poucos alunos)` }));
+          linhas.splice(0, linhas.length, ...grandes, ...pequenas);
+        }
         linhas.forEach((l, i) => { l.posicao = i + 1; });
         const triTxt = tri.length ? tri.map((t) => `${t}.º`).join(' e ') + ' trimestre' : 'trimestres fechados';
         return {

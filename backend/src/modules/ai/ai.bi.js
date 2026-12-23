@@ -3,6 +3,7 @@ const aiMetrics = require('./ai.metrics');
 const aiService = require('./ai.service');
 const aiAutonomy = require('./ai.autonomy');
 const aiInsights = require('./ai.insights');
+const narrative = require('./ai.bi.narrative');
 const aiEngine = require('./ai.engine');
 const aiMemory = require('./ai.memory');
 const { toAngolanPortuguese } = require('./ai.language');
@@ -404,7 +405,10 @@ async function interpretWithOpenAI(message, history, payload, userId = null, con
 }
 
 async function reply({ message, history, userId = null, context = null }) {
-  const cleanMessage = aiService.normalizeMessage(message);
+  let cleanMessage = aiService.normalizeMessage(message);
+  // "Sim" depois de uma sugestão ("Quer que veja também…?") executa-a.
+  const sugestao = context && context.state && context.state.sugestao;
+  if (sugestao && narrative.aceitaSugestao(cleanMessage)) cleanMessage = sugestao;
   if (!cleanMessage) {
     const error = new Error('Escreva uma mensagem.');
     error.status = 400;
@@ -527,13 +531,17 @@ async function reply({ message, history, userId = null, context = null }) {
     metric: payload.metric,
   };
 
+  const natural = narrative.narrar(payload);
+
   if (aiEngine.isEnabled()) {
     try {
       const interpreted = await interpretWithOpenAI(cleanMessage, history, payload, userId, context, explaining);
       return {
         assistant: aiService.ASSISTANTS.bi,
         mode: interpreted.mode,
-        reply: interpreted.reply,
+        reply: interpreted.reply + (natural.suggestion && !explaining ? `\n\n${natural.reply.split('\n').pop()}` : ''),
+        speech: natural.speech,
+        suggestion: explaining ? null : natural.suggestion,
         model: interpreted.model,
         usage: interpreted.usage,
         costUsd: interpreted.costUsd,
@@ -546,9 +554,9 @@ async function reply({ message, history, userId = null, context = null }) {
       return {
         assistant: aiService.ASSISTANTS.bi,
         mode: 'deterministic',
-        reply:
-          buildDeterministicReply(payload) +
-          ' (A interpretação pela IA falhou; estes valores vêm directamente da consulta analítica.)',
+        reply: natural.reply,
+        speech: natural.speech,
+        suggestion: natural.suggestion,
         visuals,
         metric: payload.metric,
         interpretationError: true,
@@ -559,7 +567,9 @@ async function reply({ message, history, userId = null, context = null }) {
   return {
     assistant: aiService.ASSISTANTS.bi,
     mode: 'deterministic',
-    reply: explaining ? buildPlainExplanation(payload) : buildDeterministicReply(payload),
+    reply: explaining ? buildPlainExplanation(payload) : natural.reply,
+    speech: explaining ? null : natural.speech,
+    suggestion: explaining ? null : natural.suggestion,
     visuals,
     metric: payload.metric,
   };
