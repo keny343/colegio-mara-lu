@@ -1523,7 +1523,7 @@ function matchMetric(question) {
   return null;
 }
 
-async function runMetric(metricId, question = '') {
+async function runMetric(metricId, question = '', options = {}) {
   const metric = METRICS[metricId];
   if (!metric) {
     const error = new Error('Indicador não suportado.');
@@ -1540,7 +1540,7 @@ async function runMetric(metricId, question = '') {
   }
 
   const started = Date.now();
-  const result = await metric.run(question);
+  const result = await metric.run(question, options);
   return {
     metric: {
       id: metric.id,
@@ -1559,6 +1559,7 @@ async function runMetric(metricId, question = '') {
     individualData: Boolean(result.individualData),
     rowCount: Array.isArray(result.rows) ? result.rows.length : 0,
     insightData: result.insightData || null,
+    extra: result.extra || null,
   };
 }
 

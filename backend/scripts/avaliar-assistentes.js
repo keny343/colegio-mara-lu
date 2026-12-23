@@ -138,6 +138,21 @@ async function painelManual() {
   const comNeg = neg.filter((r) => Number(r.tem_negativa) === 1).length;
   const [[insc]] = await db.query(`SELECT COUNT(*) AS total FROM inscricoes WHERE status IN ('pendente', 'em_analise')`);
   const [[profs]] = await db.query(`SELECT COUNT(*) AS total FROM usuarios WHERE role = 'professor' AND ativo = 1`);
+  // 1.º trimestre (evolução): disciplinas com as duas provas do trimestre.
+  const [t1] = await db.query(`
+    SELECT x.matricula_id, MAX(x.media < x.minimo) AS neg
+      FROM (
+        SELECT m.id AS matricula_id, n.disciplina_id,
+               AVG(n.nota) AS media, COUNT(*) AS provas,
+               CASE WHEN CAST(t.serie_classe AS UNSIGNED) <= 6 THEN 5 ELSE 10 END AS minimo
+          FROM notas n
+          JOIN matriculas m ON m.id = n.matricula_id AND m.status = 'ativa'
+          JOIN turmas t ON t.id = m.turma_id AND t.ativo = 1
+         WHERE n.periodo IN ('1PP', '1PT') AND n.nota IS NOT NULL
+         GROUP BY m.id, n.disciplina_id, minimo
+        HAVING COUNT(*) = 2
+      ) x
+     GROUP BY x.matricula_id`);
   await db.end?.();
   const total = Number(alunos.total);
   return {
@@ -145,6 +160,7 @@ async function painelManual() {
     'Alunos com negativas (%)': total ? Math.round((comNeg / total) * 1000) / 10 : 0,
     'Inscrições por decidir': Number(insc.total),
     'Professores activos': Number(profs.total),
+    '__t1': t1.length ? Math.round((t1.filter((r) => Number(r.neg) === 1).length / t1.length) * 1000) / 10 : 0,
   };
 }
 
@@ -190,6 +206,10 @@ async function main() {
     const painel = await getJson(cookies.admin, '/api/assistants/bi/painel');
     const manual = await painelManual();
     const cards = Object.fromEntries((painel.body.data?.cards || []).map((c) => [c.label, Number(c.value)]));
+    const evo = (painel.body.data?.evolucao || []).find((t) => t.trimestre === 1);
+    cards['Com negativas no 1.º trimestre (%)'] = evo ? Number(evo.com_negativas_pct) : undefined;
+    manual['Com negativas no 1.º trimestre (%)'] = manual.__t1;
+    delete manual.__t1;
     exactidao = Object.entries(manual).map(([label, esperado]) => {
       const obtido = cards[label];
       const passou = obtido !== undefined && Math.abs(obtido - esperado) <= 0.1;

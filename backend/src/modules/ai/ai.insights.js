@@ -316,6 +316,50 @@ function buildInsights(payload = {}) {
     add('caution', 'Só um mês de dados', 'Ainda só há registos de um mês, por isso não é possível falar de tendência.');
   }
 
+  if (metricId === 'painel_direccao' && Array.isArray(payload.cards)) {
+    const fora = payload.cards.filter((c) => c.estado === 'vermelho');
+    if (fora.length) {
+      add('warning', 'Fora da meta',
+        fora.map((c) => c.label + ': ' + Number(c.value).toLocaleString('pt-PT', { maximumFractionDigits: 1 }) + ' (' + c.meta + ')').join('; ') + '.');
+    }
+    const neg = payload.cards.find((c) => c.key === 'negativas_pct' && c.variacaoTexto);
+    if (neg) {
+      add(neg.variacao > 0 ? 'warning' : 'finding', neg.variacao > 0 ? 'Negativas a subir' : 'Negativas a descer',
+        'Alunos com negativas: ' + neg.variacaoTexto + '.');
+    }
+  }
+
+  if (metricId === 'evolucao_trimestral' && payload.insightData) {
+    const v = payload.insightData.variacaoGlobal;
+    if (v) {
+      add(v.valor > 0 ? 'warning' : 'finding', v.valor > 0 ? 'Situação a piorar' : 'Situação a melhorar',
+        'Do ' + v.de + '.º para o ' + v.para + '.º trimestre, a percentagem de alunos com negativas ' +
+        (v.valor > 0 ? 'subiu ' : 'desceu ') + Math.abs(v.valor).toLocaleString('pt-PT') + ' pontos percentuais.');
+    } else {
+      add('caution', 'Só um trimestre com notas', 'Ainda não há dois trimestres com notas, por isso não é possível medir a evolução.');
+    }
+    const piorar = rows.filter((r) => r.tendencia === 'a piorar');
+    if (piorar.length) add('recommendation', 'Turmas a piorar', piorar.map((r) => r.turma + ' (+' + r.variacao + ' pp)').join(', ') + '. Vale a pena falar com os professores destas turmas.');
+  }
+
+  if (metricId === 'comparacao_anos' && rows.length === 1) {
+    add('caution', 'Só um ano lectivo', 'Só há notas de um ano lectivo. A comparação fica disponível quando houver notas de pelo menos dois anos.');
+  }
+
+  if (metricId === 'indice_risco' && rows.length) {
+    const altos = rows.filter((r) => r.nivel === 'alto');
+    if (altos.length) {
+      add('finding', 'Prioridade de apoio',
+        altos.slice(0, 3).map((r) => r.aluno + ' (' + r.turma + ', índice ' + r.indice + ': ' + r.motivos + ')').join('; ') +
+        (altos.length > 3 ? '; e mais ' + (altos.length - 3) + '.' : '.'));
+      add('recommendation', 'Agir primeiro nos casos de risco alto',
+        'Combine apoio pedagógico e contacto com os encarregados destes alunos; reveja o índice no fim de cada mês.');
+    } else {
+      add('finding', 'Sem risco alto', 'Nenhum aluno tem neste momento índice de risco alto (50 ou mais).');
+    }
+    add('caution', 'O que o índice mede', 'Junta negativas, disciplinas perto do mínimo, descida da média e faltas injustificadas. É um sinal para agir cedo, não uma previsão de reprovação.');
+  }
+
   if (metricId === 'painel_direccao' && rows.length) {
     const pior = rows[0];
     if (pior && pior.com_negativas > 0) {

@@ -14,6 +14,7 @@
 const db = require('../../config/database');
 const aiTools = require('./ai.tools');
 const institutional = require('./ai.metrics.institutional');
+const decision = require('./ai.decision');
 
 const TIPO = 'alerta';
 const DEDUP_DAYS = 7;
@@ -37,6 +38,7 @@ function riskMessage(result) {
   });
   const total = turmas.reduce((s, t) => s + t.alunos_com_negativas, 0);
   return {
+    valor_inicial: total,
     titulo: `${total} aluno(s) com negativas nas suas turmas`,
     mensagem: clip(`Neste momento (o ano ainda não terminou): ${partes.join(' ')} Pergunte ao Assistente IA «quais alunos estão em risco?» para o detalhe.`),
   };
@@ -47,6 +49,7 @@ function missingMessage(linhas) {
   if (!emFalta.length) return null;
   const partes = emFalta.map((l) => `${l.disciplina}, ${l.turma} (${l.periodos_em_falta}: ${l.em_falta} nota(s))`);
   return {
+    valor_inicial: emFalta.reduce((s, l) => s + l.em_falta, 0),
     titulo: 'Notas por lançar',
     mensagem: clip(`Há notas por lançar em períodos que a turma já ultrapassou: ${partes.join('; ')}. Lance-as em «Lançar notas».`),
   };
@@ -113,9 +116,55 @@ async function send(adminUser) {
   if (toSend.length) {
     const values = toSend.map((a) => [a.usuario_id, adminUser.id, a.titulo, a.mensagem, TIPO]);
     await db.query('INSERT INTO notificacoes (usuario_id, remetente_id, titulo, mensagem, tipo) VALUES ?', [values]);
+    // Seguimento: guarda o valor de partida para medir depois o resultado.
+    try {
+      await decision.registarDecisoes(toSend, adminUser.id);
+    } catch (error) {
+      console.error('[AI alerts] Seguimento não registado:', error.code || error.message);
+    }
   }
   console.log(`[AI alerts] ${toSend.length} alerta(s) enviados por ${adminUser.id}; ${plan.total - toSend.length} repetidos ignorados.`);
   return { enviados: toSend.length, ignorados: plan.total - toSend.length };
 }
 
-module.exports = { preview, send, riskMessage, missingMessage, TIPO, DEDUP_DAYS };
+/**
+ * Seguimento das decisões: para cada alerta enviado (últimos 60 dias), volta
+ * a medir o mesmo valor para o mesmo destinatário e compara com o de partida.
+ */
+async function seguimento() {
+  const decisoes = await decision.listarDecisoes();
+  if (!decisoes.length) return { decisoes: [], resumo: { total: 0 } };
+  const [lancRows] = await db.query(institutional.SQL_LANCAMENTOS);
+  const lancamentos = institutional.calcularLancamentos(lancRows);
+  const riscoCache = new Map();
+  const out = [];
+  for (const d of decisoes) {
+    let actual = null;
+    if (d.tipo === 'notas') {
+      actual = lancamentos.filter((l) => Number(l.professor_id) === Number(d.usuario_id)).reduce((s, l) => s + l.em_falta, 0);
+    } else if (d.tipo === 'risco' && d.role) {
+      if (!riscoCache.has(d.usuario_id)) {
+        const r = await aiTools.alunosEmRisco({ id: d.usuario_id, role: d.role, curso_coordenado: d.curso_coordenado, nivel_coordenado: d.nivel_coordenado });
+        riscoCache.set(d.usuario_id, r.erro ? null : (r.turmas || []).reduce((s, t) => s + t.alunos_com_negativas, 0));
+      }
+      actual = riscoCache.get(d.usuario_id);
+    }
+    out.push({
+      id: d.id,
+      tipo: d.tipo,
+      destinatario: d.destinatario || `Utilizador #${d.usuario_id}`,
+      titulo: d.titulo,
+      enviado_em: d.criado_em,
+      valor_inicial: Number(d.valor_inicial),
+      valor_actual: actual,
+      estado: decision.estadoDecisao(d.valor_inicial, actual),
+    });
+  }
+  const conta = (e) => out.filter((x) => x.estado === e).length;
+  return {
+    decisoes: out,
+    resumo: { total: out.length, resolvidos: conta('resolvido'), a_melhorar: conta('a melhorar'), sem_alteracao: conta('sem alteração'), piorou: conta('piorou') },
+  };
+}
+
+module.exports = { preview, send, seguimento, riskMessage, missingMessage, TIPO, DEDUP_DAYS };

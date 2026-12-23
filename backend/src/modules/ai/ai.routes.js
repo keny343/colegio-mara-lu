@@ -16,6 +16,10 @@ const {
   clearMemories,
   exportBiMessage,
   getPainelDireccao,
+  getTurmaAlunos,
+  getMetas,
+  updateMetas,
+  getSeguimento,
   previewAlerts,
   sendAlerts,
 } = require('./ai.controller');
@@ -138,6 +142,10 @@ router.post('/bi/messages', requireAssistant('bi'), assistantMessageLimiter, sen
 router.post('/bi/alerts/preview', requireAssistant('bi'), assistantInterventionWriteLimiter, previewAlerts);
 router.post('/bi/alerts/send', requireAssistant('bi'), assistantInterventionWriteLimiter, sendAlerts);
 router.get('/bi/painel', requireAssistant('bi'), assistantConversationLimiter, getPainelDireccao);
+router.get('/bi/turmas/:turmaId/alunos', requireAssistant('bi'), assistantConversationLimiter, getTurmaAlunos);
+router.get('/bi/metas', requireAssistant('bi'), assistantConversationLimiter, getMetas);
+router.put('/bi/metas', requireAssistant('bi'), assistantInterventionWriteLimiter, updateMetas);
+router.get('/bi/seguimento', requireAssistant('bi'), assistantConversationLimiter, getSeguimento);
 router.get('/bi/messages/:messageId/export', requireAssistant('bi'), assistantConversationLimiter, exportBiMessage);
 
 module.exports = router;

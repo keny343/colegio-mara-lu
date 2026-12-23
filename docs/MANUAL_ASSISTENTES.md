@@ -49,6 +49,17 @@ Abrir: menu «Assistente IA» (alunos, professores e coordenadores) ou
 - Funciona no Chrome e no Edge (no computador e no Android). O navegador pede
   autorização para o microfone na primeira vez.
 
+## Painel da direcção (apoio à decisão)
+
+- **Filtros**: trimestre, classe e curso.
+- **Semáforos**: cada indicador com meta fica verde (dentro da meta), amarelo (perto) ou vermelho (fora). As metas mudam-se no botão **Metas**.
+- **Evolução**: o cartão das negativas mostra a variação entre os dois últimos trimestres fechados; há um gráfico por trimestre.
+- **Prioridade de apoio**: alunos com índice de risco alto, com os motivos (negativas, descida da média, faltas).
+- **Detalhe da turma**: clique numa linha da tabela para ver os alunos ordenados pelo índice de risco.
+- **Seguimento**: depois de enviar alertas, o painel mostra se a situação ficou resolvida, melhorou ou piorou.
+
+Perguntas no Assistente BI: «quem precisa de apoio primeiro?», «como evoluiu a situação entre trimestres?», «compara os anos lectivos».
+
 ## Alertas aos professores (direcção)
 
 No Dashboard, «Painel da direcção» → **Preparar alertas** mostra a lista de

@@ -38,7 +38,7 @@ describe('Indicadores institucionais', () => {
       [{ turma_id: 1, turma: '7.ª A', alunos: 4, faltas: 10, justificadas: 4 }],
       [{ turma_id: 1, faltas: 6 }, { turma_id: 1, faltas: 4 }, { turma_id: 1, faltas: 0 }, { turma_id: 1, faltas: 0 }]
     );
-    expect(t).toEqual({ turma: '7.ª A', alunos: 4, faltas: 10, faltas_por_aluno: 2.5, justificadas_pct: 40, alunos_muitas_faltas: 1 });
+    expect(t).toEqual({ turma_id: 1, turma: '7.ª A', alunos: 4, faltas: 10, faltas_por_aluno: 2.5, justificadas_pct: 40, alunos_muitas_faltas: 1 });
   });
 
   test.each([

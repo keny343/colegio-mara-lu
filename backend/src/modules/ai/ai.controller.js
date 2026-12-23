@@ -1,6 +1,7 @@
 const aiExport = require('./ai.export');
 const aiRouting = require('./ai.routing');
 const aiAlerts = require('./ai.alerts');
+const aiDecision = require('./ai.decision');
 const aiInsights = require('./ai.insights');
 const aiMetrics = require('./ai.metrics');
 const aiService = require('./ai.service');
@@ -503,7 +504,9 @@ async function sendAlerts(req, res) {
 // Painel da direcção: indicadores principais, calculados no servidor, sem IA.
 async function getPainelDireccao(req, res) {
   try {
-    const payload = await aiMetrics.runMetric('painel_direccao', 'painel da direcção');
+    const filtros = aiDecision.lerFiltros(req.query || {});
+    const metas = await aiDecision.obterMetas();
+    const payload = await aiMetrics.runMetric('painel_direccao', 'painel da direcção', { filtros, metas });
     payload.insights = aiInsights.buildInsights(payload);
     return res.json({
       success: true,
@@ -515,12 +518,59 @@ async function getPainelDireccao(req, res) {
         table: payload.table,
         insights: payload.insights,
         insufficientData: payload.insufficientData,
+        filtros: { ...filtros, ...(payload.extra && payload.extra.filtros) },
+        evolucao: payload.extra ? payload.extra.evolucao : null,
+        riscoAlto: payload.extra ? payload.extra.riscoAlto : [],
       },
     });
   } catch (error) {
     const status = error.code === 'ANALYTICS_DB_NOT_CONFIGURED' ? 503 : 500;
     if (status === 500) console.error('[AI bi] Painel da direcção falhou:', error.code || error.message);
     return res.status(status).json({ success: false, message: 'Não foi possível calcular o painel neste momento.' });
+  }
+}
+
+// Alunos de uma turma com o índice de risco (clique na turma do painel).
+async function getTurmaAlunos(req, res) {
+  const turmaId = Number.parseInt(req.params.turmaId, 10);
+  if (!Number.isInteger(turmaId) || turmaId < 1) return res.status(400).json({ success: false, message: 'Turma inválida.' });
+  try {
+    const payload = await aiMetrics.runMetric('indice_risco', 'índice de risco', {});
+    const alunos = (payload.extra && payload.extra.todos) || [];
+    const daTurma = alunos.filter((a) => Number(a.turma_id) === turmaId);
+    return res.json({ success: true, data: { turma: daTurma[0] ? daTurma[0].turma : null, alunos: daTurma } });
+  } catch (error) {
+    const status = error.code === 'ANALYTICS_DB_NOT_CONFIGURED' ? 503 : 500;
+    if (status === 500) console.error('[AI bi] Alunos da turma falharam:', error.code || error.message);
+    return res.status(status).json({ success: false, message: 'Não foi possível obter os alunos da turma neste momento.' });
+  }
+}
+
+async function getMetas(req, res) {
+  try {
+    return res.json({ success: true, data: await aiDecision.obterMetas() });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: 'Não foi possível obter as metas.' });
+  }
+}
+
+async function updateMetas(req, res) {
+  try {
+    const metas = await aiDecision.guardarMetas((req.body || {}).metas, req.user.id);
+    return res.json({ success: true, data: metas });
+  } catch (error) {
+    if (error.status === 400) return res.status(400).json({ success: false, message: error.message });
+    console.error('[AI bi] Metas não guardadas:', error.code || error.message);
+    return res.status(500).json({ success: false, message: 'Não foi possível guardar as metas.' });
+  }
+}
+
+async function getSeguimento(req, res) {
+  try {
+    return res.json({ success: true, data: await aiAlerts.seguimento() });
+  } catch (error) {
+    console.error('[AI bi] Seguimento falhou:', error.code || error.message);
+    return res.status(500).json({ success: false, message: 'Não foi possível medir o seguimento das decisões.' });
   }
 }
 
@@ -557,6 +607,10 @@ module.exports = {
   previewAlerts,
   sendAlerts,
   getPainelDireccao,
+  getTurmaAlunos,
+  getMetas,
+  updateMetas,
+  getSeguimento,
   exportBiMessage,
   sendMessage,
   getUsage,

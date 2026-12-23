@@ -367,3 +367,21 @@ execuções seguidas, espere.
 - Recurso na 9.ª classe: o RAA (Decreto Executivo n.º 106/26) admite até 3 negativas (6–9) e o exame extraordinário; o sistema usa 2 para a 7.ª–9.ª.
 - Perfil de secretaria (hoje as inscrições ficam com a direcção).
 - Modelo definitivo: o plano gratuito da Groq tem limite de 8000 tokens por minuto.
+
+
+## Apoio à decisão (completo)
+
+| Peça | O que faz | Onde |
+|---|---|---|
+| Evolução por trimestre | % de alunos com negativas e média em cada trimestre, por turma, com tendência («a melhorar», «estável», «a piorar»). Só compara alunos com os dois trimestres fechados (parcial e trimestral) | indicador `evolucao_trimestral`; gráfico de linha e cartão com variação no painel |
+| Comparação entre anos lectivos | % de notas positivas e média por ano lectivo | indicador `comparacao_anos` (com um só ano, avisa que ainda não há comparação) |
+| Metas e semáforos | A direcção define metas e margens (negativas, risco alto, notas lançadas, faltas por aluno); os cartões ficam verde, amarelo ou vermelho e as leituras avisam o que está fora da meta | botão «Metas» no painel; `GET/PUT /api/assistants/bi/metas`; tabela `bi_metas` |
+| Índice de risco do aluno (0–100) | Negativas (15 cada, até 45) + perto do mínimo (5 cada, até 15) + descida da média entre trimestres (10 ou 20) + faltas injustificadas face ao limite (6, 12 ou 20). Alto ≥ 50, médio ≥ 25. Cada aluno tem os motivos escritos | indicador `indice_risco`; «Prioridade de apoio» no painel |
+| Seguimento das decisões | Cada alerta enviado guarda o valor de partida; o painel volta a medir e mostra «resolvido», «a melhorar», «sem alteração» ou «piorou» | `GET /api/assistants/bi/seguimento`; tabela `bi_decisoes` |
+| Painel interactivo | Filtros por trimestre, classe e curso; clicar numa turma mostra os alunos ordenados pelo índice de risco | `GET /api/assistants/bi/painel?trimestre=&classe=&curso_id=`, `GET /api/assistants/bi/turmas/:id/alunos` |
+
+As tabelas `bi_metas` e `bi_decisoes` são novas (só `CREATE TABLE IF NOT EXISTS`):
+o backend cria-as na primeira utilização; também estão em `migrations/ai/006_bi_apoio_decisao.sql`.
+
+Verificação local (dados realistas): avaliação 17/17, permissões 4/4 e exactidão do BI 5/5
+(inclui a % de alunos com negativas no 1.º trimestre, comparada com SQL manual).
