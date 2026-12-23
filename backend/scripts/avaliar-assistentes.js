@@ -157,7 +157,7 @@ async function painelManual() {
   const total = Number(alunos.total);
   return {
     'Alunos com matrícula activa': total,
-    'Alunos com negativas (%)': total ? Math.round((comNeg / total) * 1000) / 10 : 0,
+    'Alunos com negativas na média actual (%)': total ? Math.round((comNeg / total) * 1000) / 10 : 0,
     'Inscrições por decidir': Number(insc.total),
     'Professores activos': Number(profs.total),
     '__t1': t1.length ? Math.round((t1.filter((r) => Number(r.neg) === 1).length / t1.length) * 1000) / 10 : 0,

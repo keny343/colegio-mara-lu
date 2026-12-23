@@ -23,7 +23,8 @@ const CARD_MEANINGS = Object.freeze({
   'Resultados incompletos': 'Resultados incompletos: combinações aluno + disciplina + trimestre a que falta pelo menos uma prova. Incompleto não é reprovado.',
   'Notas lançadas (%)': 'Notas lançadas: percentagem das provas que já deviam estar lançadas (até ao período mais avançado de cada turma). O período em curso não conta como falta.',
   'Professores com notas em falta': 'Professores com notas em falta: professores com pelo menos uma prova por lançar num período que a turma já ultrapassou.',
-  'Alunos com negativas (%)': 'Alunos com negativas: alunos com pelo menos uma disciplina com média actual abaixo do mínimo (5 até à 6.ª, 10 a partir da 7.ª). Não quer dizer reprovação no fim do ano.',
+  'Aprovação nos trimestres fechados (%)': 'Taxa oficial: resultados por disciplina e trimestre com as duas provas lançadas que ficaram positivos; os incompletos não entram na conta.',
+  'Alunos com negativas na média actual (%)': 'Alunos com negativas na média actual: sinal precoce que usa as provas já lançadas, mesmo com o trimestre a meio; alunos com pelo menos uma disciplina com média actual abaixo do mínimo (5 até à 6.ª, 10 a partir da 7.ª). Não quer dizer reprovação no fim do ano.',
   'Faltas por aluno (média)': 'Faltas por aluno: total de faltas registadas a dividir pelos alunos com matrícula activa.',
   'Inscrições por decidir': 'Inscrições por decidir: pedidos pendentes ou em análise.',
 });

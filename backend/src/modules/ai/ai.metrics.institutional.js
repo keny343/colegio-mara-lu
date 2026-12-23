@@ -265,8 +265,8 @@ function build({ analyticsDb, timeout, loadStudentAcademicMatrix }) {
 
     assiduidade_por_turma: {
       id: 'assiduidade_por_turma',
-      name: 'Assiduidade por turma',
-      description: `Faltas por aluno em cada turma, percentagem de faltas justificadas e alunos com ${MUITAS_FALTAS} ou mais faltas.`,
+      name: 'Faltas por turma',
+      description: `Faltas registadas por aluno em cada turma (não é uma taxa de assiduidade: o sistema não regista as aulas dadas nem as presenças), percentagem de faltas justificadas e alunos com ${MUITAS_FALTAS} ou mais faltas.`,
       formula: 'faltas da turma / alunos com matrícula activa',
       source: 'faltas, matriculas, turmas',
       period: 'todos os registos do ano lectivo',
@@ -394,11 +394,25 @@ function build({ analyticsDb, timeout, loadStudentAcademicMatrix }) {
           return { ...card, key: chave, estado: decision.semaforo(card.value, meta), meta: meta ? decision.descreverMeta(meta) : null };
         };
         const negativasPct = pct(comNegativas, alunosTotal) ?? 0;
-        const cardNegativas = comMeta({ label: 'Alunos com negativas (%)', value: negativasPct }, 'negativas_pct');
+        const cardNegativas = comMeta({ label: 'Alunos com negativas na média actual (%)', value: negativasPct }, 'negativas_pct');
         if (!filtros.trimestre && evolucao.variacaoGlobal) {
           cardNegativas.variacao = evolucao.variacaoGlobal.valor;
           cardNegativas.variacaoTexto = `${evolucao.variacaoGlobal.valor > 0 ? '+' : ''}${String(evolucao.variacaoGlobal.valor).replace('.', ',')} pp do ${evolucao.variacaoGlobal.de}.º para o ${evolucao.variacaoGlobal.para}.º trimestre (${evolucao.variacaoGlobal.alunos} alunos com os dois trimestres fechados)`;
           cardNegativas.melhorSeDescer = true;
+        }
+        // Taxa oficial: só resultados trimestrais completos (parcial e trimestral).
+        let completos = 0;
+        let aprovados = 0;
+        for (const st of matrix) {
+          const minimo = minimoDaClasse(st.classe);
+          for (const d of st.disciplinas || []) {
+            for (const t of filtros.trimestre ? [filtros.trimestre] : [1, 2, 3]) {
+              const m = decision.mediaTrimestralCompleta(d, t);
+              if (m === null) continue;
+              completos += 1;
+              if (Math.round(m * 10) / 10 >= minimo) aprovados += 1;
+            }
+          }
         }
         const descricao = decision.descreverFiltros(filtros, cursos);
         return {
@@ -406,6 +420,7 @@ function build({ analyticsDb, timeout, loadStudentAcademicMatrix }) {
           cards: [
             { label: 'Alunos com matrícula activa', value: alunosTotal },
             cardNegativas,
+            { label: 'Aprovação nos trimestres fechados (%)', value: pct(aprovados, completos) ?? 0 },
             comMeta({ label: 'Alunos em risco alto (%)', value: pct(riscoAlto, alunosTotal) ?? 0 }, 'risco_alto_pct'),
             comMeta({ label: 'Notas lançadas (%)', value: rLanc.percentagem ?? 0 }, 'notas_lancadas_pct'),
             { label: 'Professores com notas em falta', value: rLanc.professoresComFalta },

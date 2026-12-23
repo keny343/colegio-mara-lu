@@ -118,7 +118,7 @@ function calcularEvolucao(students) {
  * abaixo; "min": deve ficar acima. A zona amarela é a margem de tolerância.
  */
 const METAS_PADRAO = Object.freeze({
-  negativas_pct: { label: 'Alunos com negativas (%)', tipo: 'max', valor: 25, margem: 10 },
+  negativas_pct: { label: 'Alunos com negativas na média actual (%)', tipo: 'max', valor: 25, margem: 10 },
   notas_lancadas_pct: { label: 'Notas lançadas (%)', tipo: 'min', valor: 95, margem: 5 },
   faltas_por_aluno: { label: 'Faltas por aluno (média)', tipo: 'max', valor: 5, margem: 2 },
   risco_alto_pct: { label: 'Alunos em risco alto (%)', tipo: 'max', valor: 10, margem: 5 },

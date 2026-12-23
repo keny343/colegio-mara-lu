@@ -11,53 +11,109 @@ const QUERY_TIMEOUT_MS = 10000;
  * Resultado trimestral por aluno/disciplina: só é completo com parcial e trimestral.
  * Pré-escolar–6.ª: 0–10 (aprovação >=5); 7.ª–13.ª: 0–20 (aprovação >=10).
  */
+/**
+ * Resultados aluno × disciplina × trimestre (fonte única das taxas e médias).
+ *
+ * - Só matrículas activas em turmas activas (alunos transferidos ou turmas
+ *   desactivadas não entram).
+ * - Parte do currículo da turma (as disciplinas atribuídas aos professores
+ *   ou, sem atribuições, as do curso e classe), não só das notas: uma
+ *   disciplina sem nenhuma nota aparece como incompleta.
+ * - Só trimestres que a turma já começou (com alguma nota lançada), para o
+ *   trimestre seguinte não contar como "incompleto" antes de começar.
+ * - O professor é o da atribuição real (turma_professores) para essa turma e
+ *   disciplina; se houver mais de um, o resultado não é atribuído a ninguém.
+ * - Notas fora da escala da classe (0–10 até à 6.ª, 0–20 depois) são
+ *   ignoradas e contadas à parte.
+ */
 async function loadTrimestreOutcomes() {
   const [rows] = await analyticsDb.query({
     sql: `SELECT
             m.id AS matricula_id, m.aluno_id,
             t.id AS turma_id, t.nome AS turma, t.serie_classe AS classe,
-            d.id AS disciplina_id, d.nome AS disciplina,
-            CASE
-              WHEN n.periodo IN ('1PP', '1PT') THEN 1
-              WHEN n.periodo IN ('2PP', '2PT') THEN 2
-              WHEN n.periodo IN ('3PP', '3PT') THEN 3
-            END AS trimestre,
+            d.disciplina_id, d.disciplina_nome AS disciplina,
+            tri.trimestre,
             MAX(CASE WHEN n.periodo IN ('1PP', '2PP', '3PP') THEN n.nota END) AS nota_parcial,
             MAX(CASE WHEN n.periodo IN ('1PT', '2PT', '3PT') THEN n.nota END) AS nota_trimestral,
-            MAX(CASE WHEN n.periodo IN ('1PP', '2PP', '3PP') THEN n.professor_id END) AS professor_parcial_id,
-            MAX(CASE WHEN n.periodo IN ('1PT', '2PT', '3PT') THEN n.professor_id END) AS professor_trimestral_id,
-            MAX(CASE WHEN n.periodo IN ('1PP', '2PP', '3PP') THEN up.nome END) AS professor_parcial_nome,
-            MAX(CASE WHEN n.periodo IN ('1PT', '2PT', '3PT') THEN up.nome END) AS professor_trimestral_nome,
-            COUNT(*) AS lancamentos_registados
-          FROM notas n
-          INNER JOIN matriculas m ON m.id = n.matricula_id
+            MAX(atr.professor_id) AS professor_atribuido_id,
+            MAX(atr.professor_nome) AS professor_atribuido_nome,
+            COUNT(n.id) AS lancamentos_registados
+          FROM matriculas m
           INNER JOIN turmas t ON t.id = m.turma_id
-          INNER JOIN disciplinas d ON d.id = n.disciplina_id
-          LEFT JOIN usuarios up ON up.id = n.professor_id AND up.role = 'professor'
-          WHERE t.serie_classe BETWEEN 0 AND 13
+          INNER JOIN (
+            -- Currículo da turma (sem subconsultas no ON, por causa do TiDB).
+            SELECT tp.turma_id, d.id AS disciplina_id, d.nome AS disciplina_nome
+            FROM turma_professores tp
+            INNER JOIN disciplinas d ON d.id = tp.disciplina_id AND d.ativo = 1
+            GROUP BY tp.turma_id, d.id, d.nome
+            UNION
+            SELECT t2.id AS turma_id, d.id AS disciplina_id, d.nome AS disciplina_nome
+            FROM turmas t2
+            INNER JOIN disciplinas d ON d.ativo = 1 AND (d.curso_id = t2.curso_id OR d.curso_id IS NULL)
+            WHERE NOT EXISTS (SELECT 1 FROM turma_professores tp0 WHERE tp0.turma_id = t2.id)
+              AND (NOT EXISTS (SELECT 1 FROM disciplina_classes dc0 WHERE dc0.disciplina_id = d.id)
+                   OR EXISTS (SELECT 1 FROM disciplina_classes dc WHERE dc.disciplina_id = d.id AND dc.serie_classe = t2.serie_classe))
+          ) d ON d.turma_id = t.id
+          INNER JOIN (SELECT 1 AS trimestre UNION ALL SELECT 2 UNION ALL SELECT 3) tri ON 1 = 1
+          INNER JOIN (
+            -- Trimestres que a turma já começou (algum lançamento nesse trimestre).
+            SELECT mx.turma_id,
+                   MAX(CASE WHEN nx.periodo IN ('3PP', '3PT') THEN 3
+                            WHEN nx.periodo IN ('2PP', '2PT') THEN 2
+                            WHEN nx.periodo IN ('1PP', '1PT') THEN 1 END) AS progresso
+            FROM notas nx
+            INNER JOIN matriculas mx ON mx.id = nx.matricula_id AND mx.status = 'ativa'
+            GROUP BY mx.turma_id
+          ) prog ON prog.turma_id = t.id AND tri.trimestre <= prog.progresso
+          LEFT JOIN (
+            -- Atribuição real: um único professor para a turma e disciplina.
+            SELECT tp.turma_id, tp.disciplina_id, MIN(tp.professor_id) AS professor_id, MIN(u.nome) AS professor_nome
+            FROM turma_professores tp
+            INNER JOIN usuarios u ON u.id = tp.professor_id
+            GROUP BY tp.turma_id, tp.disciplina_id
+            HAVING COUNT(DISTINCT tp.professor_id) = 1
+          ) atr ON atr.turma_id = t.id AND atr.disciplina_id = d.disciplina_id
+          LEFT JOIN notas n
+            ON n.matricula_id = m.id
+            AND n.disciplina_id = d.disciplina_id
             AND n.periodo IN ('1PP', '1PT', '2PP', '2PT', '3PP', '3PT')
+            AND LEFT(n.periodo, 1) = CAST(tri.trimestre AS CHAR)
+          WHERE m.status = 'ativa'
+            AND t.ativo = 1
+            AND t.serie_classe BETWEEN 0 AND 13
           GROUP BY m.id, m.aluno_id, t.id, t.nome, t.serie_classe,
-                   d.id, d.nome,
-                   CASE
-                     WHEN n.periodo IN ('1PP', '1PT') THEN 1
-                     WHEN n.periodo IN ('2PP', '2PT') THEN 2
-                     WHEN n.periodo IN ('3PP', '3PT') THEN 3
-                   END
-          ORDER BY t.serie_classe, t.nome, d.nome, trimestre`,
+                   d.disciplina_id, d.disciplina_nome, tri.trimestre
+          ORDER BY t.serie_classe, t.nome, d.disciplina_nome, tri.trimestre`,
     timeout: QUERY_TIMEOUT_MS,
   });
-  return rows.map((row) => {
+  let foraDaEscala = 0;
+  const outcomes = rows.map((row) => {
     const classe = Number(row.classe);
     const escalaMaxima = classe <= 6 ? 10 : 20;
-    const notaParcial = row.nota_parcial == null ? null : Number(row.nota_parcial);
-    const notaTrimestral = row.nota_trimestral == null ? null : Number(row.nota_trimestral);
+    const valida = (value) => {
+      if (value == null) return null;
+      const n = Number(value);
+      if (!Number.isFinite(n) || n < 0 || n > escalaMaxima) { foraDaEscala += 1; return null; }
+      return n;
+    };
+    const notaParcial = valida(row.nota_parcial);
+    const notaTrimestral = valida(row.nota_trimestral);
     const completo = notaParcial != null && notaTrimestral != null;
     const media = completo ? Number(((notaParcial + notaTrimestral) / 2).toFixed(1)) : null;
     const minimo = escalaMaxima === 10 ? 5 : 10;
-    const professorParcialId = row.professor_parcial_id == null ? null : Number(row.professor_parcial_id);
-    const professorTrimestralId = row.professor_trimestral_id == null ? null : Number(row.professor_trimestral_id);
-    const professorId = professorParcialId != null && professorParcialId === professorTrimestralId
-      ? professorParcialId : null;
+    let professorId = null;
+    let professorNome = null;
+    if (Object.prototype.hasOwnProperty.call(row, 'professor_atribuido_id')) {
+      professorId = row.professor_atribuido_id == null ? null : Number(row.professor_atribuido_id);
+      professorNome = professorId == null ? null : row.professor_atribuido_nome || null;
+    } else {
+      // Formato antigo (quem lançou as duas provas), mantido só por compatibilidade.
+      const pp = row.professor_parcial_id == null ? null : Number(row.professor_parcial_id);
+      const pt = row.professor_trimestral_id == null ? null : Number(row.professor_trimestral_id);
+      professorId = pp != null && pp === pt ? pp : null;
+      professorNome = professorId != null && row.professor_parcial_nome === row.professor_trimestral_nome
+        ? row.professor_parcial_nome : null;
+    }
     return {
       ...row, classe, trimestre: Number(row.trimestre),
       nota_parcial: notaParcial, nota_trimestral: notaTrimestral,
@@ -66,11 +122,13 @@ async function loadTrimestreOutcomes() {
       escala_maxima: escalaMaxima, completo,
       situacao: !completo ? 'incompleto' : (media >= minimo ? 'aprovado' : 'reprovado'),
       professor_id: professorId,
-      professor_nome: professorId != null && row.professor_parcial_nome === row.professor_trimestral_nome
-        ? row.professor_parcial_nome : null,
+      professor_nome: professorNome,
     };
   });
+  outcomes.notasForaDaEscala = foraDaEscala;
+  return outcomes;
 }
+
 function percentagem(parte, total) {
   return total > 0 ? Math.round((parte / total) * 1000) / 10 : null;
 }
@@ -162,7 +220,13 @@ async function loadStudentAcademicMatrix() {
       student.curriculo_verificavel = false;
       continue;
     }
-    const grade = (value) => value == null ? null : Number(value);
+    // Notas fora da escala da classe não entram nos cálculos.
+    const escala = student.classe <= 6 ? 10 : 20;
+    const grade = (value) => {
+      if (value == null) return null;
+      const n = Number(value);
+      return Number.isFinite(n) && n >= 0 && n <= escala ? n : null;
+    };
     student.disciplinas.push({
       disciplina_id: Number(row.disciplina_id),
       disciplina: row.disciplina,
@@ -1022,10 +1086,10 @@ const METRICS = Object.freeze({
   desempenho_por_professor: {
     id: 'desempenho_por_professor',
     name: 'Resultados trimestrais associados ao professor',
-    description: 'Agrega resultados apenas quando o mesmo professor lançou a parcial e a trimestral da mesma disciplina, aluno e trimestre. Não mede causalidade nem qualidade pedagógica individual.',
-    formula: 'Média das duas avaliações por aluno/disciplina/trimestre; atribuição ao professor apenas quando os dois lançamentos têm o mesmo professor_id.',
-    source: 'notas + usuarios + matriculas + turmas + disciplinas',
-    period: 'resultados completos atribuíveis ao mesmo professor',
+    description: 'Resultados trimestrais completos das turmas e disciplinas atribuídas a cada professor (atribuição real da turma). Não mede causalidade nem qualidade pedagógica individual.',
+    formula: 'Média das duas avaliações por aluno/disciplina/trimestre; o resultado pertence ao professor atribuído a essa turma e disciplina (se houver mais de um, não é atribuído).',
+    source: 'notas + turma_professores + usuarios + matriculas + turmas + disciplinas',
+    period: 'resultados completos das turmas e disciplinas atribuídas',
     chart: 'bar',
     keywords: [/desempenho\s+por\s+professor/, /aproveitamento\s+por\s+professor/, /professor\s+com\s+melhor\s+aproveitamento/, /professor\s+com\s+pior\s+aproveitamento/, /comparar\s+professores/, /comparação\s+entre\s+professores/, /ranking\s+dos?\s+professores/, /resultados?\s+dos?\s+professores/, /qual\s+professor.*melhor\s+aproveitamento/],
     async run() {
@@ -1049,7 +1113,7 @@ const METRICS = Object.freeze({
       })).sort((a, b) => b.taxa_aprovacao - a.taxa_aprovacao);
       return {
         cards: [
-          { label: 'Professores analisados', value: rows.length },
+          { label: 'Professores analisados', value: new Set(rows.map((r) => r.professor_id)).size },
           { label: 'Resultados atribuíveis', value: atribuiveis.length },
           { label: 'Resultados não atribuíveis', value: outcomes.filter((i) => i.completo && (!i.professor_id || !i.professor_nome)).length },
         ],
