@@ -1,7 +1,8 @@
 # Mantém o backend do Render acordado durante o dia.
 # No plano gratuito, o Render desliga o servidor após ~15 min sem pedidos e o
 # arranque seguinte pode levar 1–3 minutos (o login parecia "falhar").
-# Este ping chama /health (verifica também a base de dados) de 10 em 10 min,
+# Este ping chama /health (verifica a base de dados e o armazenamento do
+# Supabase, que também pausa projectos gratuitos sem uso) de 10 em 10 min,
 # das 06:00 às 23:00 de Angola (05:00–22:59 UTC). À noite deixa-o dormir,
 # para não gastar as horas gratuitas do mês.
 name: Manter servidor acordado
@@ -21,9 +22,15 @@ jobs:
       - name: Chamar /health do backend
         run: |
           for i in 1 2 3 4 5 6; do
-            code=$(curl -s -o /dev/null -w "%{http_code}" --max-time 60 https://colegio-mara-lu-backend.onrender.com/health || true)
-            echo "Tentativa $i: HTTP $code"
-            if [ "$code" = "200" ]; then exit 0; fi
+            body=$(curl -s -w "\n%{http_code}" --max-time 60 https://colegio-mara-lu-backend.onrender.com/health || true)
+            code=$(echo "$body" | tail -n1)
+            echo "Tentativa $i: HTTP $code $(echo "$body" | head -n1)"
+            if [ "$code" = "200" ]; then
+              if echo "$body" | grep -q '"storage":"unavailable"'; then
+                echo "::warning::O armazenamento do Supabase não respondeu. Veja se o projecto está pausado no painel do Supabase."
+              fi
+              exit 0
+            fi
             sleep 20
           done
           echo "O backend não respondeu 200 (pode estar a arrancar ou com a base de dados indisponível)."

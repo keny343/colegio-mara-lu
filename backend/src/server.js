@@ -149,9 +149,21 @@ app.get('/health', async (req, res) => {
 
     await db.query('SELECT 1');
 
+    // Armazenamento dos documentos (Supabase): só informativo; o serviço
+    // continua "ok" se a base de dados responde. O ping mantém o projecto
+    // gratuito do Supabase activo.
+    let storage = 'ok';
+    try {
+      await require('./config/supabaseUpload').checkStorage();
+    } catch (storageErr) {
+      storage = 'unavailable';
+      console.error('[HEALTH] Armazenamento (Supabase) indisponível:', storageErr.message);
+    }
+
     return res.json({
       status: 'ok',
       database: 'ok',
+      storage,
     });
   } catch (err) {
     console.error(

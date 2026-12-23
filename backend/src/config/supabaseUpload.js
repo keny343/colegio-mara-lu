@@ -98,4 +98,18 @@ function supabaseUpload(folder, maxSizeMB = 10) {
   return { single: middleware, fields: middlewareFields };
 }
 
+// Verificação leve do armazenamento (usada pelo /health). Uma listagem de um
+// ficheiro conta como actividade e impede que o projecto gratuito do Supabase
+// seja pausado por falta de uso.
+async function checkStorage(timeoutMs = 8000) {
+  const timeout = new Promise((resolve) => setTimeout(() => resolve({ error: { message: 'timeout' } }), timeoutMs));
+  const { error } = await Promise.race([
+    supabase.storage.from('uploads').list('', { limit: 1 }),
+    timeout,
+  ]);
+  if (error) throw new Error(error.message || 'storage indisponível');
+  return true;
+}
+
 module.exports = supabaseUpload;
+module.exports.checkStorage = checkStorage;
