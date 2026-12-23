@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import api from '../services/api';
+import { markActivity, clearActivity } from '../hooks/useIdleLogout';
 
 const AuthContext = createContext(null);
 
@@ -56,6 +57,7 @@ export const AuthProvider = ({ children }) => {
 
     // Só considera o login concluído depois de confirmar a sessão com o servidor
     const confirmado = await api.get('/auth/perfil');
+    markActivity(); // a contagem de inactividade começa no login
     setUser(confirmado.data);
     setStatus(SESSION_STATUS.AUTHENTICATED);
     return confirmado.data || usuario;
@@ -67,6 +69,7 @@ export const AuthProvider = ({ children }) => {
     } catch (e) {
       // Sem rede: mesmo assim limpa o estado local
     }
+    clearActivity();
     setUser(null);
     setStatus(SESSION_STATUS.UNAUTHENTICATED);
   };

@@ -6,6 +6,7 @@ import { ConfirmProvider } from './contexts/ConfirmContext';
 import './index.css';
 
 import Navbar from './components/Navbar';
+import IdleLogout from './components/IdleLogout';
 import ErrorBoundary from './components/ErrorBoundary';
 import SessionErrorScreen from './components/SessionErrorScreen';
 import AppLoader from './components/AppLoader';
@@ -98,13 +99,22 @@ const PublicRoute = ({ children }) => {
   return children;
 };
 
+// Página inicial: com sessão aberta, segue directamente para a área do perfil.
+function HomeRoute() {
+  const { user, status } = useAuth();
+  if (status === SESSION_STATUS.CHECKING) return <AppLoader />;
+  if (user) return <Navigate to={destinoInicial(user)} replace />;
+  return <Home />;
+}
+
 function AppRoutes() {
   return (
     <>
+      <IdleLogout />
       <NavbarConditional />
       <Suspense fallback={<PageLoader />}>
         <Routes>
-        <Route path="/" element={<Home />} />
+        <Route path="/" element={<HomeRoute />} />
         <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
         <Route path="/inscricao" element={<InscricaoPublica />} />
         <Route path="/registro" element={<Navigate to="/inscricao" />} />

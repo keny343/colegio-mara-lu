@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
+import { destinoInicial } from '../utils/roles';
 import { useAuth } from '../contexts/AuthContext';
 import { Eye, EyeOff, ArrowLeft } from 'lucide-react';
 import { Button, Input, FormField } from '../components/ui';
@@ -9,6 +10,8 @@ import './Login.css';
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const porInactividade = location.state?.motivo === 'inactividade';
   const [form, setForm] = useState({ email: '', senha: '' });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -22,7 +25,7 @@ export default function Login() {
     setLoading(true);
     try {
       const u = await login(form.email, form.senha);
-      navigate(['admin', 'coordenador'].includes(u.role) ? '/admin' : u.role === 'professor' ? '/professor' : '/portal');
+      navigate(destinoInicial(u), { replace: true });
     } catch (err) {
       setError(getErrorMessage(err, 'Não foi possível iniciar sessão. Tente novamente.'));
     } finally {
@@ -59,6 +62,9 @@ export default function Login() {
           </header>
 
           <form onSubmit={handleSubmit} noValidate className="auth-form">
+            {porInactividade && !error && (
+              <div className="alert alert-info" role="status">A sessão terminou por inactividade. Entre de novo para continuar.</div>
+            )}
             {error && <div className="alert alert-error" role="alert">{error}</div>}
 
             <FormField label="E-mail ou BI" htmlFor="login-email" required>
