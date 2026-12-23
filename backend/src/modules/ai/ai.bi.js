@@ -191,6 +191,8 @@ function buildUnmatchedReply(message) {
 }
 
 const LANGUAGE_RULES = [
+  'Se a tabela ou as leituras trazem nomes (professores, turmas, disciplinas), usa-os quando forem pedidos; nunca digas que os nomes não estão disponíveis quando aparecem nos dados.',
+  'Se o pedido não cabe no indicador mostrado, diz qual indicador responde (ex.: «Lançamento de notas por professor e turma») em vez de dizer que a informação não existe.',
   'Explica de forma clara o significado dos números para a direcção, que não é da área de informática.',
   'Linguagem simples: nunca uses nomes de campos, tabelas, código ou valores técnicos (ex.: "ativo = 1", "registos aluno-disciplina-trimestre", "snapshot", "query", "SQL"). Diz "conta activa", "resultados de cada aluno por disciplina e trimestre", "fotografia de hoje".',
   'Português de Angola correcto (norma europeia): activo, activa, actual, efectivo, reflectir, direcção, projecto. Nunca "ativo", "atual", "refletindo".',
@@ -250,6 +252,23 @@ function compactPayload(payload) {
     text = JSON.stringify(result).slice(0, MAX_TOOL_RESULT_CHARS);
   }
   return text;
+}
+
+const DETAIL_REQUEST = /\b(nomes?|quem (e|sao)|quais (sao|e)|identifica\w*|lista\w*|relatorio|detalhe\w*|mostra\w* (os|quem)|diz\w*-?me quem)\b/;
+
+function drillDownMetric(message, remembered, history = []) {
+  const text = aiAutonomy.normalizeText(message);
+  if (!DETAIL_REQUEST.test(text)) return null;
+  if (aiMetrics.matchMetric(message)) return null; // a pergunta já nomeia um indicador
+  const recent = (history || []).slice(-4).map((h) => aiAutonomy.normalizeText(h && h.content)).join(' ');
+  const about = `${text} ${recent}`;
+  const fromPanel = ['painel_direccao', 'total_professores', 'desempenho_por_professor'].includes(remembered.id);
+  // Noutros indicadores, o detalhe é o próprio indicador (já traz os nomes).
+  if (!fromPanel) return remembered;
+  if (/\b(lanc|lancar|lancad|por lancar|dancar|notas em falta|provas em falta)/.test(about)) return aiMetrics.METRICS.lancamento_notas || null;
+  if (remembered.id === 'painel_direccao' && /\b(assiduidade|faltas por aluno)\b/.test(about)) return aiMetrics.METRICS.assiduidade_por_turma || null;
+  if (remembered.id === 'painel_direccao' && /\binscric/.test(about)) return aiMetrics.METRICS.evolucao_inscricoes || null;
+  return null;
 }
 
 async function converse({ message, history, userId, context }) {
@@ -422,7 +441,11 @@ async function reply({ message, history, userId = null, context = null }) {
   const explaining = Boolean(rememberedMetric) && isExplanationRequest(cleanMessage);
   // "1 trimestre", "e na 10.ª classe?" mudam só o âmbito do último indicador.
   const scopeOnly = Boolean(rememberedMetric) && aiAutonomy.isScopeOnly(cleanMessage);
-  const matched = explaining || scopeOnly
+  // Depois do painel, "quem é?", "o nome", "faz o relatório" pedem o detalhe
+  // do indicador de que se estava a falar (ex.: professores com notas em falta).
+  const drill = rememberedMetric && !explaining ? drillDownMetric(cleanMessage, rememberedMetric, history) : null;
+  const matched = drill ? drill
+    : explaining || scopeOnly
     ? rememberedMetric
     : aiMetrics.matchMetric(effectiveMessage) ||
       (rememberedMetric && aiAutonomy.isFollowUpMessage(cleanMessage) ? rememberedMetric : null);
@@ -462,7 +485,9 @@ async function reply({ message, history, userId = null, context = null }) {
   try {
     payload = await aiMetrics.runMetric(
       matched.id,
-      explaining
+      drill
+        ? matched.name
+        : explaining
         ? scopeFromState(matched.name, context && context.state)
         : scopeOnly ? `${matched.name} ${effectiveMessage}` : effectiveMessage
     );
@@ -540,6 +565,7 @@ async function reply({ message, history, userId = null, context = null }) {
 }
 
 module.exports = {
+  drillDownMetric,
   reply,
   converse,
   compactPayload,

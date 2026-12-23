@@ -66,6 +66,7 @@ describe('compreensão do que foi dito', () => {
     expect(normalizeSpoken('alunos da sete classe no segundo trimestre')).toBe('Alunos da 7.ª classe no 2.º trimestre');
     expect(normalizeSpoken('faltas da turma sétima a')).toBe('Faltas da turma 7.ª A');
     expect(normalizeSpoken('qual é o meu horário')).toBe('Qual é o meu horário');
+    expect(normalizeSpoken('quais são os professores com notas para dançar')).toBe('Quais são os professores com notas por lançar');
   });
 
   test('frase a meio espera mais tempo de silêncio', () => {

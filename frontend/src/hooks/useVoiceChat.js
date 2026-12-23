@@ -114,6 +114,8 @@ export function normalizeSpoken(text) {
     const n = /\d/.test(w) ? Number(w) : CARDINAIS[w.toLowerCase()];
     return n >= 1 && n <= 13 ? `${n}.ª classe` : m;
   });
+  // Erro frequente do ditado: "notas para dançar" em vez de "notas por lançar".
+  out = out.replace(/\b(notas|provas) (?:para|por|a) (?:dançar|dancar|lacar|alançar)\b/gi, '$1 por lançar');
   // "primeiro trimestre" → "1.º trimestre"
   out = out.replace(/\b(primeiro|segundo|terceiro)\s+trimestre\b/gi, (_, w) => `${ORD_MASC[w.toLowerCase()]}.º trimestre`);
   // "décima A" / "sétima A" depois de "turma"

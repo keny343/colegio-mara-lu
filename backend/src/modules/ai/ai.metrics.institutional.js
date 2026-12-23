@@ -369,7 +369,11 @@ function build({ analyticsDb, timeout, loadStudentAcademicMatrix }) {
 // geral, porque "faltas" e "notas" já apanham outros indicadores).
 function matchInstitucional(normalized) {
   if (/\bpainel\b|\bindicadores principais\b|\bvisao da direc?cao\b|\bpara a direc?cao\b/.test(normalized)) return 'painel_direccao';
-  if (/\b(lancamento|lancad[oa]s?|lancar|em falta|por lancar|atrasad[oa]s?)\b/.test(normalized) &&
+  // "Resumo/situação dos professores": o indicador dos professores é o dos lançamentos.
+  if (/\b(resumo|situacao|ponto de situacao|visao geral)\b.*\bprofessor(es)?\b/.test(normalized)) return 'lancamento_notas';
+  // "por dançar"/"para lançar": erros frequentes do ditado por voz.
+  if (/\b(notas?|provas?) (por|para|a) (lancar|dancar|lacar|alancar)\b/.test(normalized)) return 'lancamento_notas';
+  if (/\b(lancamento|lancad[oa]s?|lancar|em falta|por lancar|pendentes?|atrasad[oa]s?)\b/.test(normalized) &&
       /\b(notas?|provas?|avaliacoes|professor(es)?)\b/.test(normalized)) return 'lancamento_notas';
   if (/\b(assiduidade|faltas?)\b/.test(normalized) && /\b(turmas?|por aluno|justificad)/.test(normalized)) return 'assiduidade_por_turma';
   if (/\b(inscricoes|inscritos|matriculas|candidaturas)\b/.test(normalized) &&

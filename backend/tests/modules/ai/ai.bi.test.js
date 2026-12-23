@@ -328,3 +328,27 @@ describe('Assistente BI — conversa livre', () => {
     expect((await aiBi.reply({ message: 'Olá', history: [] })).reply).toContain('O que quer analisar');
   });
 });
+
+describe('BI — pedidos de detalhe e erros do ditado', () => {
+  const aiBi = require('../../../src/modules/ai/ai.bi');
+  const aiMetrics = require('../../../src/modules/ai/ai.metrics');
+  const institutional = require('../../../src/modules/ai/ai.metrics.institutional');
+
+  test('«notas para dançar» é o lançamento de notas', () => {
+    expect(institutional.matchInstitucional('quais sao os professores com notas para dancar')).toBe('lancamento_notas');
+    expect(institutional.matchInstitucional('faca um resumo dos professores')).toBe('lancamento_notas');
+  });
+
+  test('depois do painel, «quem é?» sobre notas em falta abre o lançamento de notas', () => {
+    const painel = aiMetrics.METRICS.painel_direccao;
+    const history = [{ role: 'assistant', content: 'Professores com notas em falta: 1' }];
+    expect(aiBi.drillDownMetric('Preciso do seu nome', painel, history).id).toBe('lancamento_notas');
+    expect(aiBi.drillDownMetric('Então faça o relatório', painel, history).id).toBe('lancamento_notas');
+    expect(aiBi.drillDownMetric('Obrigado', painel, history)).toBeNull();
+  });
+
+  test('noutro indicador, pedir os nomes repete o próprio indicador', () => {
+    const lanc = aiMetrics.METRICS.lancamento_notas;
+    expect(aiBi.drillDownMetric('Preciso do nome', lanc, []).id).toBe('lancamento_notas');
+  });
+});
