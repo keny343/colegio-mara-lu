@@ -1,4 +1,4 @@
-import api, { isAuthUrl } from './api';
+import api, { isAuthUrl, isWarmingUp } from './api';
 
 jest.mock('axios', () => {
   const handlers = {};
@@ -85,5 +85,21 @@ describe('Interceptor de resposta — nunca confundir erro com logout', () => {
   test('erro sem response e sem config (edge) → NÃO dispara logout', () => {
     dispararErro({ message: 'algo' });
     expect(eventosSessionExpired()).toHaveLength(0);
+  });
+});
+describe('servidor a arrancar (Render a acordar)', () => {
+  const html = { 'content-type': 'text/html' };
+  test('503/502/504 em HTML repetem-se; 503 em JSON é resposta da aplicação', () => {
+    expect(isWarmingUp({ response: { status: 503, headers: html }, config: { url: '/auth/login', method: 'post' } })).toBe(true);
+    expect(isWarmingUp({ response: { status: 502, headers: {} }, config: { url: '/alunos', method: 'get' } })).toBe(true);
+    expect(isWarmingUp({ response: { status: 503, headers: { 'content-type': 'application/json; charset=utf-8' } }, config: { url: '/assistants/bi/painel', method: 'get' } })).toBe(false);
+    expect(isWarmingUp({ response: { status: 500, headers: html }, config: { url: '/alunos' } })).toBe(false);
+  });
+
+  test('sem resposta: repete leituras e o login, nunca outros envios', () => {
+    expect(isWarmingUp({ request: {}, config: { url: '/alunos', method: 'get' } })).toBe(true);
+    expect(isWarmingUp({ request: {}, config: { url: '/auth/login', method: 'post' } })).toBe(true);
+    expect(isWarmingUp({ request: {}, config: { url: '/assistants/general/messages', method: 'post' } })).toBe(false);
+    expect(isWarmingUp({ message: 'sem config' })).toBe(false);
   });
 });

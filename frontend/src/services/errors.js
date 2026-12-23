@@ -53,8 +53,9 @@ export function getErrorMessage(err, fallback = 'Ocorreu um erro inesperado.') {
     case ERROR_CODES.SERVER:
       return 'Erro interno do servidor. Tente novamente.';
     case 502:
+    case 504:
     case ERROR_CODES.UNAVAILABLE:
-      return 'O servidor está indisponível. Tente novamente.';
+      return 'O servidor está a demorar a arrancar. Aguarde um minuto e tente de novo.';
     default:
       break;
   }

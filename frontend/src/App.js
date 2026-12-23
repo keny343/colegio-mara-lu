@@ -7,6 +7,7 @@ import './index.css';
 
 import Navbar from './components/Navbar';
 import IdleLogout from './components/IdleLogout';
+import ServerWarmingBanner from './components/ServerWarmingBanner';
 import ErrorBoundary from './components/ErrorBoundary';
 import SessionErrorScreen from './components/SessionErrorScreen';
 import AppLoader from './components/AppLoader';
@@ -111,6 +112,7 @@ function AppRoutes() {
   return (
     <>
       <IdleLogout />
+      <ServerWarmingBanner />
       <NavbarConditional />
       <Suspense fallback={<PageLoader />}>
         <Routes>

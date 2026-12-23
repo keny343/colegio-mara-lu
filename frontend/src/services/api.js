@@ -24,9 +24,58 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// ---------------------------------------------------------------------------
+// Servidor a arrancar (plano gratuito do Render adormece sem uso).
+// Enquanto o Render acorda o backend responde 502/503/504 com uma página HTML,
+// ou a ligação falha. Nesses casos o pedido não chegou à aplicação, por isso
+// repete-se (até ~2,5 min) e avisa-se o ecrã com o evento "server:warming".
+// Um 503 em JSON é uma resposta da própria aplicação e não se repete.
+export const WARMUP_RETRY_DELAY_MS = 5000;
+export const WARMUP_MAX_ATTEMPTS = 30;
+
+export function isWarmingUp(err) {
+  if (!err || !err.config) return false;
+  const method = String(err.config.method || 'get').toLowerCase();
+  if (!err.response) {
+    // Sem resposta: só se repete o que não altera dados.
+    // O login também pode repetir-se: entrar duas vezes não estraga nada.
+    const url = String(err.config.url || '');
+    return (['get', 'head'].includes(method) || url.includes('/auth/login')) && !err.config.__semRepeticao;
+  }
+  const { status, headers = {} } = err.response;
+  if (![502, 503, 504].includes(status)) return false;
+  const type = String(headers['content-type'] || headers['Content-Type'] || '');
+  return !type.includes('application/json');
+}
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+let warmingSince = null;
+
+function emit(name, detail) {
+  try { window.dispatchEvent(new CustomEvent(name, { detail })); } catch (_) { /* sem janela */ }
+}
+
 api.interceptors.response.use(
-  (res) => res,
-  (err) => {
+  (res) => {
+    if (warmingSince) {
+      warmingSince = null;
+      emit('server:ready');
+    }
+    return res;
+  },
+  async (err) => {
+    if (isWarmingUp(err) && typeof api.request === 'function') {
+      const config = err.config;
+      config.__tentativa = (config.__tentativa || 0) + 1;
+      if (config.__tentativa <= WARMUP_MAX_ATTEMPTS) {
+        if (!warmingSince) warmingSince = Date.now();
+        emit('server:warming', { since: warmingSince, attempt: config.__tentativa });
+        await wait(WARMUP_RETRY_DELAY_MS);
+        return api.request(config);
+      }
+      warmingSince = null;
+      emit('server:ready');
+    }
     const status = err.response ? err.response.status : null;
     const url = err.config ? err.config.url : '';
 

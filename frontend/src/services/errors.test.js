@@ -38,7 +38,7 @@ describe('errors', () => {
     expect(getErrorMessage({ response: { status: 422 } })).toBe('Dados inválidos. Verifique os campos preenchidos.');
     expect(getErrorMessage({ response: { status: 429 } })).toBe('Demasiadas tentativas. Tente novamente mais tarde.');
     expect(getErrorMessage({ response: { status: 500 } })).toBe('Erro interno do servidor. Tente novamente.');
-    expect(getErrorMessage({ response: { status: 503 } })).toBe('O servidor está indisponível. Tente novamente.');
+    expect(getErrorMessage({ response: { status: 503 } })).toBe('O servidor está a demorar a arrancar. Aguarde um minuto e tente de novo.');
   });
 
   test('getErrorMessage trata rede e timeout', () => {
