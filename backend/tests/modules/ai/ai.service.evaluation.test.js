@@ -102,3 +102,32 @@ describe('Faltas e educandos (sem IA)', () => {
     expect(r.reply).toContain('**Beto** — ainda sem matrícula activa.');
   });
 });
+
+describe('Resumo para a direcção (sem IA)', () => {
+  afterEach(() => jest.restoreAllMocks());
+  const admin = { id: 1, role: 'admin' };
+  const turma = (nome, classe, total, neg, extra = {}) => ({
+    turma: nome, classe, minimo: classe <= 6 ? 5 : 10, alunos_total: total, alunos_com_negativas: neg,
+    lista: [], provas_por_lancar: [], negativas_por_disciplina: [{ disciplina: 'Matemática', alunos: neg }],
+    se_terminasse_hoje: { sem_negativas: total - neg, recurso: neg, sem_recurso: 0 }, ...extra,
+  });
+
+  test('«preciso de um resumo da 7.ª classe» responde com os números, sem pedir mais detalhes', async () => {
+    delete process.env.OPENAI_ENABLED;
+    jest.spyOn(aiTools, 'executeTool').mockResolvedValue({ ambito: 'as turmas a que tem acesso', turmas: [
+      turma('7.ª A', 7, 10, 5), turma('9.ª A', 9, 10, 4, { provas_por_lancar: [{ disciplina: 'Física', alunos: 10 }] }),
+    ] });
+    const r = await aiService.reply({ assistant: 'institutional', message: 'preciso de um resumo da 7.ª classe', history: [], userRole: 'admin', user: admin });
+    expect(r.reply).toContain('**Resumo** (7.ª classe;');
+    expect(r.reply).toContain('1 turma(s), 10 aluno(s)');
+    expect(r.reply).toContain('5 aluno(s) com pelo menos uma negativa (50 %)');
+    expect(r.reply).not.toContain('9.ª A');
+  });
+
+  test('um resumo de regulamento não é tratado como resumo de turmas', async () => {
+    delete process.env.OPENAI_ENABLED;
+    const spy = jest.spyOn(aiTools, 'executeTool');
+    await aiService.reply({ assistant: 'institutional', message: 'resumo do regulamento de avaliação', history: [], userRole: 'admin', user: admin }).catch(() => null);
+    expect(spy).not.toHaveBeenCalledWith(admin, 'institutional', 'alunos_em_risco', {});
+  });
+});

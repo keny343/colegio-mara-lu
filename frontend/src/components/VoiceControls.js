@@ -19,11 +19,11 @@ export default function VoiceControls({ voice, disabled = false }) {
           onClick={voice.listening ? voice.stopListening : voice.startListening}
           disabled={disabled && !voice.listening}
           aria-pressed={voice.listening}
-          aria-label={voice.listening ? 'Parar de ouvir' : 'Falar a pergunta'}
-          title={voice.listening ? 'Parar de ouvir' : 'Falar a pergunta'}
+          aria-label={voice.listening ? 'Terminar e enviar' : 'Falar a pergunta'}
+          title={voice.listening ? 'A ouvir. Faça uma pausa para enviar, ou toque aqui para enviar já' : 'Falar a pergunta'}
         >
           {voice.listening ? <MicOff size={16} /> : <Mic size={16} />}
-          <span>{voice.listening ? 'A ouvir…' : 'Falar'}</span>
+          <span>{voice.listening ? 'A ouvir… (terminar)' : 'Falar'}</span>
         </button>
       )}
       {voice.speechSupported && (

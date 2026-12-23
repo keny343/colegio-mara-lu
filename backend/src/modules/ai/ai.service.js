@@ -364,6 +364,39 @@ function formatProjection(turmas, ambito) {
   return lines.join('\n');
 }
 
+// «Preciso de um resumo» (da escola, de uma classe ou turma): uma visão curta
+// com os números já calculados, em vez de pedir mais detalhes.
+function formatSummary(turmas, ambito) {
+  const total = turmas.reduce((s, t) => s + (t.alunos_total || 0), 0);
+  const comNeg = turmas.reduce((s, t) => s + (t.alunos_com_negativas || 0), 0);
+  const pct = total ? Math.round((comNeg / total) * 1000) / 10 : 0;
+  const lines = [`**Resumo** (${ambito}; situação actual, o ano ainda não terminou):`,
+    `- ${turmas.length} turma(s), ${total} aluno(s)`,
+    `- ${comNeg} aluno(s) com pelo menos uma negativa (${formatGrade(pct)} %)`];
+  const proj = turmas.filter((t) => t.se_terminasse_hoje);
+  if (proj.length) {
+    const r = proj.reduce((a, t) => ({
+      recurso: a.recurso + t.se_terminasse_hoje.recurso,
+      sem: a.sem + t.se_terminasse_hoje.sem_recurso,
+    }), { recurso: 0, sem: 0 });
+    lines.push(`- Se o ano terminasse hoje: ${r.recurso} iriam a recurso e ${r.sem} sem direito a recurso`);
+  }
+  const disc = new Map();
+  for (const t of turmas) for (const d of t.negativas_por_disciplina || []) disc.set(d.disciplina, (disc.get(d.disciplina) || 0) + d.alunos);
+  const top = [...disc.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+  if (top.length) lines.push(`- Disciplinas com mais negativas: ${top.map(([d, n]) => `${d} (${n})`).join(', ')}`);
+  const porLancar = turmas.filter((t) => (t.provas_por_lancar || []).length);
+  lines.push(porLancar.length
+    ? `- Provas por lançar em ${porLancar.length} turma(s): ${porLancar.map((t) => t.turma).join(', ')}`
+    : '- Sem provas por lançar nos trimestres já iniciados');
+  if (turmas.length > 1) {
+    const pior = [...turmas].sort((a, b) => (b.alunos_com_negativas / (b.alunos_total || 1)) - (a.alunos_com_negativas / (a.alunos_total || 1)))[0];
+    if (pior && pior.alunos_com_negativas) lines.push(`- Turma que mais precisa de apoio: **${pior.turma}** (${pior.alunos_com_negativas} de ${pior.alunos_total} com negativas)`);
+  }
+  lines.push('\nPode pedir o detalhe: «que alunos estão em risco?», «que disciplinas têm mais negativas?» ou «quantos iriam a recurso?».');
+  return lines.join('\n');
+}
+
 function formatRisk(turmas, ambito, onlyMissing) {
   const lines = [onlyMissing
     ? `**Provas por lançar** (${ambito}):`
@@ -442,7 +475,9 @@ async function routeWithoutAI(assistant, actor, message) {
     const asksMissing = /\b(notas?|provas?|avaliacoes)\b.*\b(por lancar|em falta|falta lancar|faltam|pendentes?)\b|\bfalta lancar\b/.test(text);
     const asksByDiscipline = /\bdisciplinas?\b/.test(text) && /\b(mais negativas|mais dificuldades?|mais fracas?|piores?|com negativas|mais reprova)/.test(text);
     const asksProjection = /\balunos?\b/.test(text) && /\b(recurso|reprovariam|reprovam|vao reprovar|iriam reprovar|passariam|transitariam|transitam|chumbariam)\b/.test(text);
-    if (asksRisk || asksMissing || asksByDiscipline || asksProjection) {
+    const asksSummary = /\b(resumo|resume|sintese|ponto de situacao|visao geral|como esta(o)? (a escola|o colegio|a turma|as turmas|a classe))\b/.test(text) &&
+      !/\b(regulamento|decreto|lei|documento|reuniao|conversa)\b/.test(text);
+    if (asksSummary || asksRisk || asksMissing || asksByDiscipline || asksProjection) {
       const result = await aiTools.executeTool(actor, assistant, 'alunos_em_risco', {});
       if (result.erro === 'sem_permissao' || result.erro === 'ferramenta_desconhecida') return null;
       if (result.erro) return { reply: 'Não consegui consultar as turmas neste momento. Tente novamente daqui a pouco.', toolsUsed: ['alunos_em_risco'] };
@@ -454,7 +489,12 @@ async function routeWithoutAI(assistant, actor, message) {
       const named = turmas.filter((t) => text.includes(aiAutonomy.normalizeText(t.turma)));
       if (named.length) turmas = named;
       if (!turmas.length) return { reply: 'Não encontrei essa turma ou classe entre as turmas a que tem acesso.', toolsUsed: ['alunos_em_risco'] };
-      const reply = asksProjection
+      // O âmbito mostrado diz o que foi filtrado ("7.ª classe", "9.ª A").
+      if (named.length === 1) result.ambito = named[0].turma;
+      else if (classe) result.ambito = `${classe}.ª classe`;
+      const reply = asksSummary && !asksRisk && !asksProjection && !asksByDiscipline && !asksMissing
+        ? formatSummary(turmas, result.ambito)
+        : asksProjection
         ? formatProjection(turmas, result.ambito)
         : asksByDiscipline
           ? formatByDiscipline(turmas, result.ambito)

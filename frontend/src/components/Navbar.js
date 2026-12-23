@@ -8,7 +8,7 @@ import {
   MessageCircle, FileText, AlertTriangle, User, Users, ClipboardList,
   School, BookMarked, LayoutDashboard
 } from 'lucide-react';
-import { podeEditarNotas, podeAcederInformacaoGeral, podeDesignarCoordenador } from '../utils/roles';
+import { podeEditarNotas, podeAcederInformacaoGeral, podeDesignarCoordenador, destinoInicial } from '../utils/roles';
 
 const ALUNOLinks = [
   { to: '/portal',             label: 'Início',      icon: <Home size={16} /> },
@@ -42,7 +42,7 @@ export default function Navbar() {
 
   const handleLogout = async () => { await logout(); navigate('/'); };
   const isActive = (to) => location.pathname === to;
-  const isLandingPage = location.pathname === '/' && !user;
+  const isLandingPage = location.pathname === '/';
 
   const scrollToSection = (id) => {
     setMenuOpen(false);
@@ -57,6 +57,10 @@ export default function Navbar() {
   };
 
   const buildLinks = () => {
+    // Página inicial com sessão aberta: atalho directo para o painel do perfil.
+    if (user && isLandingPage) {
+      return [{ to: destinoInicial(user), label: 'O meu painel', icon: <LayoutDashboard size={16} />, primary: true }];
+    }
     if (!user) {
       if (isLandingPage) {
         return [
@@ -139,7 +143,7 @@ export default function Navbar() {
           )}
         </Link>
       ))}
-      {user && !isLandingPage && (
+      {user && (
         <button onClick={handleLogout} className="nav-item nav-item-logout">
           <LogOut size={16} /> <span>Sair</span>
         </button>

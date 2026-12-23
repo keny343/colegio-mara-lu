@@ -14,7 +14,7 @@ import Login from './pages/Login';
 import InscricaoPublica from './pages/InscricaoPublica';
 import AdminLayout from './layouts/AdminLayout';
 import ProfessorLayout from './layouts/ProfessorLayout';
-import { podeAcederNotas, podeAcederInformacaoGeral } from './utils/roles';
+import { podeAcederNotas, podeAcederInformacaoGeral, destinoInicial } from './utils/roles';
 
 // Carregamento preguiçoso: cada página é baixada apenas quando é navegada.
 // As páginas públicas (Home, Login, Inscrição) ficam no bundle inicial para arranque rápido.
@@ -90,15 +90,7 @@ const PublicRoute = ({ children }) => {
   }
 
   if (user) {
-    const destino =
-      user.role === 'admin' || user.role === 'coordenador'
-        ? '/admin'
-        : user.role === 'professor' &&
-          (user.curso_coordenado || user.nivel_coordenado)
-          ? '/admin'
-          : user.role === 'professor'
-            ? '/professor'
-            : '/portal';
+    const destino = destinoInicial(user);
 
     return <Navigate to={destino} replace />;
   }
@@ -167,10 +159,9 @@ function NavbarConditional() {
 
   // A Landing Page é pública e deve manter a Navbar estável enquanto a sessão
   // é verificada. Isto elimina o efeito de aparecer/desaparecer ao recarregar.
-  if (pathname === '/') {
-    if (user && ['admin', 'coordenador', 'professor'].includes(user.role)) return null;
-    return <Navbar />;
-  }
+  // Com sessão aberta, a Navbar mostra o atalho para o painel de cada perfil
+  // (antes, a equipa ficava sem botões e tinha de escrever /admin no endereço).
+  if (pathname === '/') return <Navbar />;
 
   if (loading) return null;
 

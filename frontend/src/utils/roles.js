@@ -39,3 +39,11 @@ export function podeAcederInformacaoGeral(user) {
 export function podeDesignarCoordenador(user) {
   return user?.role === 'admin' || isCoordenador(user);
 }
+
+/** Página inicial de cada perfil depois de entrar. */
+export function destinoInicial(user) {
+  if (!user) return '/login';
+  if (user.role === 'admin' || user.role === 'coordenador') return '/admin';
+  if (user.role === 'professor') return user.curso_coordenado || user.nivel_coordenado ? '/admin' : '/professor';
+  return '/portal';
+}
