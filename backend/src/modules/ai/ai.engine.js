@@ -358,6 +358,7 @@ function toPublicError(cause) {
   );
   error.status = Number.isInteger(cause?.status) ? cause.status : 503;
   if (typeof cause?.code === 'string') error.code = cause.code;
+  if (cause && cause.retryAfterSeconds !== undefined) error.retryAfterSeconds = cause.retryAfterSeconds;
   else if (timedOut) error.code = 'OPENAI_TIMEOUT';
   return error;
 }

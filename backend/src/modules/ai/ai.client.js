@@ -84,11 +84,19 @@ async function createResponse({ model, instructions, input, maxOutputTokens, too
   });
 
   if (!response.ok) {
-    throw clientError('O serviço de IA não conseguiu processar o pedido.', {
+    const error = clientError('O serviço de IA não conseguiu processar o pedido.', {
       status: response.status === 429 ? 503 : 502,
       code: `OPENAI_HTTP_${response.status}`,
       billable: !NOT_BILLED_STATUS.has(response.status),
     });
+    // Limite por minuto do fornecedor: quanto tempo pede para esperar.
+    if (response.status === 429) {
+      const header = response.headers && typeof response.headers.get === 'function'
+        ? response.headers.get('retry-after') : null;
+      const seconds = Number.parseFloat(header);
+      error.retryAfterSeconds = Number.isFinite(seconds) ? seconds : null;
+    }
+    throw error;
   }
 
   const payload = await response.json();

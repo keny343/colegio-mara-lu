@@ -306,13 +306,13 @@ describe('AI service — modo de demonstração e integração', () => {
     process.env.OPENAI_API_KEY = 'test-key';
     global.fetch = jest.fn().mockResolvedValue({
       ok: false,
-      status: 429,
+      status: 500,
     });
 
     await expect(aiService.reply({
       assistant: 'general',
       message: 'Olá',
-    })).rejects.toMatchObject({ status: 503 });
+    })).rejects.toMatchObject({ status: 502 });
 
     // Mesmo perante uma falha HTTP, a reserva é contabilizada conservadoramente.
     expect(aiBudget.settleBudget).toHaveBeenCalledWith(
@@ -321,6 +321,16 @@ describe('AI service — modo de demonstração e integração', () => {
       { estimated: true }
     );
     expect(aiBudget.releaseBudget).not.toHaveBeenCalled();
+  });
+
+  test('o limite por minuto (429) responde com aviso e contabiliza a reserva', async () => {
+    process.env.OPENAI_ENABLED = 'true';
+    process.env.OPENAI_API_KEY = 'test-key';
+    global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 429, headers: { get: () => '30' } });
+
+    const r = await aiService.reply({ assistant: 'general', message: 'Olá' });
+    expect(r.mode).toBe('limit');
+    expect(aiBudget.settleBudget).toHaveBeenCalledWith('reservation-test', expect.any(Number), { estimated: true });
   });
 
   test('não liberta a reserva quando a OpenAI responde mas a liquidação falha', async () => {

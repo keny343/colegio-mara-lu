@@ -796,7 +796,7 @@ async function reply({ assistant, message, history, userRole, userId = null, con
     return { assistant: ASSISTANTS[assistant], mode: 'data', reply: direct.reply, toolsUsed: direct.toolsUsed };
   }
 
-  try {
+  const callModel = async () => {
     const tools = actor ? aiTools.definitionsFor(actor, assistant) : [];
     const instructions = buildFullInstructions(assistant, {
       userRole: role,
@@ -827,9 +827,49 @@ async function reply({ assistant, message, history, userRole, userId = null, con
       toolsUsed: response.toolsUsed,
       degenerate: isDegenerate(response.text) || undefined,
     };
+  };
+
+  try {
+    return await callModel();
   } catch (cause) {
+    if (cause && cause.code === 'OPENAI_HTTP_429') {
+      // Limite por minuto do plano gratuito: se pede uma espera curta,
+      // espera e tenta uma vez; senão responde sem IA, com um aviso claro.
+      const wait = cause.retryAfterSeconds;
+      if (Number.isFinite(wait) && wait > 0 && wait <= RATE_LIMIT_MAX_WAIT_S) {
+        await new Promise((resolve) => setTimeout(resolve, Math.ceil(wait * 1000)));
+        try {
+          return await callModel();
+        } catch (again) {
+          if (!again || again.code !== 'OPENAI_HTTP_429') throw aiEngine.toPublicError(again);
+        }
+      }
+      return replyWhenRateLimited(assistant, contextualMessage);
+    }
     throw aiEngine.toPublicError(cause);
   }
+}
+
+// Espera máxima (s) antes de repetir um pedido recusado pelo limite por minuto.
+const RATE_LIMIT_MAX_WAIT_S = 8;
+
+function replyWhenRateLimited(assistant, message) {
+  // Regras e legislação respondem-se com as fontes, sem IA.
+  if (isRulesQuestion(message)) {
+    const answer = knowledge.buildDirectAnswer(message);
+    if (answer) {
+      return { assistant: ASSISTANTS[assistant], mode: 'limit', reply: answer, toolsUsed: ['pesquisar_regulamentos'] };
+    }
+  }
+  const exemplos = assistant === 'institutional'
+    ? '«preciso de um resumo», «que disciplinas têm mais negativas na 9.ª classe?», «quem são os professores do curso de Informática?»'
+    : '«qual é o meu horário?», «quais são as minhas notas?», «quantas faltas ainda posso dar?»';
+  return {
+    assistant: ASSISTANTS[assistant],
+    mode: 'limit',
+    reply: 'Recebi várias perguntas seguidas e o serviço de IA gratuito pede uma pausa de cerca de **1 minuto**. ' +
+      'Volte a perguntar daqui a pouco.\n\nEntretanto, respondo logo com os dados do sistema a perguntas como ' + exemplos + '.',
+  };
 }
 
 module.exports = {

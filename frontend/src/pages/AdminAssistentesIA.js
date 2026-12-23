@@ -738,6 +738,7 @@ export default function AdminAssistentesIA() {
     if (mode === 'deterministic') return { text: 'Dados analíticos', className: 'live' };
     if (mode === 'memory') return { text: 'Memória', className: '' };
     if (mode === 'data') return { text: 'Dados do sistema', className: 'live' };
+    if (mode === 'limit') return { text: 'IA em pausa', className: '' };
     return null;
   };
 
