@@ -6,7 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const FILES = ['ai.metrics.js', 'ai.metrics.institutional.js', 'ai.interventions.js', 'ai.tools.js', 'ai.alerts.js', 'ai.decision.js'];
+const FILES = ['ai.metrics.js', 'ai.metrics.institutional.js', 'ai.interventions.js', 'ai.tools.js', 'ai.alerts.js', 'ai.decision.js', 'ai.metrics.extra.js'];
 const ON_WITH_SUBQUERY = /\bON\b(?:(?!\b(?:JOIN|WHERE|UNION|GROUP|ORDER|LIMIT)\b)[\s\S])*?\(\s*SELECT\b/i;
 
 describe('SQL compatível com o TiDB', () => {

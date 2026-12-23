@@ -4,6 +4,7 @@
  */
 const analyticsDb = require('../../config/analyticsDatabase');
 const institutional = require('./ai.metrics.institutional');
+const extra = require('./ai.metrics.extra');
 
 const QUERY_TIMEOUT_MS = 10000;
 
@@ -1190,7 +1191,15 @@ const METRICS = Object.freeze({
         ...g, valor: Math.round((g.soma_percentual / g.resultados) * 100) / 100,
         taxa_aprovacao: percentagem(g.aprovados, g.resultados),
       })).sort((a, b) => a.valor - b.valor);
+      const excluidos = scope.filtrados.length - outcomes.length;
       return {
+        cards: rows.length ? [
+          { label: 'Disciplina com média mais baixa', value: rows[0].etiqueta },
+          { label: 'Média dessa disciplina (% da escala)', value: rows[0].valor },
+          { label: 'Disciplina com média mais alta', value: rows[rows.length - 1].etiqueta },
+          { label: 'Resultados completos considerados', value: outcomes.length },
+          { label: 'Resultados incompletos excluídos', value: excluidos },
+        ] : [],
         chart: { type: 'bar', title: 'Média trimestral normalizada por disciplina (%)', dataKey: 'valor', nameKey: 'etiqueta',
           data: rows.map((r) => ({ etiqueta: r.etiqueta, valor: r.valor })) },
         table: { columns: [
@@ -1510,6 +1519,7 @@ const METRICS = Object.freeze({
 
   // Desempenho institucional e painel da direcção (ai.metrics.institutional).
   ...institutional.build({ analyticsDb, timeout: QUERY_TIMEOUT_MS, loadStudentAcademicMatrix }),
+  ...extra.build({ analyticsDb, timeout: QUERY_TIMEOUT_MS, loadStudentAcademicMatrix, loadTrimestreOutcomes }),
 });
 
 function listMetrics() {
@@ -1536,6 +1546,16 @@ function normalizeQuestion(question) {
 function matchMetric(question) {
   const normalized = normalizeQuestion(question);
   if (!normalized) return null;
+
+  // Métricas da Fase 3 (alunos, professores, turmas, faltas, inscrições,
+  // dados) — mais específicas, por isso antes das gerais. O painel continua
+  // a ter prioridade.
+  if (!/\bpainel\b/.test(normalized)) {
+    // Melhores alunos de uma classe NUM trimestre: indicador próprio, abaixo.
+    const melhorNoTrimestre = /\b(melhor|melhores|top|ranking)\b/.test(normalized) && /\btrimestre\b/.test(normalized) && /\bclasse\b/.test(normalized);
+    const novo = melhorNoTrimestre ? null : extra.matchExtra(normalized);
+    if (novo) return METRICS[novo];
+  }
 
   const institucional = institutional.matchInstitucional(normalized);
   if (institucional) return METRICS[institucional];

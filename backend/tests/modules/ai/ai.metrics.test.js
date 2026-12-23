@@ -56,11 +56,11 @@ describe('AI metrics catalogue', () => {
     expect(aiMetrics.matchMetric('Quantos estudantes temos?')?.id).toBe('total_alunos');
     expect(aiMetrics.matchMetric('Qual cadeira tem a média mais baixa?')?.id).toBe('media_por_disciplina');
     expect(aiMetrics.matchMetric('Qual a situacao das matriculas?')?.id).toBe('matriculas_por_estado');
-    expect(aiMetrics.matchMetric('Compara o desempenho por turma')?.id).toBe('aproveitamento_global');
+    expect(aiMetrics.matchMetric('Compara o desempenho por turma')?.id).toBe('ranking_turmas');
     expect(aiMetrics.matchMetric('Qual professor tem melhor aproveitamento?')?.id).toBe('desempenho_por_professor');
     expect(aiMetrics.matchMetric('Analisa o colégio: qual professor teve melhor aproveitamento?')?.id)
       .toBe('desempenho_por_professor');
-    expect(aiMetrics.matchMetric('Qual turma tem pior aproveitamento?')?.id).toBe('aproveitamento_global');
+    expect(aiMetrics.matchMetric('Qual turma tem pior aproveitamento?')?.id).toBe('ranking_turmas');
   });
 
   test('lista definições claras para cada indicador', () => {

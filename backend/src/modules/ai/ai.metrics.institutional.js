@@ -605,7 +605,7 @@ function matchInstitucional(normalized) {
   // "por dançar"/"para lançar": erros frequentes do ditado por voz.
   if (/\b(notas?|provas?) (por|para|a) (lancar|dancar|lacar|alancar)\b/.test(normalized)) return 'lancamento_notas';
   // Índice de risco: quem precisa de apoio primeiro.
-  if (/\b(indice de risco|risco alto|nivel de risco|em maior risco|mais em risco|precisa\w* de apoio primeiro|prioridade\w* de apoio|prioriza\w*)\b/.test(normalized)) return 'indice_risco';
+  if (/\b(indice de risco|risco alto|nivel de risco|maior risco|mais em risco|precisa\w* de apoio primeiro|prioridade\w* de apoio|prioriza\w*)\b/.test(normalized)) return 'indice_risco';
   // Comparação entre anos lectivos.
   if (/\b(anos? lectivos?|anos? letivos?|ano (anterior|passado)|entre anos|comparar (os )?anos)\b/.test(normalized) &&
       !/\binscric/.test(normalized)) return 'comparacao_anos';
