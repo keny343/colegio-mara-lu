@@ -193,6 +193,8 @@ function buildUnmatchedReply(message) {
 }
 
 const LANGUAGE_RULES = [
+  'Quando dois indicadores aparecem relacionados (ex.: faltas e negativas), diz sempre que é uma associação e que não prova que um cause o outro.',
+  'Sê exacto com proporções: 50 % é metade (não "mais de metade"); usa os números da tabela tal como estão.',
   'Se a tabela ou as leituras trazem nomes (professores, turmas, disciplinas), usa-os quando forem pedidos; nunca digas que os nomes não estão disponíveis quando aparecem nos dados.',
   'Se o pedido não cabe no indicador mostrado, diz qual indicador responde (ex.: «Lançamento de notas por professor e turma») em vez de dizer que a informação não existe.',
   'Explica de forma clara o significado dos números para a direcção, que não é da área de informática.',
