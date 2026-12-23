@@ -5,6 +5,7 @@
 const analyticsDb = require('../../config/analyticsDatabase');
 const institutional = require('./ai.metrics.institutional');
 const extra = require('./ai.metrics.extra');
+const composite = require('./ai.metrics.composite');
 
 const QUERY_TIMEOUT_MS = 10000;
 
@@ -414,7 +415,7 @@ function construirResumoTurmas(alunos, periodo) {
 }
 
 
-const METRICS = Object.freeze({
+const BASE_METRICS = {
   total_alunos: {
     id: 'total_alunos',
     name: 'Total de alunos registados',
@@ -1520,6 +1521,12 @@ const METRICS = Object.freeze({
   // Desempenho institucional e painel da direcção (ai.metrics.institutional).
   ...institutional.build({ analyticsDb, timeout: QUERY_TIMEOUT_MS, loadStudentAcademicMatrix }),
   ...extra.build({ analyticsDb, timeout: QUERY_TIMEOUT_MS, loadStudentAcademicMatrix, loadTrimestreOutcomes }),
+};
+
+// Fase 4: composições sobre as métricas acima (análise combinada).
+const METRICS = Object.freeze({
+  ...BASE_METRICS,
+  ...composite.build({ metrics: BASE_METRICS, loadStudentAcademicMatrix }),
 });
 
 function listMetrics() {
@@ -1550,6 +1557,10 @@ function matchMetric(question) {
   // Métricas da Fase 3 (alunos, professores, turmas, faltas, inscrições,
   // dados) — mais específicas, por isso antes das gerais. O painel continua
   // a ter prioridade.
+  // Fase 4: perguntas que combinam vários indicadores.
+  const combinada = composite.matchComposite(normalized);
+  if (combinada) return METRICS[combinada];
+
   if (!/\bpainel\b/.test(normalized)) {
     // Melhores alunos de uma classe NUM trimestre: indicador próprio, abaixo.
     const melhorNoTrimestre = /\b(melhor|melhores|top|ranking)\b/.test(normalized) && /\btrimestre\b/.test(normalized) && /\bclasse\b/.test(normalized);

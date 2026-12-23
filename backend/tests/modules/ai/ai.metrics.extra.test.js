@@ -91,3 +91,45 @@ describe('BI Fase 3 — cálculos', () => {
     expect(extra.extrairTopN('melhores alunos')).toBe(10);
   });
 });
+
+describe('BI Fase 4 — análise combinada', () => {
+  const composite = require('../../../src/modules/ai/ai.metrics.composite');
+  const comp = composite.build({ metrics: { ...metricas,
+    lancamento_notas: { run: async () => ({ cards: [{ label: 'Notas em falta', value: 3 }], rows: [{ professor: 'Prof X', turma: '9.ª B', em_falta: 3 }] }) },
+    indice_risco: { run: async () => ({ rows: [{ aluno: 'Carla Mendes Kiala', nivel: 'alto' }] }) },
+    media_por_disciplina: { run: async () => ({ rows: [{ etiqueta: 'Física — 1.º trimestre', resultados: 2, valor: 30, taxa_aprovacao: 0 }] }) },
+    inscricoes_detalhe: { run: async () => ({ cards: [], rows: [] }) },
+    qualidade_dados: { run: async () => ({ rows: [] }) },
+    cobertura_docente: { run: async () => ({ cards: [], rows: [] }) },
+    completude_avaliacoes: { run: async () => ({ cards: [], rows: [] }) },
+    faltas_e_resultados: { run: async () => ({ rows: [] }) },
+  }, loadStudentAcademicMatrix: async () => MATRIZ });
+
+  test.each([
+    ['Quais são as turmas com pior desempenho e quais disciplinas estão a contribuir para esse resultado?', 'turmas_e_disciplinas'],
+    ['Que disciplinas estão a prejudicar mais a 8.ª classe?', 'turmas_e_disciplinas'],
+    ['Existem professores com muitas notas por lançar e turmas com baixo aproveitamento?', 'professores_pendentes_e_turmas'],
+    ['Faz um diagnóstico geral da escola', 'diagnostico_escola'],
+    ['Quais são os principais problemas?', 'diagnostico_escola'],
+  ])('%s → %s', (pergunta, id) => {
+    expect(aiMetrics.matchMetric(pergunta)?.id).toBe(id);
+  });
+
+  test('pior turma e as disciplinas que mais pesam', async () => {
+    const r = await comp.turmas_e_disciplinas.run('turmas com pior desempenho');
+    expect(r.rows[0].turma).toBe('9.ª B');
+    expect(r.rows[0].disciplinas).toMatch(/Matemática \(1 aluno\(s\)\)/);
+  });
+
+  test('professor com notas em falta numa turma abaixo da média merece atenção', async () => {
+    const r = await comp.professores_pendentes_e_turmas.run('');
+    expect(r.rows[0]).toMatchObject({ professor: 'Prof X', notas_em_falta: 3, atencao: 'sim' });
+  });
+
+  test('diagnóstico: prioridades e sem conclusões com amostras pequenas', async () => {
+    const r = await comp.diagnostico_escola.run('');
+    expect(r.rows[0].prioridade).toBe('alta');
+    expect(r.rows.some((p) => p.area === 'Disciplinas')).toBe(false); // só 2 resultados
+    expect(r.rows.some((p) => p.problema === 'Notas por lançar')).toBe(true);
+  });
+});
