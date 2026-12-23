@@ -68,16 +68,18 @@ const HORARIO = [
   ['sexta', '07:30:00', '09:00:00', 'Sala 12', 'Matemática'],
 ];
 
+// [disciplina, dias atrás, justificação]
 const FALTAS = [
-  ['Física', 14, 'Consulta médica com justificação entregue'],
-  ['Física', 21, null],
-  ['Matemática', 28, null],
+  ['Física', 15, 'Consulta médica com justificação entregue'],
+  ['Física', 8, null],
+  ['Matemática', 2, null],
 ];
 
-function diaDoMes(dia) {
-  const hoje = new Date();
-  const mes = String(hoje.getMonth() + 1).padStart(2, '0');
-  return `${hoje.getFullYear()}-${mes}-${String(dia).padStart(2, '0')}`;
+/** A date `dias` days before today, so a falta is never in the future. */
+function diasAtras(dias) {
+  const d = new Date();
+  d.setDate(d.getDate() - dias);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
 async function main() {
@@ -281,8 +283,11 @@ async function main() {
   }
   resumo.push(`notas: ${notasEscritas} lançamentos em ${Object.keys(PAUTA).length} disciplinas`);
 
-  for (const [disciplina, dia, justificativa] of FALTAS) {
-    const data = diaDoMes(dia);
+  // Older runs put faltas on fixed days of the month, some still in the future.
+  await conn.query('DELETE FROM faltas WHERE matricula_id = ? AND data_falta > CURDATE()', [matriculaId]);
+
+  for (const [disciplina, dias, justificativa] of FALTAS) {
+    const data = diasAtras(dias);
     const [rows] = await conn.query(
       'SELECT id FROM faltas WHERE matricula_id = ? AND disciplina_id = ? AND data_falta = ? LIMIT 1',
       [matriculaId, disciplinaIds[disciplina], data]

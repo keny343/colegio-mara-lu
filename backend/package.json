@@ -14,7 +14,8 @@
     "migrate:academico": "node scripts/migrate-academico.js",
     "db:bootstrap": "node scripts/bootstrap-database.js",
     "migrate:ai": "node scripts/migrate-ai.js",
-    "avaliar": "node scripts/avaliar-assistentes.js"
+    "avaliar": "node scripts/avaliar-assistentes.js",
+    "preparar:uso-real": "node scripts/preparar-uso-real.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.108.2",

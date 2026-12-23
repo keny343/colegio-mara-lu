@@ -6,6 +6,7 @@ frontend/build/
 frontend/.env
 backend/.env
 backend/uploads/
+backend/backups/
 backend/tmp_*
 *.log
 *.pptx

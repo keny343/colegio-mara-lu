@@ -178,8 +178,14 @@ const SQL_CURRICULO_SEM_PROFESSOR = `SELECT t.id AS turma_id, t.nome AS turma, d
 
 const QUALIDADE = [
   { chave: 'alunos_sem_matricula', titulo: 'Alunos sem matrícula activa', gravidade: 'média',
+    // Candidatos com inscrição por decidir, rejeitada ou cancelada não contam,
+    // nem contas desactivadas (arquivadas): é normal não terem matrícula.
     sql: `SELECT a.nome AS exemplo FROM alunos a
-          WHERE NOT EXISTS (SELECT 1 FROM matriculas m WHERE m.aluno_id = a.id AND m.status = 'ativa')` },
+          LEFT JOIN usuarios u ON u.id = a.usuario_id
+          WHERE (u.id IS NULL OR u.ativo = 1)
+            AND NOT EXISTS (SELECT 1 FROM matriculas m WHERE m.aluno_id = a.id AND m.status = 'ativa')
+            AND NOT EXISTS (SELECT 1 FROM inscricoes i WHERE i.aluno_id = a.id
+                            AND i.status IN ('pendente', 'em_analise', 'rejeitada', 'cancelada'))` },
   { chave: 'matriculas_sem_aluno', titulo: 'Matrículas sem aluno associado', gravidade: 'alta',
     sql: `SELECT CONCAT('matrícula #', m.id) AS exemplo FROM matriculas m
           LEFT JOIN alunos a ON a.id = m.aluno_id WHERE a.id IS NULL` },
@@ -223,7 +229,7 @@ const QUALIDADE = [
   { chave: 'faltas_futuras', titulo: 'Faltas com data futura', gravidade: 'média',
     sql: `SELECT CONCAT(a.nome, ' — ', DATE_FORMAT(f.data_falta, '%d/%m/%Y')) AS exemplo FROM faltas f
           INNER JOIN matriculas m ON m.id = f.matricula_id INNER JOIN alunos a ON a.id = m.aluno_id
-          WHERE f.data_falta > CURDATE()` },
+          WHERE m.status = 'ativa' AND f.data_falta > CURDATE()` },
 ];
 
 // ---------------------------------------------------------------------------
