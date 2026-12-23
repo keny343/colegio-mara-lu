@@ -76,12 +76,15 @@ describe('Ferramentas — execução segura', () => {
   });
 
   test('administrador no Geral: professores de Física', async () => {
-    db.query.mockResolvedValueOnce([[{ professor: 'Paula', disciplinas_e_turmas: 'Física (Demo 10A)' }]]);
+    db.query
+      .mockResolvedValueOnce([[{ nome: 'Física' }, { nome: 'Matemática' }]]) // nomes guardados
+      .mockResolvedValueOnce([[{ professor: 'Paula', disciplinas_e_turmas: 'Física (Demo 10A)' }]]);
     const result = await aiTools.executeTool(admin, 'general', 'consultar_registos', {
-      entidade: 'professores', operacao: 'listar', filtros: { disciplina: 'Física' },
+      entidade: 'professores', operacao: 'listar', filtros: { disciplina: 'fisica' },
     });
     expect(result.linhas[0].professor).toBe('Paula');
-    expect(db.query.mock.calls[0][1]).toEqual(['%Física%']);
+    // "fisica" (sem acento) é trocado pelo nome guardado antes do filtro.
+    expect(db.query.mock.calls[1][1]).toEqual(['%Física%']);
   });
 
   test('ferramenta inexistente e argumentos inválidos devolvem erro explicável', async () => {
@@ -123,14 +126,16 @@ describe('consultar_registos — sem SQL vindo do modelo', () => {
   beforeEach(() => db.query.mockReset());
 
   test('conta alunos matriculados da 10.ª classe de Informática com parâmetros', async () => {
-    db.query.mockResolvedValueOnce([[{ total: 42 }]]);
+    db.query
+      .mockResolvedValueOnce([[{ nome: 'Informática' }]])
+      .mockResolvedValueOnce([[{ total: 42 }]]);
     const result = await aiTools.executeTool(admin, 'institutional', 'consultar_registos', {
       entidade: 'alunos',
       operacao: 'contar',
       filtros: { classe: 10, curso: 'Informática' },
     });
     expect(result.total).toBe(42);
-    const [sql, params] = db.query.mock.calls[0];
+    const [sql, params] = db.query.mock.calls[1];
     expect(sql).toMatch(/COUNT\(DISTINCT a\.id\)/);
     expect(sql).toMatch(/t\.serie_classe = \? AND c\.nome LIKE \?/);
     expect(params).toEqual([10, '%Informática%']);

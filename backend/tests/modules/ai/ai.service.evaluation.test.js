@@ -131,3 +131,35 @@ describe('Resumo para a direcção (sem IA)', () => {
     expect(spy).not.toHaveBeenCalledWith(admin, 'institutional', 'alunos_em_risco', {});
   });
 });
+
+describe('Professores por curso, classe, turma ou disciplina (admin)', () => {
+  afterEach(() => jest.restoreAllMocks());
+  const admin = { id: 1, role: 'admin' };
+
+  test('nomes sem acentos encontram o nome guardado', () => {
+    const { matchStoredName } = aiTools;
+    expect(matchStoredName('informatica', ['Ciências Económicas', 'Informática'])).toBe('Informática');
+    expect(matchStoredName('fisica', ['Física'])).toBe('Física');
+    expect(matchStoredName('9 a', ['7.ª A', '9.ª A'])).toBe('9.ª A');
+    expect(matchStoredName('inexistente', ['Física'])).toBeNull();
+  });
+
+  test('«professores do curso de informática» filtra pelo curso', async () => {
+    delete process.env.OPENAI_ENABLED;
+    const spy = jest.spyOn(aiTools, 'executeTool').mockResolvedValue({
+      filtros: { curso: 'Informática' },
+      linhas: [{ professor: 'Nelson Cambuta', disciplinas_e_turmas: 'Redes de Computadores (10.ª INF-A)' }],
+    });
+    const r = await aiService.reply({ assistant: 'institutional', message: 'Quem são os professores do curso de informática', history: [], userRole: 'admin', user: admin });
+    expect(spy).toHaveBeenCalledWith(admin, 'institutional', 'consultar_registos', expect.objectContaining({ filtros: { curso: 'informatica' } }));
+    expect(r.reply).toContain('Professores do curso de Informática (1) e onde leccionam:');
+  });
+
+  test('«professores da 9.ª classe» filtra pela classe', async () => {
+    delete process.env.OPENAI_ENABLED;
+    const spy = jest.spyOn(aiTools, 'executeTool').mockResolvedValue({ filtros: { classe: 9 }, linhas: [{ professor: 'Rosa Kiala', disciplinas_e_turmas: 'Inglês (9.ª A)' }] });
+    const r = await aiService.reply({ assistant: 'institutional', message: 'quem são os professores da 9.ª classe', history: [], userRole: 'admin', user: admin });
+    expect(spy).toHaveBeenCalledWith(admin, 'institutional', 'consultar_registos', expect.objectContaining({ filtros: { classe: 9 } }));
+    expect(r.reply).toContain('Professores da 9.ª classe (1)');
+  });
+});

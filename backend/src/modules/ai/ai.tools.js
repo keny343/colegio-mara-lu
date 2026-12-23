@@ -128,7 +128,7 @@ const ENTITIES = Object.freeze({
            LEFT JOIN cursos c ON c.id = t.curso_id`,
     base: "u.role = 'professor' AND u.ativo = 1",
     count: 'COUNT(DISTINCT u.id)',
-    list: `u.nome AS professor, GROUP_CONCAT(DISTINCT CONCAT(d.nome, ' (', t.nome, ')') ORDER BY d.nome SEPARATOR '; ') AS disciplinas_e_turmas`,
+    list: `u.nome AS professor, GROUP_CONCAT(DISTINCT CONCAT(d.nome, ' (', t.nome, ')') ORDER BY d.nome, t.nome SEPARATOR '; ') AS disciplinas_e_turmas`,
     group: 'u.id, u.nome',
     order: 'u.nome',
     filters: {
@@ -168,6 +168,51 @@ const ENTITIES = Object.freeze({
 
 const LIKE_FILTERS = new Set(['curso', 'turma', 'disciplina']);
 const NUMBER_FILTERS = new Set(['classe', 'ano_letivo']);
+
+// Os nomes guardados têm acentos ("Informática") e o TiDB compara texto de
+// forma exacta (maiúsculas e acentos contam). Antes de filtrar, o termo pedido
+// ("informatica") é trocado pelo pedaço correspondente do nome real.
+const NAME_SOURCES = {
+  curso: 'SELECT nome FROM cursos WHERE ativo = 1',
+  disciplina: 'SELECT DISTINCT nome FROM disciplinas WHERE ativo = 1',
+  turma: 'SELECT nome FROM turmas WHERE ativo = 1',
+};
+const foldChar = (c) => (c === 'ª' ? 'a' : c === 'º' ? 'o' : c).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().charAt(0) || c;
+const fold = (text) => Array.from(String(text || '')).map(foldChar).join('');
+
+function matchStoredName(term, names) {
+  const wanted = fold(String(term || '').trim().replace(/\s+/g, ' '));
+  if (!wanted) return null;
+  for (const name of names) {
+    const chars = Array.from(String(name || ''));
+    const folded = chars.map(foldChar).join('');
+    const at = folded.indexOf(wanted);
+    if (at >= 0) return chars.slice(at, at + Array.from(wanted).length).join('');
+  }
+  // Sem pontuação ("9 a" ↔ "9.ª A"): devolve o nome inteiro.
+  const bare = (t) => fold(t).replace(/[^a-z0-9]/g, '');
+  const wantedBare = bare(wanted);
+  if (wantedBare.length >= 2) {
+    const exact = names.find((n) => bare(n) === wantedBare);
+    if (exact) return exact;
+    const partial = names.find((n) => bare(n).includes(wantedBare));
+    if (partial) return partial;
+  }
+  return null;
+}
+
+async function resolveLikeFilters(filtros = {}) {
+  const out = { ...filtros };
+  for (const name of Object.keys(NAME_SOURCES)) {
+    if (!out[name] || typeof out[name] !== 'string') continue;
+    try {
+      const [rows] = await db.query(NAME_SOURCES[name]);
+      const found = matchStoredName(out[name], rows.map((r) => r.nome));
+      if (found) out[name] = found;
+    } catch (_) { /* fica o termo original */ }
+  }
+  return out;
+}
 
 function buildQuery(entidade, operacao, filtros = {}) {
   const spec = ENTITIES[entidade];
@@ -568,7 +613,8 @@ const TOOLS = [
     allowed: (user) => user.role === 'admin',
     async run(user, args = {}) {
       const operacao = args.operacao === 'listar' ? 'listar' : 'contar';
-      const { sql, params, applied } = buildQuery(args.entidade, operacao, args.filtros);
+      const filtros = await resolveLikeFilters(args.filtros || {});
+      const { sql, params, applied } = buildQuery(args.entidade, operacao, filtros);
       const [rows] = await db.query(sql, params);
       if (operacao === 'contar') {
         return { entidade: args.entidade, filtros: applied, total: Number(rows[0]?.total) || 0 };
@@ -880,6 +926,7 @@ async function executeTool(user, assistant, name, rawArgs) {
 }
 
 module.exports = {
+  matchStoredName,
   TOOLS,
   faltasDoAluno,
   educandosDaConta,

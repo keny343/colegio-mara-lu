@@ -444,26 +444,59 @@ async function routeWithoutAI(assistant, actor, message) {
     const linhas = result.linhas || [];
     if (!linhas.length) return { reply: 'Não encontrei professores activos no sistema.', toolsUsed: ['consultar_registos'] };
     return {
-      reply: `Professores do colégio (${linhas.length}):\n` + linhas
+      reply: `Professores do colégio (${linhas.length}) e onde leccionam:\n` + linhas
         .map((l) => `- **${l.professor}**${l.disciplinas_e_turmas ? ` — ${l.disciplinas_e_turmas}` : ' — sem disciplinas atribuídas'}`)
         .join('\n'),
       toolsUsed: ['consultar_registos'],
     };
   }
 
-  // Administrador: "quem são os professores de Física?"
-  const teachersOf = text.match(/\bprofessor(?:es|as)? (?:de|da|do) ([a-z ]{3,40}?)(?:\?|$| na | da turma| do curso)/);
+  // Administrador: "professores de Física", "do curso de Informática",
+  // "da 10.ª classe", "da turma 9.ª A".
+  const teachersOf = text.match(/\bprofessor(?:es|as)? (?:de|da|do) ([a-z0-9 .\-]{2,50}?)(?:\?|$| e onde| onde| que | na | no )/);
   if (actor.role === 'admin' && teachersOf) {
-    const disciplina = teachersOf[1].trim();
+    let termo = teachersOf[1].trim();
+    let filtros;
+    let rotulo;
+    const classe = termo.match(/^(1[0-3]|[1-9])\s*\.?\s*a? classe$/);
+    if (classe) {
+      filtros = { classe: Number(classe[1]) };
+      rotulo = `da ${classe[1]}.ª classe`;
+    } else if (/^curso (?:de |da |do )?/.test(termo)) {
+      termo = termo.replace(/^curso (?:de |da |do )?/, '');
+      filtros = { curso: termo };
+      rotulo = `do curso de ${termo}`;
+    } else if (/^turma /.test(termo)) {
+      termo = termo.replace(/^turma /, '');
+      filtros = { turma: termo };
+      rotulo = `da turma ${termo}`;
+    } else {
+      filtros = { disciplina: termo };
+      rotulo = `de ${termo}`;
+    }
     const result = await aiTools.executeTool(actor, assistant, 'consultar_registos', {
-      entidade: 'professores', operacao: 'listar', filtros: { disciplina },
+      entidade: 'professores', operacao: 'listar', filtros,
     });
-    const linhas = (result.linhas || []).filter((l) => l.disciplinas_e_turmas);
+    let linhas = (result.linhas || []).filter((l) => l.disciplinas_e_turmas);
+    // O rótulo usa o nome guardado (com acentos), quando foi encontrado.
+    const nomeReal = (r, campo) => (r && r.filtros && typeof r.filtros[campo] === 'string' ? r.filtros[campo] : termo);
+    if (filtros.curso) rotulo = `do curso de ${nomeReal(result, 'curso')}`;
+    if (filtros.turma) rotulo = `da turma ${nomeReal(result, 'turma')}`;
+    if (filtros.disciplina) rotulo = `de ${nomeReal(result, 'disciplina')}`;
+    // "professores de informática" sem a palavra "curso": tenta o curso.
+    if (!linhas.length && filtros.disciplina) {
+      const porCurso = await aiTools.executeTool(actor, assistant, 'consultar_registos', {
+        entidade: 'professores', operacao: 'listar', filtros: { curso: termo },
+      });
+      linhas = (porCurso.linhas || []).filter((l) => l.disciplinas_e_turmas);
+      if (linhas.length) rotulo = `do curso de ${nomeReal(porCurso, 'curso')}`;
+    }
     if (!linhas.length) {
-      return { reply: `Não encontrei professores atribuídos a "${disciplina}".`, toolsUsed: ['consultar_registos'] };
+      return { reply: `Não encontrei professores ${rotulo}. Confirme o nome (por exemplo «professores do curso de Informática» ou «professores de Matemática»).`, toolsUsed: ['consultar_registos'] };
     }
     return {
-      reply: `Professores de ${disciplina}:\n` + linhas.map((l) => `- **${l.professor}** — ${l.disciplinas_e_turmas}`).join('\n'),
+      reply: `Professores ${rotulo} (${linhas.length}) e onde leccionam:\n` +
+        linhas.map((l) => `- **${l.professor}** — ${l.disciplinas_e_turmas}`).join('\n'),
       toolsUsed: ['consultar_registos'],
     };
   }
