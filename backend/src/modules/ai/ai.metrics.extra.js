@@ -894,7 +894,7 @@ function matchExtra(n) {
   if (/\bprofessor(es)?\b/.test(n) && /(carga|mais turmas|mais aulas|tempos|leccionam mais|lecionam mais|negativ|resumo|cobertura de avaliacoes|alunos avaliados|reprova)/.test(n)) return 'professores_resumo';
   if (/\bturmas?\b/.test(n) && /\b(melhor|melhores|pior|piores|ranking|mais negativas|aproveitamento|resultados|desempenho|compar\w*|mais fraca)\b/.test(n) &&
       !/\b(alunos? (da|de|do) turma|evolucao|trimestres? a trimestre|entre trimestres|incompletas|completude)\b/.test(n)) return 'ranking_turmas';
-  if (/\bdisciplinas?\b/.test(n) && /\b(pior|melhor|piores|melhores|desempenho|aproveitamento|prejudic\w*|mais negativas|mais dificeis)\b/.test(n)) return 'media_por_disciplina';
+  if (/\bdisciplinas?\b/.test(n) && /\b(pior|melhor|piores|melhores|desempenho|aproveitamento|prejudic\w*|mais negativas|mais dificeis|mais dificuldades?|dificuldades?|custam mais)\b/.test(n)) return 'media_por_disciplina';
   if (/\b(evolucao|percurso|progresso|notas) (do|da|de) (aluno|aluna)\b/.test(n) || /\b(aluno|aluna) .* (evoluiu|evolucao|comparad\w* com a turma)\b/.test(n)) return 'evolucao_aluno';
   if (aluno.test(n) && /\b(consistentemente|sempre negativ|todos os trimestres|persistente|cronic)\w*/.test(n)) return 'desempenho_baixo_consistente';
   if (aluno.test(n) && /\b(melhor(ou|aram)|pior(ou|aram)|recupera\w*)\b/.test(n)) return 'evolucao_alunos';

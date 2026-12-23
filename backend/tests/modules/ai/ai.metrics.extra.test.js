@@ -22,6 +22,8 @@ describe('BI Fase 3 — perguntas do plano chegam à métrica certa', () => {
     ['Que alunos melhoraram do primeiro para o segundo trimestre?', 'evolucao_alunos'],
     ['Quais são os alunos que apresentam maior risco de reprovação?', 'indice_risco'],
     ['Qual é a disciplina com pior desempenho na 10.ª classe?', 'media_por_disciplina'],
+    ['Quais as disciplinas que os alunos têm mais dificuldade?', 'media_por_disciplina'],
+    ['Quais são os melhores alunos?', 'ranking_alunos'],
     ['Quais são os alunos que estão próximos de atingir a nota positiva?', 'perto_da_positiva'],
     ['Quais são os professores com mais notas por lançar?', 'lancamento_notas'],
     ['Qual é o professor com maior número de alunos negativos?', 'professores_resumo'],
