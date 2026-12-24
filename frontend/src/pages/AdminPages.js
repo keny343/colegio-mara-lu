@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BookOpen, Plus, Edit2, Trash2, Save, ToggleLeft, ToggleRight, Search } from 'lucide-react';
+import { BookOpen, Plus, Edit2, Trash2, Save, ToggleLeft, ToggleRight, Search, ChevronDown, ChevronUp } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { useConfirm } from '../contexts/ConfirmContext';
@@ -16,6 +16,8 @@ export function AdminUsuarios() {
   const isAdmin = user?.role === 'admin';
   const [usuarios, setUsuarios] = useState([]);
   const [buscaUsuarios, setBuscaUsuarios] = useState('');
+  // Grupos grandes (ex.: Alunos) começam fechados; a pesquisa abre todos.
+  const [gruposAbertos, setGruposAbertos] = useState({});
   const [loading, setLoading] = useState(true);
   const [modal, setModal] = useState(false);
   const [editModal, setEditModal] = useState(null); // user object
@@ -202,6 +204,12 @@ export function AdminUsuarios() {
       .sort((a, b) => String(a.nome || '').localeCompare(String(b.nome || ''), 'pt', { sensitivity: 'base' })),
   })).filter(grupo => grupo.lista.length > 0);
 
+  const grupoAberto = (grupo) => {
+    if (buscaUsuarios.trim()) return true;
+    if (gruposAbertos[grupo.id] != null) return gruposAbertos[grupo.id];
+    return grupo.lista.length <= 12;
+  };
+
   const roleBadge = (u) => {
     const categoria = categoriaUsuario(u);
     return categoria === 'admin' ? <Badge tone="red">Admin</Badge> :
@@ -248,7 +256,7 @@ export function AdminUsuarios() {
                 <th>Tipo</th>
                 <th className="col-hide-lg">Cadastro</th>
                 <th>Status</th>
-                <th style={{ width: 120 }}>Ações</th>
+                <th>Ações</th>
               </tr>
             </thead>
             <tbody>
@@ -256,16 +264,25 @@ export function AdminUsuarios() {
                 <React.Fragment key={grupo.id}>
                   <tr className="usuarios-grupo-linha">
                     <td colSpan={8}>
-                      <span>{grupo.titulo}</span>
-                      <span className="usuarios-grupo-contagem">{grupo.lista.length}</span>
+                      <button
+                        type="button"
+                        className="usuarios-grupo-toggle"
+                        aria-expanded={grupoAberto(grupo)}
+                        onClick={() => setGruposAbertos((g) => ({ ...g, [grupo.id]: !grupoAberto(grupo) }))}
+                      >
+                        {grupoAberto(grupo) ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
+                        <span>{grupo.titulo}</span>
+                        <span className="usuarios-grupo-contagem">{grupo.lista.length}</span>
+                        {!grupoAberto(grupo) && <span className="usuarios-grupo-dica">Mostrar</span>}
+                      </button>
                     </td>
                   </tr>
-                  {grupo.lista.map(u => (
+                  {grupoAberto(grupo) && grupo.lista.map(u => (
                     <tr key={u.id}>
                       <td data-label="Nome"><strong>{u.nome}</strong></td>
                       <td data-label="E-mail"><span className="cell-clamp-email">{u.email}</span></td>
-                      <td className="col-hide-lg" data-label="Telefone">{u.telefone || '—'}</td>
-                      <td className="col-hide-md" data-label="BI">{u.cpf || '—'}</td>
+                      <td className={`col-hide-lg${u.telefone ? '' : ' td-vazio'}`} data-label="Telefone">{u.telefone || '—'}</td>
+                      <td className={`col-hide-md${u.cpf ? '' : ' td-vazio'}`} data-label="BI">{u.cpf || '—'}</td>
                       <td data-label="Tipo">
                         {roleBadge(u)}
                         {(u.curso_coordenado || u.nivel_coordenado) && (
@@ -283,7 +300,7 @@ export function AdminUsuarios() {
                           )}
                           {isAdmin && ['professor', 'coordenador'].includes(u.role) && (
                             <Button variant="outline" size="sm" type="button" onClick={() => abrirCoordenador(u)} title="Designar coordenador" aria-label="Designar coordenador">
-                              Coord.
+                              Coordenação
                             </Button>
                           )}
                           {isAdmin && (

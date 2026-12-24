@@ -384,3 +384,38 @@
   text-align: center;
   color: var(--color-text-subtle);
 }
+
+/* Grupos de utilizadores que abrem e fecham */
+.usuarios-grupo-linha td { padding: 0; }
+.usuarios-grupo-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 0;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font: 700 var(--text-xs)/1.2 var(--font-ui);
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  text-align: left;
+  cursor: pointer;
+}
+.usuarios-grupo-toggle:hover { background: var(--color-surface-muted); }
+.usuarios-grupo-toggle .usuarios-grupo-contagem { margin-left: 0; }
+.usuarios-grupo-dica {
+  margin-left: auto;
+  text-transform: none;
+  letter-spacing: 0;
+  font-weight: 600;
+  color: var(--color-brand-strong);
+}
+
+@media (max-width: 640px) {
+  /* Cartão compacto: campos sem dados (— ) não ocupam uma linha inteira */
+  .table td.td-vazio { display: none; }
+  .table > tbody > tr.usuarios-grupo-linha { padding: 0; overflow: hidden; }
+  .table > tbody > tr.usuarios-grupo-linha > td { padding: 0; }
+}

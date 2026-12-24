@@ -882,6 +882,19 @@ export default function AdminAssistentesIA() {
                 </article>
               );
             })}
+            {conversation.length <= 1 && !sending && (
+              <div className="ai-suggestions ai-suggestions--inicio">
+                <span>Comece por uma destas perguntas</span>
+                <div>
+                  {assistant.suggestions.map((suggestion) => (
+                    <button type="button" key={suggestion} onClick={() => setMessage(suggestion)}>
+                      {suggestion}
+                    </button>
+                  ))}
+                </div>
+                <p className="ai-suggestions-nota">Carregue numa pergunta para a colocar na caixa de texto; pode editá-la antes de enviar.</p>
+              </div>
+            )}
             {sending && (
               <article className="ai-message assistant">
                 <div className="ai-message-avatar"><Bot size={17} /></div>
@@ -894,18 +907,6 @@ export default function AdminAssistentesIA() {
             <div ref={messagesEndRef} />
           </div>
 
-          {conversation.length <= 1 && (
-            <div className="ai-suggestions">
-              <span>EXPERIMENTE PERGUNTAR</span>
-              <div>
-                {assistant.suggestions.map((suggestion) => (
-                  <button type="button" key={suggestion} onClick={() => setMessage(suggestion)} disabled={sending}>
-                    {suggestion}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
 
           {error && <div className="ai-error" role="alert"><AlertCircle size={15} />{error}</div>}
 

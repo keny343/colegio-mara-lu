@@ -47,7 +47,11 @@ export default function Portal() {
   const [resultadoAno, setResultadoAno] = useState(null);
   const [loading, setLoading] = useState(true);
   const [erroCarregar, setErroCarregar] = useState(null);
-  const [openSection, setOpenSection] = useState({ notas: true, horarios: false });
+  const [openSection, setOpenSection] = useState(() => ({
+    notas: true,
+    // No ecrã largo o horário ocupa o espaço ao lado das disciplinas; no telemóvel começa fechado.
+    horarios: !(typeof window !== 'undefined' && window.matchMedia?.('(max-width: 900px)').matches),
+  }));
 
   const carregar = () => {
     setLoading(true);
@@ -206,7 +210,7 @@ export default function Portal() {
         </div>
 
         {/* Horários */}
-        <div className="card portal-col">
+        <div className={`card portal-col${openSection.horarios ? '' : ' portal-col--fechado'}`}>
           <button
             type="button"
             onClick={() => toggle('horarios')}
@@ -221,9 +225,16 @@ export default function Portal() {
               {openSection.horarios ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
             </span>
           </button>
+          {!openSection.horarios && (
+            <p className="portal-section-resumo">
+              {horarios.length === 0
+                ? 'Horário ainda não publicado.'
+                : `${horarios.length} aula${horarios.length === 1 ? '' : 's'} por semana · toque para ver`}
+            </p>
+          )}
           {openSection.horarios && (
             horarios.length === 0 ? (
-              <EmptyState icon={<Clock size={36} />} title="Horário não publicado" message="Horário ainda não publicado." />
+              <EmptyState compact icon={<Clock size={28} />} title="Horário não publicado" message="Quando a escola publicar o horário da tua turma, aparece aqui." />
             ) : (
               <div className="portal-horarios">
                 {Object.entries(
@@ -241,7 +252,7 @@ export default function Portal() {
                         <span className="portal-aula-nome">{a.disciplina}</span>
                         <span className="portal-aula-hora">
                           {a.hora_inicio ? a.hora_inicio.slice(0, 5) : ''}–{a.hora_fim ? a.hora_fim.slice(0, 5) : ''}
-                          {a.sala ? ' · Sala ' + a.sala : ''}
+                          {a.sala ? ` · ${/^sala\b/i.test(String(a.sala).trim()) ? a.sala : `Sala ${a.sala}`}` : ''}
                         </span>
                       </div>
                     ))}
@@ -308,9 +319,9 @@ export default function Portal() {
                         return (
                           <tr key={i}>
                             <td className="portal-td-nome">{d.disciplina}</td>
-                            <td className="portal-th-centro">{renderNota(p[trim.parcial])}</td>
-                            <td className="portal-th-centro">{renderNota(p[trim.trimestral])}</td>
-                            <td className="portal-th-centro">{renderMediaBadge(mediaTri)}</td>
+                            <td className="portal-th-centro" data-label="1ª Parcial">{renderNota(p[trim.parcial])}</td>
+                            <td className="portal-th-centro" data-label="Prova trimestral">{renderNota(p[trim.trimestral])}</td>
+                            <td className="portal-th-centro" data-label="Média do trimestre">{renderMediaBadge(mediaTri)}</td>
                           </tr>
                         );
                       })}
@@ -335,7 +346,7 @@ export default function Portal() {
                     return (
                       <tr key={i}>
                         <td className="portal-td-nome">{d.disciplina}</td>
-                        <td className="portal-th-centro">{renderMediaBadge(media)}</td>
+                        <td className="portal-th-centro" data-label="Média anual">{renderMediaBadge(media)}</td>
                       </tr>
                     );
                   })}

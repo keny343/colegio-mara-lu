@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
-import { Users, FileText, CheckCircle, Clock, XCircle, AlertCircle, BookOpen, TrendingUp } from 'lucide-react';
+import { Users, FileText, CheckCircle, Clock, XCircle, AlertCircle, BookOpen, TrendingUp, ChevronDown, ChevronUp } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
 import api from '../services/api';
 import { useNotification } from '../contexts/NotificationContext';
@@ -31,6 +31,10 @@ export default function AdminDashboard() {
   const isAdmin = user?.role === 'admin';
   const isCoordenador = user?.role === 'coordenador';
   const [savingVaga, setSavingVaga] = useState(null);
+  // No telemóvel a tabela de vagas (uma linha por classe) começa fechada: fica o resumo.
+  const [vagasAbertas, setVagasAbertas] = useState(
+    () => !(typeof window !== 'undefined' && window.matchMedia?.('(max-width: 900px)').matches)
+  );
   const { error: notifyError, success: notifySuccess } = useNotification();
 
   const { data, loading, error, refetch, setData } = useFetch((signal) => api.get('/admin/dashboard', { signal }), []);
@@ -86,6 +90,15 @@ export default function AdminDashboard() {
     inscrições: Number(s.total_inscricoes) || 0,
     vagas: Number(s.vagas_total) || 0,
   }));
+
+  const resumoVagas = por_serie.reduce((acc, s) => {
+    const disp = Number(s.vagas_disponiveis) || 0;
+    acc.classes += 1;
+    acc.total += Number(s.vagas_total) || 0;
+    acc.disponiveis += disp;
+    if (disp <= 0) acc.esgotadas += 1;
+    return acc;
+  }, { classes: 0, total: 0, disponiveis: 0, esgotadas: 0 });
 
   /* Hierarquia: fluxo de inscrição em destaque; stock e resultados em segundo plano */
   const kpisPrimarios = [
@@ -223,7 +236,7 @@ export default function AdminDashboard() {
             <div className="dash-chart-wrap">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={barData} margin={{ top: 0, right: 4, bottom: 28, left: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--borda-suave)" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border-subtle)" />
                   <XAxis dataKey="name" tick={{ fontSize: 12 }} angle={-35} textAnchor="end" interval={0} height={48} />
                   <YAxis tick={{ fontSize: 12 }} allowDecimals={false} width={32} />
                   <Tooltip />
@@ -239,13 +252,35 @@ export default function AdminDashboard() {
 
       <Card
         title="Vagas por classe / curso"
-        actions={isAdmin && (
-          <Button variant="outline" size="sm" icon={<TrendingUp size={14} />} onClick={sincronizarVagas}>
-            Recalcular vagas
-          </Button>
+        className="dash-vagas"
+        actions={(
+          <>
+            {isAdmin && (
+              <Button variant="outline" size="sm" icon={<TrendingUp size={14} />} onClick={sincronizarVagas}>
+                Recalcular vagas
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={vagasAbertas ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+              onClick={() => setVagasAbertas((v) => !v)}
+              aria-expanded={vagasAbertas}
+              aria-controls="dash-vagas-tabela"
+            >
+              {vagasAbertas ? 'Ocultar tabela' : 'Ver tabela'}
+            </Button>
+          </>
         )}
       >
-        <DataTable columns={vagaColumns} rows={por_serie} keyField="id" emptyMessage="Sem séries configuradas" />
+        <p className="dash-vagas-resumo">
+          <strong>{resumoVagas.classes}</strong> classes ·{' '}
+          <strong>{resumoVagas.disponiveis}</strong> de {resumoVagas.total} vagas disponíveis
+          {resumoVagas.esgotadas > 0 && <> · <strong>{resumoVagas.esgotadas}</strong> sem vagas</>}
+        </p>
+        <div id="dash-vagas-tabela" hidden={!vagasAbertas}>
+          <DataTable columns={vagaColumns} rows={por_serie} keyField="id" emptyMessage="Sem séries configuradas" />
+        </div>
         <p className="dash-note">
           Ao matricular alunos numa turma, as vagas disponíveis são reduzidas automaticamente.
           {isAdmin ? ' Use «Recalcular vagas» para alinhar com o número real de matrículas activas.' : ' Só a direcção pode alterar as vagas.'}

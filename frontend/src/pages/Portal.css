@@ -348,3 +348,11 @@
 .portal-resultado-ano--bom { border-color: var(--color-success-border); background: var(--color-success-bg); }
 .portal-resultado-ano--atencao { border-color: var(--color-warning-border); background: var(--color-brand-muted); }
 .portal-resultado-ano--mau { border-color: var(--color-danger-border); background: var(--color-danger-bg); }
+
+/* Secção fechada: só o cabeçalho e um resumo, sem esticar até à altura do cartão vizinho */
+.card.portal-col.portal-col--fechado { height: auto; align-self: start; }
+.portal-section-resumo {
+  margin: var(--space-2) 0 0 46px;
+  font-size: var(--text-sm);
+  color: var(--color-text-subtle);
+}
