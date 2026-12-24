@@ -116,8 +116,13 @@
 
 .cal-celula-numero--hoje {
   font-weight: 700;
-  color: white;
+  color: var(--color-on-dark);
 }
+
+/* «Hoje» mantém o fundo escuro mesmo com eventos ou seleccionado (antes ficava texto branco sobre bege) */
+.cal-celula.cal-celula--hoje,
+.cal-celula.cal-celula--hoje:hover { background: var(--color-brand-strong); border-color: var(--color-brand-strong); }
+.cal-celula.cal-celula--hoje.cal-celula--selecionada { box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-ink); }
 
 .cal-celula-dots {
   display: flex;

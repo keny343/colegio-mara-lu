@@ -194,7 +194,7 @@ export default function Calendario() {
             {celulas.map((dia, i) => {
               const items = dia ? itemsDia(dia) : [];
               const isHoje = dia && dia === hoje.getDate() && mes === hoje.getMonth() && ano === hoje.getFullYear();
-              const isSelecionado = dia === diaSelecionado;
+              const isSelecionado = !!dia && dia === diaSelecionado;
               const temAulas = items.some(it => it.tipo === 'aula');
               const classeCelula = [
                 'cal-celula',

@@ -215,7 +215,7 @@ export default function AdminDashboard() {
                     dataKey="value"
                     label={({ name, value }) => `${name}: ${value}`}
                     labelLine={false}
-                    fontSize={11}
+                    fontSize={12}
                   >
                     {pizzaVisible.map((entry) => (
                       <Cell key={entry.name} fill={STATUS_CHART_COLORS[entry.name] || 'var(--color-brand)'} />
