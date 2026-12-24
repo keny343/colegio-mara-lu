@@ -334,4 +334,14 @@
   .cal-nav-titulo {
     font-size: var(--text-md);
   }
+
+  /* «AULAS» não cabe na célula: fica um traço laranja. */
+  .cal-celula-aulas {
+    font-size: 0;
+    padding: 0;
+    height: 4px;
+    width: 70%;
+    margin: auto auto 2px;
+    border-radius: 2px;
+  }
 }

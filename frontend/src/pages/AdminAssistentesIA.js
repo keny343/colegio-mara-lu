@@ -525,6 +525,7 @@ function InterventionPlansPanel() {
 
 export default function AdminAssistentesIA() {
   const [activeAssistant, setActiveAssistant] = useState('general');
+  const [painelAberto, setPainelAberto] = useState(false);
   const [conversations, setConversations] = useState(() =>
     Object.fromEntries(ASSISTANTS.map((assistant) => [assistant.id, [makeWelcome(assistant)]]))
   );
@@ -761,7 +762,7 @@ export default function AdminAssistentesIA() {
       </header>
 
       <div className="ai-workspace">
-        <aside className="ai-assistant-panel" aria-label="Seleccionar assistente">
+        <aside className={`ai-assistant-panel${painelAberto ? ' ai-panel-open' : ''}`} aria-label="Seleccionar assistente">
           <div className="ai-panel-heading">
             <span>ASSISTENTES</span>
             <span className="ai-count">03</span>
@@ -789,6 +790,16 @@ export default function AdminAssistentesIA() {
             })}
           </div>
 
+          {/* No telemóvel o histórico e a memória ficam recolhidos para o chat aparecer logo. */}
+          <button
+            type="button"
+            className="ai-panel-toggle"
+            onClick={() => setPainelAberto((v) => !v)}
+            aria-expanded={painelAberto}
+          >
+            {painelAberto ? 'Esconder histórico e memória' : `Histórico e memória${historyList.length ? ` (${historyList.length})` : ''}`}
+          </button>
+
           <div className="ai-history-block">
             <div className="ai-panel-heading">
               <span>HISTÓRICO</span>
@@ -805,7 +816,7 @@ export default function AdminAssistentesIA() {
                   key={item.id}
                   className={`ai-history-item ${activeConversationId === item.id ? 'active' : ''}`}
                 >
-                  <button type="button" onClick={() => loadConversation(item.id)} disabled={sending}>
+                  <button type="button" onClick={() => { setPainelAberto(false); loadConversation(item.id); }} disabled={sending}>
                     <MessageSquarePlus size={14} />
                     <span>{item.title}</span>
                   </button>
