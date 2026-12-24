@@ -1,3 +1,4 @@
+const { calcularPautaFinal } = require('../utils/pautaFinal');
 const db = require('../config/database');
 const {
   normalizarDisciplinaNome,
@@ -13,8 +14,6 @@ const {
   PERIODOS_VALIDOS,
   limitesNota,
   normalizarPeriodoKey,
-  situacaoAprovacao,
-  situacaoFinalAluno,
   mediaFinalPonderada,
   situacaoComConfig,
 } = require('../utils/academicoRules');
@@ -1233,86 +1232,14 @@ const pautaFinalTurma = async (req, res) => {
       [matriculaIds, disciplinaIds]
     );
 
-    const periodosPorAlunoDisc = new Map(); // `${matricula_id}-${disciplina_id}` -> { periodo: nota }
-    for (const r of notasTrim) {
-      const k = `${r.matricula_id}-${r.disciplina_id}`;
-      if (!periodosPorAlunoDisc.has(k)) periodosPorAlunoDisc.set(k, {});
-      periodosPorAlunoDisc.get(k)[normalizarPeriodoKey(r.periodo)] = r.nota;
-    }
-    const recursoPorAlunoDisc = new Map(); // `${matricula_id}-${disciplina_id}` -> nota
-    for (const r of notasRec) {
-      recursoPorAlunoDisc.set(`${r.matricula_id}-${r.disciplina_id}`, r.nota);
-    }
-    const finaisPorAlunoDisc = new Map(); // `${matricula_id}-${disciplina_id}` -> { EXN/DEF, CH2 }
-    for (const r of notasFinais) {
-      const k = `${r.matricula_id}-${r.disciplina_id}`;
-      if (!finaisPorAlunoDisc.has(k)) finaisPorAlunoDisc.set(k, {});
-      finaisPorAlunoDisc.get(k)[r.periodo] = r.nota;
-    }
-
-    const alunosLista = alunos.map((a) => {
-      const disciplinasAluno = disciplinas.map((d) => {
-        const k = `${a.matricula_id}-${d.id}`;
-        const periodos = periodosPorAlunoDisc.get(k) || {};
-        const finais = finaisPorAlunoDisc.get(k) || {};
-        let situacao;
-        let avaliacaoStatus = null;
-        if (config.exame_nacional || config.defesa_final) {
-          const notaFinal = config.exame_nacional ? (finais.EXN ?? null) : (finais.DEF ?? null);
-          const avaliacao = situacaoComConfig(periodos, turma.serie_classe, config, notaFinal, finais.CH2 ?? null);
-          avaliacaoStatus = avaliacao.status;
-          situacao = ['aprovado', 'aprovado_2a_chamada'].includes(avaliacao.status)
-            ? 'aprovado'
-            : avaliacao.status === 'reprovado' ? 'reprovado' : null;
-        } else {
-          situacao = situacaoAprovacao(periodos, turma.serie_classe);
-        }
-        const recursoNota = recursoPorAlunoDisc.get(k) ?? null;
-        const periodosEmFalta = PERIODOS_VALIDOS.filter((periodo) =>
-          periodos[periodo] === undefined || periodos[periodo] === null || periodos[periodo] === ''
-        );
-        return {
-          disciplina_id: d.id,
-          nome: d.nome,
-          disciplina_chave: !!d.disciplina_chave,
-          situacao,
-          avaliacao_status: avaliacaoStatus,
-          recurso_nota: recursoNota,
-          periodos_em_falta: periodosEmFalta,
-        };
-      });
-
-      const final = situacaoFinalAluno(disciplinasAluno, turma.serie_classe);
-
-      let resultadoFinal = final.resultado;
-      if (final.resultado === 'recurso') {
-        const negativasComRecurso = final.negativas.map((n) => ({
-          ...n,
-          recurso_nota: disciplinasAluno.find((d) => d.disciplina_id === n.disciplina_id)?.recurso_nota ?? null,
-        }));
-        const faltaRecurso = negativasComRecurso.some((n) => n.recurso_nota == null);
-        if (!faltaRecurso) {
-          const algumaReprovada = negativasComRecurso.some((n) => parseFloat(n.recurso_nota) < 10);
-          resultadoFinal = algumaReprovada ? 'reprovado_apos_recurso' : 'aprovado_apos_recurso';
-        }
-      }
-
-      return {
-        matricula_id: a.matricula_id,
-        aluno_nome: a.aluno_nome,
-        disciplinas: disciplinasAluno,
-        resultado: resultadoFinal,
-        negativas: final.negativas.map((n) => ({ disciplina_id: n.disciplina_id, nome: n.nome })),
-        disciplinas_incompletas: disciplinasAluno
-          .filter((d) => d.situacao == null)
-          .map((d) => ({
-            disciplina_id: d.disciplina_id,
-            nome: d.nome,
-            periodos_em_falta: d.periodos_em_falta,
-            avaliacao_status: d.avaliacao_status,
-          })),
-        motivo: final.motivo,
-      };
+    const alunosLista = calcularPautaFinal({
+      serieClasse: turma.serie_classe,
+      config,
+      disciplinas,
+      alunos,
+      notasTrim,
+      notasRec,
+      notasFinais,
     });
 
     return res.json({

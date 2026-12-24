@@ -11,7 +11,7 @@ const fmt = (v) => {
   if (typeof v === 'number') return v.toLocaleString('pt-PT', { maximumFractionDigits: 1 });
   return v == null ? '—' : String(v);
 };
-const rowsOf = (p) => (p.table && Array.isArray(p.table.rows) && p.table.rows.length ? p.table.rows : rowsOf(p));
+const rowsOf = (p) => (p.table && Array.isArray(p.table.rows) && p.table.rows.length ? p.table.rows : (p.rows || []));
 const card = (p, label) => ((p.cards || []).find((c) => c.label === label) || {}).value;
 const cardStart = (p, inicio) => ((p.cards || []).find((c) => c.label.startsWith(inicio)) || {}).value;
 const lower = (t) => (t ? t.charAt(0).toLowerCase() + t.slice(1) : t);
@@ -120,6 +120,39 @@ const LEADS = {
       (neg ? `; a maior percentagem de resultados negativos é nas turmas de **${neg.professor}** (${fmt(neg.negativos_pct)} %)` : '') +
       (falta.length ? `; ${lista(falta.map((r) => `**${r.professor}**`))} ainda ${falta.length === 1 ? 'tem' : 'têm'} notas por lançar.` : '; não há notas por lançar.');
   },
+  resultados_finais(p) {
+    const t = (p.extra && p.extra.totais) || {};
+    if (!t.alunos) return null;
+    const v = (n, um, varios) => `${fmt(n)} ${Number(n) === 1 ? um : varios}`;
+    const base = `Dos **${plural(t.alunos, 'aluno', 'alunos')}**${escopo(p)}, **${v(t.transita, 'transita', 'transitam')}**, ${v(t.recurso, 'está em recurso', 'estão em recurso')} e ${v(t.nao_transita, 'não transita', 'não transitam')}`;
+    const inc = t.incompleto ? `; ${plural(t.incompleto, 'aluno ainda não tem', 'alunos ainda não têm')} resultado porque há notas por lançar (não contam como reprovados)` : '';
+    const taxa = t.taxa_transicao != null ? ` A taxa de transição dos que já têm resultado é **${fmt(t.taxa_transicao)} %**.` : '';
+    return `${base}${inc}.${taxa}`;
+  },
+  movimento_matriculas(p) {
+    const total = card(p, 'Matrículas no ano');
+    const anul = card(p, 'Anuladas (abandono)');
+    const transf = card(p, 'Transferidas');
+    if (!total) return null;
+    if (!anul && !transf) return `Das **${plural(total, 'matrícula', 'matrículas')}** do ano lectivo${escopo(p)}, nenhuma foi anulada nem transferida: **não há abandono registado**.`;
+    return `Das **${plural(total, 'matrícula', 'matrículas')}** do ano lectivo${escopo(p)}, **${fmt(anul)}** foram anuladas (taxa de abandono de **${fmt(card(p, 'Taxa de abandono (%)'))} %**) e ${fmt(transf)} transferidas (${fmt(card(p, 'Taxa de transferência (%)'))} %).`;
+  },
+  comparacao_cursos(p) {
+    const rows = rowsOf(p).filter((r) => r.media_pct != null);
+    if (!rows.length) return null;
+    const melhor = rows[0];
+    const pior = rows[rows.length - 1];
+    if (rows.length === 1) return `Só há resultados para **${melhor.curso}**: média de ${fmt(melhor.media_pct)} % da escala.`;
+    return `O curso com melhor média é **${melhor.curso}** (${fmt(melhor.media_pct)} % da escala) e o mais baixo é **${pior.curso}** (${fmt(pior.media_pct)} %). ` +
+      `Alunos com negativas: ${lista(rows.map((r) => `${r.curso} ${fmt(r.com_negativas_pct)} %`))}.`;
+  },
+  ocupacao_vagas(p) {
+    const vagas = card(p, 'Vagas totais');
+    if (!vagas) return null;
+    const r = rowsOf(p)[0];
+    return `Estão ocupadas **${fmt(card(p, 'Matrículas activas'))} de ${fmt(vagas)} vagas** (${fmt(card(p, 'Ocupação (%)'))} %).` +
+      (r ? ` A série mais cheia é **${r.serie}** (${fmt(r.ocupacao_pct)} %, ${plural(r.livres, 'vaga livre', 'vagas livres')}).` : '');
+  },
   perto_da_positiva(p) {
     const rows = rowsOf(p);
     if (!rows.length) return 'Não há alunos a menos de 10 % da escala da positiva.';
@@ -130,6 +163,10 @@ const LEADS = {
 /** Próxima pergunta sugerida (o "sim" seguinte executa-a). */
 const SUGESTOES = {
   painel_direccao: ['quem precisa de apoio primeiro', 'quem precisa de apoio primeiro?'],
+  resultados_finais: ['os alunos que estão perto da positiva', 'quais são os alunos perto da positiva?'],
+  movimento_matriculas: ['a ocupação das vagas', 'qual é a ocupação das vagas?'],
+  comparacao_cursos: ['os resultados finais por curso', 'resultados finais por curso'],
+  ocupacao_vagas: ['as inscrições por decidir', 'inscrições pendentes há mais tempo'],
   indice_risco: ['que turmas têm mais alunos com negativas', 'qual é a turma com mais negativas?'],
   ranking_turmas: ['que disciplinas pesam mais nas piores turmas', 'quais são as turmas com pior desempenho e que disciplinas contribuem?'],
   turmas_e_disciplinas: ['os alunos com mais negativas', 'quais são os alunos com mais negativas?'],
@@ -161,11 +198,11 @@ function genericLead(p) {
 }
 
 function registos(p) {
-  const considerados = (p.cards || []).find((c) => /considerad|completos|avaliados|comparados/i.test(c.label) && typeof c.value === 'number');
+  const considerados = (p.cards || []).find((c) => /considerad|\bcompletos|avaliados|comparados/i.test(c.label) && typeof c.value === 'number');
   const excluidos = (p.cards || []).find((c) => /excluíd|incomplet/i.test(c.label) && typeof c.value === 'number');
   const partes = [];
   if (considerados) partes.push(`${lower(considerados.label)}: ${fmt(considerados.value)}`);
-  if (excluidos && excluidos.value) partes.push(`${lower(excluidos.label)}: ${fmt(excluidos.value)}`);
+  if (excluidos && excluidos.value && excluidos !== considerados) partes.push(`${lower(excluidos.label)}: ${fmt(excluidos.value)}`);
   return partes.join('; ');
 }
 

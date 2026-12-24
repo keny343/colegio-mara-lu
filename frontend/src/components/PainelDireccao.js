@@ -9,6 +9,7 @@ import { useFetch } from '../hooks/useFetch';
 import AlertasDecisao from './AlertasDecisao';
 import MetasDireccao from './MetasDireccao';
 import SeguimentoDecisoes from './SeguimentoDecisoes';
+import MonitorizacaoAutomatica from './MonitorizacaoAutomatica';
 import AlunosDaTurma from './AlunosDaTurma';
 import './PainelDireccao.css';
 
@@ -151,6 +152,7 @@ export default function PainelDireccao() {
             </div>
           )}
 
+          <MonitorizacaoAutomatica />
           <AlertasDecisao />
           <SeguimentoDecisoes />
 

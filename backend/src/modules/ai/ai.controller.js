@@ -1,6 +1,7 @@
 const aiExport = require('./ai.export');
 const aiRouting = require('./ai.routing');
 const aiAlerts = require('./ai.alerts');
+const aiAlertsAuto = require('./ai.alerts.auto');
 const aiDecision = require('./ai.decision');
 const aiInsights = require('./ai.insights');
 const aiMetrics = require('./ai.metrics');
@@ -580,6 +581,30 @@ async function getSeguimento(req, res) {
   }
 }
 
+// Monitorização automática: estado e verificação manual imediata.
+async function getMonitorizacao(req, res) {
+  try {
+    return res.json({ success: true, data: await aiAlertsAuto.estado() });
+  } catch (error) {
+    console.error('[AI auto] Estado falhou:', error.code || error.message);
+    return res.status(500).json({ success: false, message: 'Não foi possível ler o estado da monitorização.' });
+  }
+}
+
+async function verificarMonitorizacao(req, res) {
+  if (req.user.role !== 'admin') {
+    return res.status(403).json({ success: false, message: 'Só o administrador pode iniciar a verificação.' });
+  }
+  try {
+    const resultado = await aiAlertsAuto.verificar({ forcar: true });
+    return res.json({ success: true, data: { ...resultado, ...(await aiAlertsAuto.estado()) } });
+  } catch (error) {
+    const status = error.code === 'ANALYTICS_DB_NOT_CONFIGURED' ? 503 : 500;
+    console.error('[AI auto] Verificação manual falhou:', error.code || error.message);
+    return res.status(status).json({ success: false, message: 'Não foi possível fazer a verificação agora.' });
+  }
+}
+
 // Exporta uma resposta do BI (Excel ou PDF) a partir do que ficou guardado.
 async function exportBiMessage(req, res) {
   const format = aiExport.FORMATS[String(req.query.format || '').toLowerCase()];
@@ -610,6 +635,8 @@ async function exportBiMessage(req, res) {
 }
 
 module.exports = {
+  getMonitorizacao,
+  verificarMonitorizacao,
   previewAlerts,
   sendAlerts,
   getPainelDireccao,

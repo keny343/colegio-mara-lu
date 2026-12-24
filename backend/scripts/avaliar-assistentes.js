@@ -79,6 +79,11 @@ const CASOS = [
   { perfil: 'admin', a: 'bi', q: 'Quais são as turmas com pior desempenho e quais disciplinas estão a contribuir?', ok: all(isData, any('disciplinas que mais pesam')) },
   { perfil: 'admin', a: 'bi', q: 'Faz um diagnóstico geral da escola', ok: all(isData, any('problema')) },
   { perfil: 'admin', a: 'bi', q: 'sim', ok: all(isData, any('risco alto', 'apoio')), followUp: true },
+  // Resultado do ano e indicadores institucionais
+  { perfil: 'admin', a: 'bi', q: 'Quantos alunos transitam de classe?', ok: all(isData, any('transit'), any('notas por lançar', 'taxa de transição')) },
+  { perfil: 'admin', a: 'bi', q: 'Qual é a taxa de abandono?', ok: all(isData, any('abandono', 'anulad')) },
+  { perfil: 'admin', a: 'bi', q: 'Compara os cursos', ok: all(isData, any('curso')) },
+  { perfil: 'admin', a: 'bi', q: 'Qual é a ocupação das vagas?', ok: all(isData, any('vagas')) },
 ];
 
 // Permissões: estes pedidos têm de ser recusados (403).

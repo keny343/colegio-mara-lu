@@ -68,3 +68,39 @@ Base de dados: nenhuma alteração.
 - A interpretação continua por regras (agora muito mais amplas); perguntas muito diferentes passam pela IA (`calcular_indicador`).
 - As consultas novas foram verificadas em MariaDB e pelo teste de compatibilidade TiDB (sem subconsultas no ON); falta confirmar em produção.
 - Os dados de teste têm problemas reais que o BI agora detecta (faltas com data futura, turma «Outra 11B» sem professores nem alunos, disciplinas «Demo» sem professor na 10.ª INF-A).
+
+## Fase final: resultado do ano, indicadores institucionais e monitorização automática
+
+### Resultado final do ano (`resultados_finais`)
+
+Transição e retenção por turma, classe ou curso, e por aluno quando a pergunta nomeia uma turma.
+Usa a mesma função da pauta final (`utils/pautaFinal.js`, extraída do `academicoController`), por isso
+o BI e o ecrã da pauta dão sempre o mesmo resultado: recurso, exame nacional, defesa e notas de recurso.
+Quem tem notas por lançar fica «incompleto» e não conta como reprovado. A taxa de transição é calculada
+só sobre quem já tem resultado.
+
+Exemplos: «Quantos alunos transitam de classe?», «Resultado do ano da turma 7.ª A», «Resultados finais por curso».
+
+### Indicadores institucionais
+
+- `movimento_matriculas`: matrículas activas, transferidas, anuladas e concluídas; taxas de abandono e
+  transferência por classe ou curso, e por ano lectivo quando há vários. O sistema não distingue abandono
+  de anulação administrativa (dito na resposta).
+- `comparacao_cursos`: por curso (e ensino geral): alunos, média oficial, alunos com negativas, faltas por aluno e transição.
+- `ocupacao_vagas`: vagas por série, matrículas activas, ocupação e inscrições recebidas/aprovadas por mês.
+
+### Monitorização automática (`ai.alerts.auto.js`)
+
+O servidor verifica de hora a hora se já passou o intervalo (`BI_ALERTAS_AUTO_DIAS`, 7 dias por omissão; 0 desliga).
+Quando passa, calcula o painel da direcção e avisa os administradores no sino com os indicadores a vermelho
+(assinalando os que passaram a vermelho desde a verificação anterior) e com o número de alertas para professores
+à espera de confirmação. Não envia nada a professores sem confirmação humana. A data da última verificação fica na
+tabela `bi_alertas_auto` (criada automaticamente), por isso o adormecimento do Render não repete nem salta verificações.
+No painel aparece o estado e o botão «Verificar agora».
+
+### Testes desta fase
+
+- Backend: 487 testes, todos a passar.
+- Frontend: 117 testes, todos a passar.
+- Avaliação local: 30/30 perguntas certas (4 novas), permissões 4/4, exactidão do BI 5/5.
+- A pauta da 7.ª A pelo ecrã e pelo BI dá o mesmo resultado (5 transitam, 2 em recurso, 3 não transitam).

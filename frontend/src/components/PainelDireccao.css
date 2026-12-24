@@ -82,3 +82,5 @@
 .metas-lista legend small{font-weight:400;color:#7a6a5d}
 .metas-lista label{display:flex;flex-direction:column;font-size:.7rem;color:#7a6a5d;gap:.2rem}
 .metas-lista input{width:7rem;border:1px solid #d9c9ba;border-radius:6px;padding:.3rem .45rem}
+.painel-monitorizacao{margin-bottom:.6rem}
+.painel-monitorizacao>p{margin:0;font-size:.78rem;color:#40352e}

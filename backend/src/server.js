@@ -795,6 +795,8 @@ Promise.all([
       PORT,
       () => {
         logStart(PORT);
+        // Monitorização semanal do painel (avisa a direcção no sino).
+        require('./modules/ai/ai.alerts.auto').iniciar();
       }
     );
   })
@@ -814,6 +816,8 @@ Promise.all([
       PORT,
       () => {
         logStart(PORT);
+        // Monitorização semanal do painel (avisa a direcção no sino).
+        require('./modules/ai/ai.alerts.auto').iniciar();
       }
     );
   });

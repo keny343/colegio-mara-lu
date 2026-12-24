@@ -6,6 +6,7 @@ const analyticsDb = require('../../config/analyticsDatabase');
 const institutional = require('./ai.metrics.institutional');
 const extra = require('./ai.metrics.extra');
 const composite = require('./ai.metrics.composite');
+const annual = require('./ai.metrics.annual');
 
 const QUERY_TIMEOUT_MS = 10000;
 
@@ -1521,6 +1522,7 @@ const BASE_METRICS = {
   // Desempenho institucional e painel da direcção (ai.metrics.institutional).
   ...institutional.build({ analyticsDb, timeout: QUERY_TIMEOUT_MS, loadStudentAcademicMatrix }),
   ...extra.build({ analyticsDb, timeout: QUERY_TIMEOUT_MS, loadStudentAcademicMatrix, loadTrimestreOutcomes }),
+  ...annual.build({ analyticsDb, timeout: QUERY_TIMEOUT_MS, loadStudentAcademicMatrix }),
 };
 
 // Fase 4: composições sobre as métricas acima (análise combinada).
@@ -1562,6 +1564,9 @@ function matchMetric(question) {
   if (combinada) return METRICS[combinada];
 
   if (!/\bpainel\b/.test(normalized)) {
+    // Resultado do ano, abandono, cursos e vagas.
+    const anual = annual.matchAnual(normalized);
+    if (anual) return METRICS[anual];
     // Melhores alunos de uma classe NUM trimestre: indicador próprio, abaixo.
     const melhorNoTrimestre = /\b(melhor|melhores|top|ranking)\b/.test(normalized) && /\btrimestre\b/.test(normalized) && /\bclasse\b/.test(normalized);
     const novo = melhorNoTrimestre ? null : extra.matchExtra(normalized);
