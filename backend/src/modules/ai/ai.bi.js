@@ -54,8 +54,10 @@ function formatMetricContext(payload) {
 
   if (payload.cards?.length) {
     lines.push('Cartões:');
+    const ESTADOS = { verde: 'dentro da meta', amarelo: 'perto da meta (fora do objectivo, mas dentro da margem)', vermelho: 'fora da meta' };
     for (const card of payload.cards) {
-      lines.push(`- ${card.label}: ${card.value}`);
+      const estado = card.estado ? ` [${ESTADOS[card.estado] || card.estado}${card.meta ? `; ${card.meta}` : ''}]` : '';
+      lines.push(`- ${card.label}: ${card.value}${estado}`);
     }
   }
 
@@ -379,6 +381,9 @@ async function interpretWithOpenAI(message, history, payload, userId = null, con
     payload.individualData
       ? 'Esta resposta contém uma listagem académica solicitada pelo administrador. Podes apresentar apenas os campos académicos presentes nos resultados, como nome do aluno, classe, turma, curso, posição, média e situação; nunca exponhas contactos nem outros dados pessoais.'
       : 'Não reveles dados pessoais individuais.',
+    '',
+    'RESPOSTA DIRECTA JÁ CALCULADA PELO SISTEMA (começa por ela, com os mesmos nomes e números; não digas que os nomes não estão disponíveis):',
+    narrative.narrar(payload).reply.split('\n')[0],
     '',
     'RESULTADOS ANALÍTICOS VERIFICADOS:',
     formatMetricContext(payload),
