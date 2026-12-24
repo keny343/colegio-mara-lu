@@ -10,3 +10,4 @@ export const Input = forwardRef(function Input({ className = '', invalid, ...res
     />
   );
 });
+Input.displayName = 'Input';

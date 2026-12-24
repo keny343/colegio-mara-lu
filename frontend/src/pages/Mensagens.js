@@ -673,9 +673,10 @@ export default function Mensagens() {
         ) : (
           <div className="msg-lista">
             {notifs.map(n => (
-              <div
+              <article
                 key={n.id}
                 className={n.lida ? 'msg-item msg-item--lida' : 'msg-item'}
+                aria-label={n.lida ? undefined : 'Mensagem não lida'}
                 onClick={() => !n.lida && marcarLida(n.id)}
               >
                 <div className={n.lida ? 'msg-item-avatar msg-item-avatar--lida' : 'msg-item-avatar'}>
@@ -708,7 +709,15 @@ export default function Mensagens() {
                       </span>
                     )}
                     {n.tipo && tipoBadge(n.tipo)}
-                    {!n.lida && <span className="msg-item-lida-hint">Clica para marcar como lida</span>}
+                    {!n.lida && (
+                      <button
+                        type="button"
+                        className="msg-item-lida-hint"
+                        onClick={(e) => { e.stopPropagation(); marcarLida(n.id); }}
+                      >
+                        Marcar como lida
+                      </button>
+                    )}
                     {n.remetente_id && Number(n.remetente_id) !== Number(user.id) && (
                       <Button
                         variant="outline"
@@ -725,7 +734,7 @@ export default function Mensagens() {
                     )}
                   </div>
                 </div>
-              </div>
+              </article>
             ))}
             <div ref={bottomRef} />
           </div>

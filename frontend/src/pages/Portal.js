@@ -207,18 +207,20 @@ export default function Portal() {
 
         {/* Horários */}
         <div className="card portal-col">
-          <div
+          <button
+            type="button"
             onClick={() => toggle('horarios')}
+            aria-expanded={!!openSection.horarios}
             className="portal-section-head portal-section-head--click"
           >
-            <div className="portal-icone">
+            <span className="portal-icone" aria-hidden="true">
               <Clock size={20} color="var(--color-ink)" />
-            </div>
-            <h3 className="portal-section-titulo">Horários</h3>
-            <span className="portal-chevron">
+            </span>
+            <span className="portal-section-titulo">Horários</span>
+            <span className="portal-chevron" aria-hidden="true">
               {openSection.horarios ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
             </span>
-          </div>
+          </button>
           {openSection.horarios && (
             horarios.length === 0 ? (
               <EmptyState icon={<Clock size={36} />} title="Horário não publicado" message="Horário ainda não publicado." />
@@ -253,18 +255,20 @@ export default function Portal() {
 
       {/* Notas e Médias */}
       <div className="card portal-notas">
-        <div
+        <button
+          type="button"
           onClick={() => toggle('notas')}
+          aria-expanded={!!openSection.notas}
           className="portal-section-head portal-section-head--click"
         >
-          <div className="portal-icone">
+          <span className="portal-icone" aria-hidden="true">
             <BarChart2 size={20} color="var(--color-ink)" />
-          </div>
-          <h3 className="portal-section-titulo">Notas e Médias</h3>
-          <span className="portal-chevron">
+          </span>
+          <span className="portal-section-titulo">Notas e Médias</span>
+          <span className="portal-chevron" aria-hidden="true">
             {openSection.notas ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
           </span>
-        </div>
+        </button>
         {openSection.notas && (
           notas.length === 0 ? (
             <EmptyState icon={<BarChart2 size={36} />} title="Sem notas ainda" message="Ainda não foram lançadas notas." />

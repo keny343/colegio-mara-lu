@@ -201,6 +201,7 @@ export default function PainelDireccao() {
                       key={row.turma}
                       className={turmaAberta?.id === row.turma_id ? 'aberta' : ''}
                       tabIndex={0}
+                      aria-expanded={turmaAberta?.id === row.turma_id}
                       onClick={() => setTurmaAberta(turmaAberta?.id === row.turma_id ? null : { id: row.turma_id, nome: row.turma })}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {

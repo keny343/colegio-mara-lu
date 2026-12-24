@@ -29,3 +29,18 @@ test('Badge aceita tons semânticos e antigos', () => {
   expect(screen.getByText('ok')).toHaveClass('badge-aprovada');
   expect(screen.getByText('não')).toHaveClass('badge-rejeitada');
 });
+
+test('FormField liga o rótulo ao campo sem htmlFor e liga a mensagem de erro', () => {
+  const { Input, FormField } = require('./index');
+  render(<FormField label="Telefone" error="Número inválido"><Input /></FormField>);
+  const campo = screen.getByLabelText('Telefone');
+  expect(campo.tagName).toBe('INPUT');
+  expect(campo).toHaveAttribute('aria-invalid', 'true');
+  expect(campo.getAttribute('aria-describedby')).toBe(screen.getByText('Número inválido').id);
+});
+
+test('FormField respeita htmlFor e id já existentes', () => {
+  const { Select, FormField } = require('./index');
+  render(<FormField label="Turma" htmlFor="t1"><Select id="t1"><option>A</option></Select></FormField>);
+  expect(screen.getByLabelText('Turma')).toHaveAttribute('id', 't1');
+});

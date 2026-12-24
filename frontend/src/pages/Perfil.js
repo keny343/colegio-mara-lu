@@ -217,6 +217,8 @@ export default function Perfil() {
             ref={fotoInputRef}
             type="file"
             accept="image/jpeg,image/png,image/webp,image/gif"
+            aria-label="Escolher fotografia de perfil"
+            tabIndex={-1}
             style={{ display: 'none' }}
             onChange={onFotoPerfil}
           />

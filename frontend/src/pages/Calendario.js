@@ -205,10 +205,19 @@ export default function Calendario() {
               ].filter(Boolean).join(' ');
               
               return (
-                <div 
+                <div
                   key={i}
                   className={classeCelula}
                   onClick={() => dia && setDiaSelecionado(dia)}
+                  {...(dia ? {
+                    role: 'button',
+                    tabIndex: 0,
+                    'aria-pressed': isSelecionado,
+                    'aria-label': `Dia ${dia}${isHoje ? ' (hoje)' : ''}${items.length ? ` — ${items.length} ${items.length === 1 ? 'item' : 'itens'}` : ''}`,
+                    onKeyDown: (e) => {
+                      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDiaSelecionado(dia); }
+                    },
+                  } : { 'aria-hidden': true })}
                 >
                   {dia && (
                     <>

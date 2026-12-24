@@ -10,3 +10,4 @@ export const Textarea = forwardRef(function Textarea({ className = '', invalid, 
     />
   );
 });
+Textarea.displayName = 'Textarea';

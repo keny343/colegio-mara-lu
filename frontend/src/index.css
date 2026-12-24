@@ -180,6 +180,17 @@ html, body { overflow-x: clip; }
 /* Foco visível em todo o site (acessibilidade por teclado) */
 :focus-visible { outline:2px solid var(--color-brand); outline-offset: 2px; }
 
+/* Atalho de teclado para saltar a navegação */
+.skip-link {
+  position: fixed; top: 8px; left: 8px; z-index: var(--z-toast);
+  padding: 10px 16px; border-radius: var(--radius-control);
+  background: var(--color-ink); color: var(--color-on-dark);
+  font-weight: 600; text-decoration: none;
+  transform: translateY(-150%); transition: transform var(--duration-fast) var(--ease-out);
+}
+.skip-link:focus { transform: translateY(0); }
+.app-conteudo:focus, main:focus { outline: none; }
+
 /* Texto informativo nunca abaixo de 12 px */
 small { font-size: max(var(--text-xs), 0.85em); }
 

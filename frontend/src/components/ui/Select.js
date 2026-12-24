@@ -12,3 +12,4 @@ export const Select = forwardRef(function Select({ className = '', invalid, chil
     </select>
   );
 });
+Select.displayName = 'Select';

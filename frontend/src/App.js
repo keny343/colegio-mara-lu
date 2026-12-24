@@ -6,6 +6,7 @@ import { ConfirmProvider } from './contexts/ConfirmContext';
 import './index.css';
 
 import Navbar from './components/Navbar';
+import SkipLink from './components/SkipLink';
 import IdleLogout from './components/IdleLogout';
 import ServerWarmingBanner from './components/ServerWarmingBanner';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -111,9 +112,11 @@ function HomeRoute() {
 function AppRoutes() {
   return (
     <>
+      <SkipLink />
       <IdleLogout />
       <ServerWarmingBanner />
       <NavbarConditional />
+      <div id="conteudo" tabIndex={-1} className="app-conteudo">
       <Suspense fallback={<PageLoader />}>
         <Routes>
         <Route path="/" element={<HomeRoute />} />
@@ -160,6 +163,7 @@ function AppRoutes() {
         <Route path="*" element={<Navigate to="/" />} />
         </Routes>
       </Suspense>
+      </div>
     </>
   );
 }
