@@ -1,8 +1,4 @@
 .ai-page{display:flex;flex-direction:column;gap:1.25rem;min-height:calc(100vh - 3rem);color: var(--color-ink,var(--color-text))}
-.ai-page-header{display:flex;align-items:flex-end;justify-content:space-between;gap:1rem}
-.ai-eyebrow{display:flex;align-items:center;gap:.45rem;color: var(--color-brand-strong,var(--color-warning-fg));font-size: var(--text-xs);font-weight:700;letter-spacing:.12em;margin-bottom:.45rem}
-.ai-page-header h1{font-size:clamp(1.55rem,2.5vw,2rem);line-height:1.2;margin:0 0 .4rem;color: var(--color-ink,var(--color-text))}
-.ai-page-header p{margin:0;color: var(--color-ink-muted,var(--color-text-subtle));font-size: var(--text-sm)}
 .ai-status{display:inline-flex;align-items:center;gap:.5rem;padding:.5rem .75rem;border:1px solid var(--color-border,var(--color-border-subtle));border-radius: var(--radius-pill);background: var(--color-surface);font-size: var(--text-xs);color: var(--color-ink-muted,var(--color-text-subtle));white-space:nowrap}
 .ai-status span{width:7px;height:7px;border-radius:50%;background: var(--color-success-fg);box-shadow: var(--focus-ring-success)}
 .ai-workspace{display:grid;grid-template-columns:275px minmax(0,1fr);gap:1rem;min-height:650px;flex:1}
@@ -67,7 +63,7 @@
 .ai-error{display:flex;align-items:center;gap:.45rem;margin:0 1.1rem .65rem;padding:.6rem .75rem;background: var(--color-danger-bg);border:1px solid var(--color-border);border-radius: var(--radius-card);color: var(--color-danger-fg);font-size: var(--text-xs)}
 .ai-spin{animation:ai-spin 1s linear infinite}@keyframes ai-spin{to{transform:rotate(360deg)}}
 @media(max-width:900px){.ai-workspace{grid-template-columns:minmax(0,1fr)}.ai-assistant-panel{height:auto}.ai-assistant-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.ai-assistant-option{flex-direction:column;position:relative}.ai-option-indicator{position:absolute;right:.7rem;top:.8rem}.ai-panel-note{margin-top:.7rem}.ai-chat-panel{min-height:600px}}
-@media(max-width:600px){.ai-page-header{align-items:flex-start;flex-direction:column}.ai-assistant-list{grid-template-columns:1fr}.ai-assistant-option{flex-direction:row}.ai-option-indicator{position:static;margin-left:auto}.ai-chat-header{padding:.85rem;flex-wrap:wrap}.ai-chat-heading p{font-size: var(--text-xs)}.ai-clear-button{margin-left:auto}.ai-messages{padding:.9rem;max-height:none}.ai-composer{margin:0 .75rem}.ai-composer-footer{align-items:flex-end}.ai-composer-footer>span{max-width:60%;line-height:1.4}}
+@media(max-width:600px){.ai-assistant-list{grid-template-columns:1fr}.ai-assistant-option{flex-direction:row}.ai-option-indicator{position:static;margin-left:auto}.ai-chat-header{padding:.85rem;flex-wrap:wrap}.ai-chat-heading p{font-size: var(--text-xs)}.ai-clear-button{margin-left:auto}.ai-messages{padding:.9rem;max-height:none}.ai-composer{margin:0 .75rem}.ai-composer-footer{align-items:flex-end}.ai-composer-footer>span{max-width:60%;line-height:1.4}}
 
 .ai-header-status{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;justify-content:flex-end}
 .ai-budget-status{font-size: var(--text-xs);color: var(--color-text-subtle);background: var(--color-surface);border:1px solid var(--color-border,var(--color-border-subtle));border-radius: var(--radius-pill);padding:.5rem .75rem;white-space:nowrap}
@@ -113,7 +109,6 @@
 .ai-insight-item>div strong{display:block;font-size: var(--text-xs);color: var(--color-text);margin-bottom:.18rem}
 .ai-insight-item p{margin:0;font-size: var(--text-xs);line-height:1.5;color: var(--color-text-subtle);overflow-wrap:anywhere}
 @media(max-width:600px){.ai-insight-item{grid-template-columns:1fr;gap:.25rem}}
-
 
 /* Planos de intervenção da Assistente BI */
 .ai-intervention-panel{display:flex;flex-direction:column;gap:1rem;padding:1.1rem 1.2rem;background: var(--color-surface);border:1px solid var(--color-border,var(--color-border-subtle));border-radius: var(--radius-modal);box-shadow: var(--sombra-sm)}
@@ -179,7 +174,6 @@
 .ai-panel-toggle{display:none}
 @media(max-width:600px){
   .ai-page{gap:.8rem;min-height:0}
-  .ai-page-header h1{font-size: var(--text-xl)}
   .ai-header-status{flex-wrap:wrap;gap:.4rem}
   .ai-workspace{gap:.7rem;min-height:0}
   .ai-assistant-panel{padding:.7rem;min-width:0;max-width:100%;box-sizing:border-box}

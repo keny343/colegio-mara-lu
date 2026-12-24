@@ -12,3 +12,6 @@ export { EmptyState } from './EmptyState';
 export { ErrorState } from './ErrorState';
 export { DataTable } from './DataTable';
 export { Pagination } from './Pagination';
+export { PageHeader } from './PageHeader';
+export { StatCard } from './StatCard';
+export { Tabs } from './Tabs';

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { BookOpen, Users, ClipboardList, AlertTriangle, CheckCircle, XCircle, TrendingUp } from 'lucide-react';
 import api from '../services/api';
 import { useFetch } from '../hooks/useFetch';
-import { Badge, DataTable, LoadingState, ErrorState } from '../components/ui';
+import { Badge, DataTable, LoadingState, ErrorState, PageHeader, StatCard } from '../components/ui';
 import './ProfessorDashboard.css';
 
 export default function ProfessorDashboard() {
@@ -70,18 +70,11 @@ export default function ProfessorDashboard() {
 
   return (
     <div className="page-container">
-      <div className="page-header">
-        <h2>Painel do professor</h2>
-        <p className="page-header-sub">Visão das suas turmas, alunos, notas e faltas.</p>
-      </div>
+      <PageHeader title="Painel do professor" subtitle="Visão das suas turmas, alunos, notas e faltas." />
 
       <div className="stats-grid">
         {stats.map((s, i) => (
-          <div key={i} className={`stat-card stat-card--${s.tone}`}>
-            <div className="stat-icon">{s.icon}</div>
-            <div className="stat-number">{s.value}</div>
-            <div className="stat-label">{s.label}</div>
-          </div>
+          <StatCard key={i} tone={s.tone} icon={s.icon} value={s.value} label={s.label} />
         ))}
       </div>
 

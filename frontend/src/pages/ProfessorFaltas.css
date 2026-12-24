@@ -1,15 +1,4 @@
-.page-header-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-family: var(--font-ui);
-  font-size: var(--text-xl);
-  letter-spacing: -0.015em;
-}
 
-.page-header-icon {
-  color: var(--color-brand-strong);
-}
 
 .turma-grid {
   display: grid;

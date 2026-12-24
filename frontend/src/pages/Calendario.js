@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { ChevronLeft, ChevronRight, Calendar, Clock } from 'lucide-react';
 import api from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
-import { LoadingState } from '../components/ui';
+import { LoadingState, PageHeader } from '../components/ui';
 import './Calendario.css';
 
 const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
@@ -162,10 +162,7 @@ export default function Calendario() {
 
   return (
     <div className="page-container">
-      <div className="page-header">
-        <h2>Calendário Escolar</h2>
-        <p>Eventos, testes e horários do ano lectivo</p>
-      </div>
+      <PageHeader title="Calendário Escolar" subtitle="Eventos, testes e horários do ano lectivo" />
 
       {erroHorarios && (
         <div className="alert alert-error cal-erro" role="alert">

@@ -1,33 +1,5 @@
 /* Admin Académico — Design System V2 */
 
-.acad-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.acad-header p {
-  color: var(--color-text-subtle);
-  font-size: var(--text-sm);
-}
-
-.acad-header h2 {
-  font-family: var(--font-ui);
-  font-size: var(--text-xl);
-  letter-spacing: -0.015em;
-}
-
-.acad-tabs {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.tab-pill {
-  border-radius: var(--radius-control) !important;
-}
 
 .card-table {
   padding: 0;
@@ -181,23 +153,6 @@
 }
 
 @media (max-width: 768px) {
-  .acad-header {
-    flex-direction: column;
-  }
-
-  .acad-tabs {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-bottom: 4px;
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-    min-width: 0;
-    max-width: 100%;
-  }
-
-  .acad-tabs::-webkit-scrollbar {
-    display: none;
-  }
 
   .card-table-head {
     padding: var(--space-3);
@@ -208,7 +163,6 @@
     margin: var(--space-3);
   }
 }
-
 
 /* Classes explícitas da disciplina e selecção de turmas por classe */
 .disc-classes-grid {

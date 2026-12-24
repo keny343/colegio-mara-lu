@@ -5,7 +5,7 @@ import { FileText, Upload, Download, Eye } from 'lucide-react';
 import Toast, { useToast } from '../components/Toast';
 import { fileUrl } from '../services/fileUrl';
 import { useFetch } from '../hooks/useFetch';
-import { Card, FormField, Input, Button, DataTable, LoadingState, ErrorState } from '../components/ui';
+import { Card, FormField, Input, Button, DataTable, LoadingState, ErrorState, PageHeader, Badge } from '../components/ui';
 import './PlanoCurricular.css';
 
 export default function PlanoCurricular() {
@@ -60,7 +60,7 @@ export default function PlanoCurricular() {
     {
       key: 'ambito', label: 'Âmbito',
       render: (p) => (
-        <span className="ambito-pill">{p.curso_coordenado || p.nivel_coordenado || 'Geral'}</span>
+        <Badge tone="brand">{p.curso_coordenado || p.nivel_coordenado || 'Geral'}</Badge>
       ),
     },
     { key: 'coordenador_nome', label: 'Coordenador' },
@@ -82,16 +82,15 @@ export default function PlanoCurricular() {
     <div className="page-container">
       {toast && <Toast message={toast.message} type={toast.type} onClose={clearToast} key={toast.key} />}
 
-      <div className="page-header">
-        <h2><FileText size={22} /> Plano curricular</h2>
-        <p>
-          {podePublicar
-            ? 'Publique o plano para o ciclo ou curso que coordena. Professores e alunos recebem notificação automática.'
-            : isProfessor
-              ? 'Consulte aqui os planos curriculares enviados pelos coordenadores para as suas turmas.'
-              : 'Consulte o plano curricular da sua área.'}
-        </p>
-      </div>
+      <PageHeader
+        icon={<FileText size={22} />}
+        title="Plano curricular"
+        subtitle={podePublicar
+          ? 'Publique o plano para o ciclo ou curso que coordena. Professores e alunos recebem notificação automática.'
+          : isProfessor
+            ? 'Consulte aqui os planos curriculares enviados pelos coordenadores para as suas turmas.'
+            : 'Consulte o plano curricular da sua área.'}
+      />
 
       {erro && (
         <div className="alert alert-error plano-erro">

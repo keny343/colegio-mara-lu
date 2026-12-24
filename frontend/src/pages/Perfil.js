@@ -7,7 +7,7 @@ import { normalizeSeriesName } from '../utils/serieName';
 import { temEscopoCoordenacao } from '../utils/roles';
 import { urlFoto } from '../utils/userPhoto';
 import { turnoLabel } from '../utils/turnos';
-import { Button, FormField, Input, Select, LoadingState } from '../components/ui';
+import { Button, FormField, Input, Select, LoadingState, PageHeader } from '../components/ui';
 import './Perfil.css';
 
 const ROLE_LABELS = {
@@ -206,10 +206,7 @@ export default function Perfil() {
 
   return (
     <div className="page-container">
-      <div className="page-header">
-        <h2>O meu perfil</h2>
-        <p>{subtitulo()}</p>
-      </div>
+      <PageHeader title="O meu perfil" subtitle={subtitulo()} />
 
       {erro && <div className="alert alert-error perfil-erro">{erro}</div>}
 

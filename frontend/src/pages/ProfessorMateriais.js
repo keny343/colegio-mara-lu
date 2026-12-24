@@ -3,7 +3,7 @@ import api from '../services/api';
 import { FileUp, Upload, FileText, Download } from 'lucide-react';
 import Toast, { useToast } from '../components/Toast.js';
 import { fileUrl } from '../services/fileUrl';
-import { Button, Card, DataTable, EmptyState, FormField, Input, Select } from '../components/ui';
+import { Button, Card, DataTable, EmptyState, FormField, Input, Select, PageHeader } from '../components/ui';
 import './ProfessorMateriais.css';
 
 export default function ProfessorMateriais() {
@@ -78,10 +78,7 @@ export default function ProfessorMateriais() {
     <div className="page-container">
       {toast && <Toast message={toast.message} type={toast.type} onClose={clearToast} key={toast.key} />}
 
-      <div className="page-header">
-        <h2 className="page-header-title"><FileUp size={22} />Materiais didácticos</h2>
-        <p className="page-header-sub">Partilhe PDF, vídeo ou imagens com as suas turmas. Os alunos recebem notificação automática.</p>
-      </div>
+      <PageHeader icon={<FileUp size={22} />} title="Materiais didácticos" subtitle="Partilhe PDF, vídeo ou imagens com as suas turmas. Os alunos recebem notificação automática." />
 
       {erro && (
         <div className="alert alert-error mat-erro">

@@ -6,16 +6,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { Plus, Save, Pencil, Trash2, User, Users } from 'lucide-react';
 import Toast, { useToast } from '../components/Toast';
 import { useConfirm } from '../contexts/ConfirmContext';
-import { Button, EmptyState, FormField, Input, Modal, Select, Textarea, LoadingState } from '../components/ui';
+import { Button, EmptyState, FormField, Input, Modal, Select, Textarea, LoadingState, PageHeader, Tabs } from '../components/ui';
 import './AdminAcademico.css';
-
-function TabButton({ active, onClick, children }) {
-  return (
-    <Button variant={active ? 'primary' : 'outline'} size="sm" className="tab-pill" onClick={onClick} type="button">
-      {children}
-    </Button>
-  );
-}
 
 export default function AdminAcademico() {
   const { user } = useAuth();
@@ -389,20 +381,20 @@ export default function AdminAcademico() {
   return (
     <div className="page-container">
       {toast && <Toast message={toast.message} type={toast.type} onClose={clearToast} key={toast.key} />}
-      <div className="page-header acad-header">
-        <div>
-          <h2>Académico</h2>
-          <p>Cursos, disciplinas, turmas e atribuição de professores</p>
-        </div>
-        <div className="acad-tabs">
-          {isAdmin && <TabButton active={tab === 'cursos'} onClick={() => setTab('cursos')}>Cursos</TabButton>}
-          <TabButton active={tab === 'disciplinas'} onClick={() => setTab('disciplinas')}>Disciplinas</TabButton>
-          <TabButton active={tab === 'turmas'} onClick={() => setTab('turmas')}>Turmas</TabButton>
-          <TabButton active={tab === 'horarios'} onClick={() => setTab('horarios')}>Horários</TabButton>
-          <TabButton active={tab === 'atribuir'} onClick={() => setTab('atribuir')}>Atribuir Professor</TabButton>
-          {isAdmin && <TabButton active={tab === 'classes'} onClick={() => setTab('classes')}>Classes</TabButton>}
-        </div>
-      </div>
+      <PageHeader title="Académico" subtitle="Cursos, disciplinas, turmas e atribuição de professores" />
+      <Tabs
+        label="Secções do académico"
+        value={tab}
+        onChange={setTab}
+        items={[
+          ...(isAdmin ? [{ value: 'cursos', label: 'Cursos' }] : []),
+          { value: 'disciplinas', label: 'Disciplinas' },
+          { value: 'turmas', label: 'Turmas' },
+          { value: 'horarios', label: 'Horários' },
+          { value: 'atribuir', label: 'Atribuir Professor' },
+          ...(isAdmin ? [{ value: 'classes', label: 'Classes' }] : []),
+        ]}
+      />
 
       {erro && <div className="alert alert-error">{erro}</div>}
 

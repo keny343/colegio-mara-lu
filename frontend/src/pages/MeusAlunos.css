@@ -1,15 +1,4 @@
-.page-header-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-  flex-wrap: wrap;
-}
 
-.page-header-row p {
-  color: var(--color-text-subtle);
-  font-size: var(--text-sm);
-}
 
 .aluno-grid {
   display: grid;

@@ -1,17 +1,4 @@
-.page-header-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--color-ink);
-  font-family: var(--font-ui);
-  font-size: var(--text-xl);
-  letter-spacing: -0.015em;
-}
 
-.page-header-sub {
-  color: var(--color-text-subtle);
-  font-size: var(--text-sm);
-}
 
 .mat-erro {
   display: flex;

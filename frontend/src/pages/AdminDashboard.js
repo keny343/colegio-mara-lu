@@ -7,7 +7,7 @@ import api from '../services/api';
 import { useNotification } from '../contexts/NotificationContext';
 import { useFetch } from '../hooks/useFetch';
 import { normalizeSeriesName } from '../utils/serieName';
-import { Button, Card, DataTable, LoadingState, ErrorState } from '../components/ui';
+import { Button, Card, DataTable, LoadingState, ErrorState, PageHeader, StatCard } from '../components/ui';
 import PainelDireccao from '../components/PainelDireccao';
 import './AdminDashboard.css';
 
@@ -155,36 +155,24 @@ export default function AdminDashboard() {
 
   return (
     <div className="page-container dash-page">
-      <div className="page-header dash-header">
-        <div>
-          <p className="dash-greeting">{saudacao()}{primeiroNome ? `, ${primeiroNome}` : ''}</p>
-          <h2>{isCoordenador ? 'Dashboard do Coordenador' : 'Dashboard Administrativo'}</h2>
-          <p className="page-header-sub">
-            {isCoordenador
-              ? 'Visão geral para coordenação académica e gestão de inscrições'
-              : 'Visão geral do sistema de matrículas'}
-          </p>
-        </div>
-        <div className="dash-date">{hoje}</div>
-      </div>
+      <PageHeader
+        eyebrow={`${saudacao()}${primeiroNome ? `, ${primeiroNome}` : ''}`}
+        title={isCoordenador ? 'Dashboard do Coordenador' : 'Dashboard Administrativo'}
+        subtitle={isCoordenador
+          ? 'Visão geral para coordenação académica e gestão de inscrições'
+          : 'Visão geral do sistema de matrículas'}
+        actions={<div className="dash-date">{hoje}</div>}
+      />
 
       <div className="dash-kpis">
         <div className="stats-grid stats-grid--primary" role="group" aria-label="Indicadores prioritários">
           {kpisPrimarios.map((s) => (
-            <div key={s.label} className={`stat-card stat-card--emphasis stat-card--${s.tone}`}>
-              <div className="stat-icon" aria-hidden="true">{s.icon}</div>
-              <div className="stat-number">{s.value}</div>
-              <div className="stat-label">{s.label}</div>
-            </div>
+            <StatCard key={s.label} variant="emphasis" tone={s.tone} icon={s.icon} value={s.value} label={s.label} />
           ))}
         </div>
         <div className="stats-grid stats-grid--secondary" role="group" aria-label="Indicadores de contexto">
           {kpisSecundarios.map((s) => (
-            <div key={s.label} className={`stat-card stat-card--quiet stat-card--${s.tone}`}>
-              <div className="stat-icon" aria-hidden="true">{s.icon}</div>
-              <div className="stat-number">{s.value}</div>
-              <div className="stat-label">{s.label}</div>
-            </div>
+            <StatCard key={s.label} variant="quiet" tone={s.tone} icon={s.icon} value={s.value} label={s.label} />
           ))}
         </div>
       </div>

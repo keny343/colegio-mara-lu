@@ -6,10 +6,7 @@ import { normalizeSeriesName } from '../utils/serieName';
 import { turnoLabel } from '../utils/turnos';
 import { fileUrl } from '../services/fileUrl';
 import Toast, { useToast } from '../components/Toast';
-import {
-  Badge, Button, ErrorState, FormField, Select, Textarea, Modal, Input,
-  DataTable, Pagination, LoadingState,
-} from '../components/ui';
+import { Badge, Button, ErrorState, FormField, Select, Textarea, Modal, Input, DataTable, Pagination, LoadingState, PageHeader } from '../components/ui';
 import './AdminInscricoes.css';
 
 const STATUS_TONE = {
@@ -197,10 +194,7 @@ export default function AdminInscricoes() {
   return (
     <div className="page-container">
       {toast && <Toast message={toast.message} type={toast.type} onClose={clearToast} key={toast.key} />}
-      <div className="page-header">
-        <h2>Gestão de Inscrições</h2>
-        <p>{total} inscrição(ões) encontrada(s)</p>
-      </div>
+      <PageHeader title="Gestão de Inscrições" subtitle={`${total} inscrição(ões) encontrada(s)`} />
 
       <div className="card filters-card">
         <div className="filters-row">

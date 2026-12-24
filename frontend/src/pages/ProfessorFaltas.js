@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { AlertTriangle, Upload } from 'lucide-react';
 import api from '../services/api';
 import { useNotification } from '../contexts/NotificationContext';
-import { Button, EmptyState, ErrorState, FormField, Input, Select, LoadingState } from '../components/ui';
+import { Button, EmptyState, ErrorState, FormField, Input, Select, LoadingState, PageHeader } from '../components/ui';
 import './ProfessorFaltas.css';
 
 export default function ProfessorFaltas() {
@@ -87,12 +87,7 @@ export default function ProfessorFaltas() {
 
   return (
     <div className="page-container">
-      <div className="page-header">
-        <h2 className="page-header-title">
-          <AlertTriangle size={24} className="page-header-icon" />
-          Registar Faltas
-        </h2>
-      </div>
+      <PageHeader icon={<AlertTriangle size={24} />} title="Registar Faltas" />
 
       <div className="card">
         {turmasUnicas.length === 0 ? (

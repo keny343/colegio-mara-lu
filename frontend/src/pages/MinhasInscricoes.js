@@ -6,7 +6,7 @@ import { normalizeSeriesName } from '../utils/serieName';
 import { useConfirm } from '../contexts/ConfirmContext';
 import { useNotification } from '../contexts/NotificationContext';
 import { useFetch } from '../hooks/useFetch';
-import { Badge, Button, FormField, Select, Input, Modal, LoadingState, EmptyState, ErrorState } from '../components/ui';
+import { Badge, Button, FormField, Select, Input, Modal, LoadingState, EmptyState, ErrorState, PageHeader } from '../components/ui';
 import './MinhasInscricoes.css';
 
 const STATUS_META = {
@@ -110,13 +110,11 @@ export default function MinhasInscricoes() {
 
   return (
     <div className="page-container">
-      <div className="page-header page-header-row">
-        <div>
-          <h2>Minhas Inscrições</h2>
-          <p>Acompanhe o status das suas inscrições</p>
-        </div>
-        <Link to="/portal/inscricoes/nova" className="btn btn-primary"><Plus size={18} /> Nova Inscrição</Link>
-      </div>
+      <PageHeader
+        title="Minhas Inscrições"
+        subtitle="Acompanhe o status das suas inscrições"
+        actions={<Link to="/portal/inscricoes/nova" className="btn btn-primary"><Plus size={18} /> Nova Inscrição</Link>}
+      />
 
       {inscricoes.length === 0 ? (
         <EmptyState
@@ -269,10 +267,7 @@ function NovaInscricao({ onSuccess }) {
 
   return (
     <div className="page-container">
-      <div className="page-header">
-        <h2>Nova Inscrição</h2>
-        <p>Preencha os dados para realizar a inscrição</p>
-      </div>
+      <PageHeader title="Nova Inscrição" subtitle="Preencha os dados para realizar a inscrição" />
 
       <div className="card nova-card">
         {sucesso && <div className="alert alert-success"><CheckCircle size={16} /> Inscrição realizada com sucesso! Redirecionando...</div>}

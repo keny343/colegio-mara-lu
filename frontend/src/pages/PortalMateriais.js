@@ -3,7 +3,7 @@ import { Download, BookOpen, FileText } from 'lucide-react';
 import api from '../services/api';
 import { fileUrl } from '../services/fileUrl';
 import { useFetch } from '../hooks/useFetch';
-import { DataTable, LoadingState, ErrorState } from '../components/ui';
+import { DataTable, LoadingState, ErrorState, PageHeader } from '../components/ui';
 import './PortalMateriais.css';
 
 const tipoIcon = (tipo) => {
@@ -46,10 +46,7 @@ export default function PortalMateriais() {
 
   return (
     <div className="page-container">
-      <div className="page-header">
-        <h2><BookOpen size={22} /> Materiais didácticos</h2>
-        <p>Consulte os materiais partilhados pelos seus professores (PDF, vídeo ou imagem).</p>
-      </div>
+      <PageHeader icon={<BookOpen size={22} />} title="Materiais didácticos" subtitle="Consulte os materiais partilhados pelos seus professores (PDF, vídeo ou imagem)." />
 
       <div className="card mat-card">
         <div className="mat-head">

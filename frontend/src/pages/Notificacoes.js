@@ -2,7 +2,7 @@ import React from 'react';
 import { Bell, CheckCircle, AlertCircle, XCircle, Clock } from 'lucide-react';
 import api from '../services/api';
 import { useFetch } from '../hooks/useFetch';
-import { LoadingState, EmptyState, ErrorState } from '../components/ui';
+import { LoadingState, EmptyState, ErrorState, PageHeader } from '../components/ui';
 import './Notificacoes.css';
 
 const getIcono = (titulo) => {
@@ -23,10 +23,7 @@ export default function Notificacoes() {
 
   return (
     <div className="page-container">
-      <div className="page-header">
-        <h2>Notificações</h2>
-        <p>Atualizações sobre as suas inscrições</p>
-      </div>
+      <PageHeader title="Notificações" subtitle="Atualizações sobre as suas inscrições" />
 
       {loading ? (
         <LoadingState />

@@ -15,6 +15,7 @@ import VoiceControls from '../components/VoiceControls';
 import AssistantMemoryPanel from '../components/AssistantMemoryPanel';
 import './AdminAssistentesIA.css';
 import { CHART_COLORS, CHART_PRIMARY, CHART_POSITIVE } from '../theme/chartColors';
+import { PageHeader } from '../components/ui';
 
 
 const ASSISTANTS = [
@@ -745,12 +746,11 @@ export default function AdminAssistentesIA() {
 
   return (
     <section className="ai-page">
-      <header className="ai-page-header">
-        <div>
-          <div className="ai-eyebrow"><Sparkles size={15} /> INTELIGÊNCIA ARTIFICIAL</div>
-          <h1>Assistentes IA</h1>
-          <p>Três assistentes com finalidades distintas: utilização do sistema, informação institucional e análise BI.</p>
-        </div>
+      <PageHeader
+        eyebrow={<><Sparkles size={15} /> Inteligência artificial</>}
+        title="Assistentes IA"
+        subtitle="Três assistentes com finalidades distintas: utilização do sistema, informação institucional e análise BI."
+        actions={(
         <div className="ai-header-status">
           <div className="ai-status"><span /> Ambiente protegido</div>
           {budget && (
@@ -759,7 +759,8 @@ export default function AdminAssistentesIA() {
             </div>
           )}
         </div>
-      </header>
+        )}
+      />
 
       <div className="ai-workspace">
         <aside className={`ai-assistant-panel${painelAberto ? ' ai-panel-open' : ''}`} aria-label="Seleccionar assistente">

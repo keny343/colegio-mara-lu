@@ -5,7 +5,7 @@ import api from '../services/api';
 import { podeAcederNotas, podeEditarNotas, isProfessor } from '../utils/roles';
 import { TRIMESTRES, mediaTrimestre, mediaAnual } from '../utils/notasPeriodos';
 import Toast, { useToast } from '../components/Toast.js';
-import { Button, EmptyState, FormField, Modal, Select, LoadingState, Input } from '../components/ui';
+import { Button, EmptyState, FormField, Modal, Select, LoadingState, Input, PageHeader, Badge } from '../components/ui';
 import RelatorioNotasBotoes from '../components/RelatorioNotasBotoes';
 import './CoordenadorNotas.css';
 
@@ -13,18 +13,17 @@ const normalizarNomeAluno = (valor) => String(valor || '').normalize('NFD').repl
 
 function StatusPill({ status, fallback }) {
   const tones = {
-    aprovado: 'verde',
-    aprovado_apos_recurso: 'verde',
-    aprovado_2a_chamada: 'verde',
-    recurso: 'amarelo',
-    pendente_2a_chamada: 'amarelo',
-    reprovado: 'vermelho',
-    reprovado_apos_recurso: 'vermelho',
-    incompleto: 'cinza',
-    aguarda_nota_final: 'cinza',
+    aprovado: 'success',
+    aprovado_apos_recurso: 'success',
+    aprovado_2a_chamada: 'success',
+    recurso: 'warning',
+    pendente_2a_chamada: 'warning',
+    reprovado: 'danger',
+    reprovado_apos_recurso: 'danger',
+    incompleto: 'neutral',
+    aguarda_nota_final: 'neutral',
   };
-  const cls = tones[status] ? ` status-pill--${tones[status]}` : ' status-pill--cinza';
-  return <span className={`status-pill${cls}`}>{fallback || status}</span>;
+  return <Badge tone={tones[status] || 'neutral'}>{fallback || status}</Badge>;
 }
 
 function NotaModal({ info, onClose }) {
@@ -374,9 +373,11 @@ export default function CoordenadorNotas({ modoProfessor = false }) {
       <NotaModal info={notaModal} onClose={() => setNotaModal(null)} />
       {toast && <Toast message={toast.message} type={toast.type} onClose={clearToast} key={toast.key} />}
 
-      <div className="page-header">
-        <h2 className="page-header-title"><ClipboardList size={22} />{titulo}</h2>
-        <p className="page-header-sub">
+      <PageHeader
+        icon={<ClipboardList size={22} />}
+        title={titulo}
+        meta={podeEditarNotas(user) && user.role !== 'admin' ? `Âmbito: ${user.nivel_coordenado || user.curso_coordenado || '—'}` : null}
+        subtitle={<>
           {professor && !podeEditarNotas(user)
             ? 'Lance as notas das disciplinas que lecciona. Depois de guardadas, só o coordenador pode alterá-las.'
             : eAdmin
@@ -384,11 +385,8 @@ export default function CoordenadorNotas({ modoProfessor = false }) {
               : 'Como coordenador, consulta notas no seu ciclo ou curso e altera apenas notas já lançadas pelos professores.'}
           {' '}3 trimestres: prova parcial + prova trimestral em cada trimestre.
           {serieClasse != null && serieClasse <= 6 ? ' Escala 0–10.' : serieClasse != null ? ' Escala 0–20.' : ''}
-        </p>
-        {podeEditarNotas(user) && user.role !== 'admin' && (
-          <p className="page-header-ambito">Âmbito: {user.nivel_coordenado || user.curso_coordenado || '—'}</p>
-        )}
-      </div>
+        </>}
+      />
 
       {erro && (
         <div className="alert alert-error alert-dismiss">

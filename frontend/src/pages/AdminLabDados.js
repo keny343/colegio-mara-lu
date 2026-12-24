@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 import { useNotification } from '../contexts/NotificationContext';
-import { Button, Card, Select, Input, FormField, LoadingState } from '../components/ui';
+import { Button, Card, Select, Input, FormField, LoadingState, PageHeader } from '../components/ui';
 import './AdminLabDados.css';
 import { CHART_COLORS } from '../theme/chartColors';
 
@@ -271,17 +271,15 @@ export default function AdminLabDados() {
 
   return (
     <div className="lab-page">
-      <header className="page-header">
-        <div>
-          <p className="lab-eyebrow"><Database size={14} /> Engenharia de armazenamento</p>
-          <h2 className="page-header-title">Laboratório de dados</h2>
-          <p className="page-header-sub">
-            Gerar, gravar, validar e comparar JSONL · CSV · Avro · Parquet · SQL (MySQL).
-            Máximo no painel: {maxRecords.toLocaleString('pt-PT')} alunos por execução.
-            {status?.disk?.free_bytes != null && ` Disco livre: ${fmtBytes(status.disk.free_bytes)}.`}
-          </p>
-        </div>
-      </header>
+      <PageHeader
+        eyebrow={<><Database size={14} /> Engenharia de armazenamento</>}
+        title="Laboratório de dados"
+        subtitle={<>
+          Gerar, gravar, validar e comparar JSONL · CSV · Avro · Parquet · SQL (MySQL).
+          Máximo no painel: {maxRecords.toLocaleString('pt-PT')} alunos por execução.
+          {status?.disk?.free_bytes != null && ` Disco livre: ${fmtBytes(status.disk.free_bytes)}.`}
+        </>}
+      />
 
       <Card className="lab-card">
         <h3 className="lab-card-title">Parâmetros</h3>

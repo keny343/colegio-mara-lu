@@ -3,7 +3,7 @@ import { Plus, Edit2, Trash2, User } from 'lucide-react';
 import api from '../services/api';
 import { useConfirm } from '../contexts/ConfirmContext';
 import { useNotification } from '../contexts/NotificationContext';
-import { Button, EmptyState, ErrorState, FormField, Input, Modal, Select, Textarea, LoadingState } from '../components/ui';
+import { Button, EmptyState, ErrorState, FormField, Input, Modal, Select, Textarea, LoadingState, PageHeader } from '../components/ui';
 import './MeusAlunos.css';
 
 const formVazio = { nome: '', data_nascimento: '', cpf: '', rg: '', sexo: '', nacionalidade: '', nome_mae: '', nome_pai: '', responsavel: '', telefone_emergencia: '', necessidades_especiais: '' };
@@ -83,13 +83,11 @@ export default function MeusAlunos() {
 
   return (
     <div className="page-container">
-      <div className="page-header page-header-row">
-        <div>
-          <h2>Meus Alunos</h2>
-          <p>Cadastre e gerencie os alunos vinculados à sua conta</p>
-        </div>
-        <Button variant="primary" icon={<Plus size={18} />} onClick={abrirNovo}>Novo Aluno</Button>
-      </div>
+      <PageHeader
+        title="Meus Alunos"
+        subtitle="Cadastre e gerencie os alunos vinculados à sua conta"
+        actions={<Button variant="primary" icon={<Plus size={18} />} onClick={abrirNovo}>Novo Aluno</Button>}
+      />
 
       {alunos.length === 0 ? (
         <div className="card">

@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle, XCircle, FileText, Clock } from 'lucide-react';
 import api from '../services/api';
-import { Badge, Button, DataTable, EmptyState, ErrorState, FormField, Modal, Textarea, LoadingState } from '../components/ui';
+import { Badge, Button, DataTable, EmptyState, ErrorState, FormField, Modal, Textarea, LoadingState, PageHeader } from '../components/ui';
 import './ProfessorJustificacoes.css';
 
 function StatusBadge({ status }) {
@@ -78,10 +78,7 @@ export default function ProfessorJustificacoes() {
 
   return (
     <div className="page-container">
-      <div className="page-header">
-        <h2>Justificações de Faltas</h2>
-        <p className="page-header-sub">Pedidos de justificação enviados pelos alunos das suas turmas</p>
-      </div>
+      <PageHeader title="Justificações de Faltas" subtitle="Pedidos de justificação enviados pelos alunos das suas turmas" />
 
       {pedidos.length === 0 ? (
         <div className="card">

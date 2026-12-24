@@ -1,5 +1,4 @@
-.professor-interventions .page-header{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem}
-.professor-interventions .page-header h2{display:flex;align-items:center;gap:.55rem}
+
 .prof-intervention-note{display:flex;align-items:flex-start;gap:.65rem;padding:.8rem .9rem;border:1px solid var(--color-border-subtle);border-radius: var(--radius-card);background: var(--color-paper);color: var(--color-text-subtle)}
 .prof-intervention-note svg{flex:0 0 auto;margin-top:1px}
 .prof-intervention-note p{font-size: var(--text-xs);line-height:1.55;margin:0}
@@ -33,4 +32,4 @@
 .prof-intervention-footer svg{flex:0 0 auto}
 .prof-intervention-spin{animation:prof-intervention-spin 1s linear infinite}
 @keyframes prof-intervention-spin{to{transform:rotate(360deg)}}
-@media(max-width:600px){.professor-interventions .page-header{align-items:flex-start;flex-direction:column}.prof-intervention-card-head{flex-direction:column}.prof-intervention-card-footer{align-items:flex-start;flex-direction:column}.prof-intervention-card-footer>div{width:100%}.prof-intervention-card-footer .btn{justify-content:center;width:100%}}
+@media(max-width:600px){.prof-intervention-card-head{flex-direction:column}.prof-intervention-card-footer{align-items:flex-start;flex-direction:column}.prof-intervention-card-footer>div{width:100%}.prof-intervention-card-footer .btn{justify-content:center;width:100%}}

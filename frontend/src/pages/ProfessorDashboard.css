@@ -1,16 +1,5 @@
 /* Professor Dashboard — Design System V2 */
 
-.page-header-sub {
-  color: var(--color-text-subtle);
-  font-size: var(--text-sm);
-}
-
-.page-header h2 {
-  font-family: var(--font-ui);
-  font-size: var(--text-xl);
-  letter-spacing: -0.015em;
-}
-
 .dash-actions {
   display: flex;
   gap: 10px;

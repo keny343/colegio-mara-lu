@@ -3,7 +3,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { MessageCircle, Send, Bell, CheckCircle, User, Search } from 'lucide-react';
 import api from '../services/api';
 import Toast, { useToast } from '../components/Toast';
-import { Badge, Button, EmptyState, FormField, Input, Select, Textarea, LoadingState } from '../components/ui';
+import { Badge, Button, EmptyState, FormField, Input, Select, Textarea, LoadingState, PageHeader } from '../components/ui';
 import './Mensagens.css';
 
 
@@ -451,25 +451,19 @@ export default function Mensagens() {
     <div className="page-container">
       {toast && <Toast message={toast.message} type={toast.type} onClose={clearToast} key={toast.key} />}
 
-      <div className="page-header">
-        <div className="msg-header-row">
-          <div>
-            <h2>Mensagens e Notificações</h2>
-            <p>
-              {erroNotifs ? (
-                <span className="msg-naolidas">Não foi possível carregar as mensagens. <button type="button" className="alert-close" onClick={carregarNotifs}>Tentar novamente</button></span>
-              ) : naoLidas > 0
-                ? <span className="msg-naolidas">{naoLidas} mensagem(ns) não lida(s)</span>
-                : 'Todas as mensagens lidas ✓'}
-            </p>
-          </div>
-          {naoLidas > 0 && (
-            <Button variant="outline" size="sm" icon={<CheckCircle size={14} />} onClick={marcarTodasLidas}>
-              Marcar todas como lidas
-            </Button>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        title="Mensagens e Notificações"
+        subtitle={erroNotifs ? (
+          <span className="msg-naolidas">Não foi possível carregar as mensagens. <button type="button" className="alert-close" onClick={carregarNotifs}>Tentar novamente</button></span>
+        ) : naoLidas > 0
+          ? <span className="msg-naolidas">{naoLidas} mensagem(ns) não lida(s)</span>
+          : 'Todas as mensagens lidas ✓'}
+        actions={naoLidas > 0 ? (
+          <Button variant="outline" size="sm" icon={<CheckCircle size={14} />} onClick={marcarTodasLidas}>
+            Marcar todas como lidas
+          </Button>
+        ) : null}
+      />
 
       {podeEnviar && (
         <div className="card msg-enviar-card">

@@ -4,14 +4,6 @@
   gap: 4px;
 }
 
-.page-header-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
 .insc-list {
   display: flex;
   flex-direction: column;

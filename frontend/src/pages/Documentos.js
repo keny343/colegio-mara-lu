@@ -4,7 +4,7 @@ import api from '../services/api';
 import { fileUrl } from '../services/fileUrl';
 import { useNotification } from '../contexts/NotificationContext';
 import { useFetch } from '../hooks/useFetch';
-import { Card, FormField, Select, Input, Button, Badge, LoadingState, EmptyState, ErrorState } from '../components/ui';
+import { Card, FormField, Select, Input, Button, Badge, LoadingState, EmptyState, ErrorState, PageHeader } from '../components/ui';
 import './Documentos.css';
 
 const TIPOS_DOC = [
@@ -70,10 +70,7 @@ export default function Documentos() {
 
   return (
     <div className="page-container">
-      <div className="page-header">
-        <h2>Documentos</h2>
-        <p>Envia e consulta os teus documentos escolares</p>
-      </div>
+      <PageHeader title="Documentos" subtitle="Envia e consulta os teus documentos escolares" />
 
       <div className="docs-grid">
         <Card title={<><FileText size={18} color="var(--color-brand)" /> Meus documentos</>}>

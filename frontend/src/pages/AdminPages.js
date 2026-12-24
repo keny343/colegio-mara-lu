@@ -5,7 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useConfirm } from '../contexts/ConfirmContext';
 import { useNotification } from '../contexts/NotificationContext';
 import { normalizeSeriesName } from '../utils/serieName';
-import { Badge, Button, EmptyState, ErrorState, FormField, Input, LoadingState, Modal, Select } from '../components/ui';
+import { Badge, Button, EmptyState, ErrorState, FormField, Input, LoadingState, Modal, Select, PageHeader } from '../components/ui';
 import './AdminPages.css';
 
 const normalizarPesquisa = (valor) => String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-AO');
@@ -212,19 +212,13 @@ export function AdminUsuarios() {
 
   return (
     <div className="page-container">
-      <div className="page-header ap-header">
-        <div>
-          <h2>{isAdmin ? 'Usuários' : 'Equipa — designar coordenação'}</h2>
-          <p className="ap-subtitle">
-            {isAdmin
-              ? `${usuarios.length} usuário(s) registrado(s)`
-              : 'Designe professores como coordenadores do seu ciclo ou curso (para alterar notas já lançadas).'}
-          </p>
-        </div>
-        {isAdmin && (
-          <Button variant="primary" icon={<Plus size={18} />} onClick={abrirNovo}>Novo usuário</Button>
-        )}
-      </div>
+      <PageHeader
+        title={isAdmin ? 'Usuários' : 'Equipa — designar coordenação'}
+        subtitle={isAdmin
+          ? `${usuarios.length} usuário(s) registrado(s)`
+          : 'Designe professores como coordenadores do seu ciclo ou curso (para alterar notas já lançadas).'}
+        actions={isAdmin ? <Button variant="primary" icon={<Plus size={18} />} onClick={abrirNovo}>Novo usuário</Button> : null}
+      />
 
       <div className="card filters-card usuarios-filtros-card">
         <FormField label="Pesquisar utilizador" htmlFor="usuarios-busca" className="usuarios-busca-field">
@@ -550,15 +544,11 @@ export function AdminSeries() {
 
   return (
     <div className="page-container">
-      <div className="page-header ap-header">
-        <div>
-          <h2>Classes e Vagas</h2>
-          <p className="ap-subtitle">
-            {series.length} classe{series.length === 1 ? '' : 's'} · vagas para inscrição
-          </p>
-        </div>
-        <Button variant="primary" icon={<Plus size={16} />} onClick={abrirNovo}>Nova classe</Button>
-      </div>
+      <PageHeader
+        title="Classes e Vagas"
+        subtitle={`${series.length} classe${series.length === 1 ? '' : 's'} · vagas para inscrição`}
+        actions={<Button variant="primary" icon={<Plus size={16} />} onClick={abrirNovo}>Nova classe</Button>}
+      />
 
       {series.length === 0 ? (
         <EmptyState
@@ -624,7 +614,7 @@ export function AdminSeries() {
                                 {disponiveis > 0 ? `${disponiveis} vagas` : 'Sem vagas'}
                               </span>
                             </td>
-                            <td data-label="Ações">
+                            <td className="td-actions" data-label="Ações">
                               <div className="ap-acoes">
                                 <Button
                                   variant="ghost"

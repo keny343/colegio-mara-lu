@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle, Calendar, Upload, X, FileText } from 'lucide-react';
 import api from '../services/api';
-import { Modal, FormField, Textarea, Button, LoadingState, EmptyState, ErrorState } from '../components/ui';
+import { Modal, FormField, Textarea, Button, LoadingState, EmptyState, ErrorState, PageHeader, StatCard } from '../components/ui';
 import './Faltas.css';
 
 export default function Faltas() {
@@ -72,17 +72,11 @@ export default function Faltas() {
 
   return (
     <div className="page-container">
-      <div className="page-header">
-        <h2>Registo de Faltas</h2>
-        <p>Acompanha as tuas faltas por disciplina. Podes justificar faltas injustificadas.</p>
-      </div>
+      <PageHeader title="Registo de Faltas" subtitle="Acompanha as tuas faltas por disciplina. Podes justificar faltas injustificadas." />
 
       <div className="stats-grid stats-grid--3">
         {stats.map((s) => (
-          <div key={s.label} className={`stat-card stat-card--${s.tone}`}>
-            <div className="stat-number">{s.value}</div>
-            <div className="stat-label">{s.label}</div>
-          </div>
+          <StatCard key={s.label} tone={s.tone} value={s.value} label={s.label} />
         ))}
       </div>
 

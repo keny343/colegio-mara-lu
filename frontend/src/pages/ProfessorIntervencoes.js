@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 import './ProfessorIntervencoes.css';
+import { PageHeader } from '../components/ui';
 
 const STATUS_LABELS = {
   open: 'Por iniciar',
@@ -72,11 +73,11 @@ export default function ProfessorIntervencoes() {
 
   return (
     <div className="page-container professor-interventions">
-      <div className="page-header">
-        <div>
-          <h2><ClipboardCheck size={23} /> Tarefas de intervenção</h2>
-          <p className="page-header-sub">Acompanhe as regularizações de avaliações atribuídas às suas turmas e disciplinas.</p>
-        </div>
+      <PageHeader
+        icon={<ClipboardCheck size={23} />}
+        title="Tarefas de intervenção"
+        subtitle="Acompanhe as regularizações de avaliações atribuídas às suas turmas e disciplinas."
+        actions={(
         <button
           type="button"
           className="btn btn-outline btn-sm"
@@ -86,7 +87,8 @@ export default function ProfessorIntervencoes() {
           <RefreshCw size={15} className={refreshing ? 'prof-intervention-spin' : ''} />
           Actualizar
         </button>
-      </div>
+        )}
+      />
 
       <div className="prof-intervention-note">
         <AlertCircle size={18} />
