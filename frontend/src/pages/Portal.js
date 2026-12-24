@@ -26,6 +26,15 @@ const mediaColor = (m, notaMax = 20) => {
   return 'var(--vermelho)';
 };
 
+const RESULTADO_ANO = {
+  aprovado: { texto: 'transita de classe', tom: 'bom' },
+  aprovado_apos_recurso: { texto: 'transita (após recurso)', tom: 'bom' },
+  recurso: { texto: 'vai a recurso', tom: 'atencao' },
+  reprovado: { texto: 'não transita', tom: 'mau' },
+  reprovado_apos_recurso: { texto: 'não transita (após recurso)', tom: 'mau' },
+  incompleto: { texto: 'ainda não há', tom: 'neutro' },
+};
+
 export default function Portal() {
   const { user } = useAuth();
   const [matricula, setMatricula] = useState(null);
@@ -35,6 +44,7 @@ export default function Portal() {
   const [notas, setNotas] = useState([]);
   const [notasMeta, setNotasMeta] = useState({ limites: { min: 0, max: 20 }, serie_classe: null });
   const [notifs, setNotifs] = useState([]);
+  const [resultadoAno, setResultadoAno] = useState(null);
   const [loading, setLoading] = useState(true);
   const [erroCarregar, setErroCarregar] = useState(null);
   const [openSection, setOpenSection] = useState({ notas: true, horarios: false });
@@ -42,6 +52,8 @@ export default function Portal() {
   const carregar = () => {
     setLoading(true);
     setErroCarregar(null);
+    // Resultado do ano (pauta final): à parte, não bloqueia o portal.
+    api.get('/aluno/resultado-final').then((r) => setResultadoAno(r.data || null)).catch(() => setResultadoAno(null));
     Promise.allSettled([
       api.get('/aluno/matricula'),
       api.get('/aluno/disciplinas'),
@@ -262,6 +274,14 @@ export default function Portal() {
               <p className="portal-media-geral">
                 Média geral: <strong style={{ color: mediaColor(notasMeta.media_geral, notaMax) }}>{notasMeta.media_geral}</strong>
                 <span className="portal-media-geral-hint"> (média das médias por disciplina)</span>
+              </p>
+            )}
+            {resultadoAno?.resultado && (
+              <p className={`portal-resultado-ano portal-resultado-ano--${RESULTADO_ANO[resultadoAno.resultado]?.tom || 'neutro'}`} role="status">
+                <strong>Resultado do ano: {RESULTADO_ANO[resultadoAno.resultado]?.texto || resultadoAno.resultado}</strong>
+                {resultadoAno.resultado === 'incompleto'
+                  ? ` — ainda faltam notas${resultadoAno.disciplinas_incompletas?.length ? ` em ${resultadoAno.disciplinas_incompletas.join(', ')}` : ''}.`
+                  : resultadoAno.motivo ? ` — ${resultadoAno.motivo}` : ''}
               </p>
             )}
             {TRIMESTRES.map((trim) => (

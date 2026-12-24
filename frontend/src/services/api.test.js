@@ -102,4 +102,11 @@ describe('servidor a arrancar (Render a acordar)', () => {
     expect(isWarmingUp({ request: {}, config: { url: '/assistants/general/messages', method: 'post' } })).toBe(false);
     expect(isWarmingUp({ message: 'sem config' })).toBe(false);
   });
+
+  test('pedido cancelado ao mudar de página não mostra o aviso do servidor', () => {
+    expect(isWarmingUp({ code: 'ERR_CANCELED', config: { url: '/portal', method: 'get' } })).toBe(false);
+    const ctrl = new AbortController();
+    ctrl.abort();
+    expect(isWarmingUp({ request: {}, config: { url: '/portal', method: 'get', signal: ctrl.signal } })).toBe(false);
+  });
 });

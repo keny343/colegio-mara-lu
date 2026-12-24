@@ -139,7 +139,7 @@ describe('Assistente BI', () => {
     jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(true);
     const result = await aiBi.reply({ message: 'Qual é a melhor estratégia de marketing?' });
     expect(result.mode).toBe('deterministic');
-    expect(result.reply).toContain('Não identifiquei um indicador');
+    expect(result.reply).toContain('Não consegui ligar');
     expect(result.availableMetrics.length).toBeGreaterThan(0);
   });
 
@@ -178,7 +178,7 @@ describe('Assistente BI', () => {
         context: { state: { metric: 'melhor_aluno_classe' } },
       });
 
-      expect(result.reply).toContain('Não identifiquei um indicador');
+      expect(result.reply).toContain('Não consegui ligar');
       expect(runMetric).not.toHaveBeenCalled();
     });
 
@@ -195,7 +195,7 @@ describe('Assistente BI', () => {
           context: { state: { classe: 10, metric: 'melhor_aluno_classe' } },
         });
 
-        expect(result.reply).not.toContain('Não identifiquei um indicador');
+        expect(result.reply).not.toContain('Não consegui ligar');
         expect(result.reply).toContain('**Melhores alunos**');
         expect(runMetric).toHaveBeenCalledWith('melhor_aluno_classe', expect.stringContaining('10.ª classe'));
       }
@@ -205,7 +205,7 @@ describe('Assistente BI', () => {
       delete process.env.OPENAI_ENABLED;
       jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(true);
       const result = await aiBi.reply({ message: 'o que isso significa', history: [], context: { state: {} } });
-      expect(result.reply).toContain('Não identifiquei um indicador');
+      expect(result.reply).toContain('Não consegui ligar');
     });
 
     test('perguntas completas não são confundidas com pedidos de explicação', () => {
@@ -249,7 +249,7 @@ describe('Assistente BI — significado dos cartões e grafia', () => {
       generatedAt: 'agora',
       cards: [{ label: 'Alunos activos', value: 1 }, { label: 'Matrículas activas', value: 1 }],
     });
-    expect(text).toContain('Não diz se o aluno frequenta as aulas');
+    expect(text).toContain('os que frequentam o ano lectivo');
     expect(text).toContain('Só estes estão matriculados');
   });
 
@@ -307,9 +307,16 @@ describe('Assistente BI — conversa livre', () => {
       return { text: 'Não tenho esse indicador.', toolsUsed: [] };
     });
 
-    const result = await aiBi.reply({ message: 'Quanto pagam de propinas?', history: [] });
+    const result = await aiBi.reply({ message: 'Quanto custa o almoço na cantina?', history: [] });
     expect(runMetric).not.toHaveBeenCalled();
     expect(result.visuals).toBeNull();
+  });
+
+  test('dados que o sistema não regista (propinas) têm resposta honesta, sem números', async () => {
+    jest.spyOn(analyticsDb, 'isConfigured').mockReturnValue(true);
+    jest.spyOn(aiEngine, 'isEnabled').mockReturnValue(false);
+    const result = await aiBi.reply({ message: 'Quantos alunos têm propinas em atraso?', history: [] });
+    expect(result.reply).toContain('não regista propinas');
   });
 
   test('se a conversa falhar, volta à lista de indicadores sem inventar números', async () => {
@@ -319,7 +326,7 @@ describe('Assistente BI — conversa livre', () => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
 
     const result = await aiBi.reply({ message: 'Fala-me do colégio', history: [] });
-    expect(result.reply).toContain('Não identifiquei um indicador');
+    expect(result.reply).toContain('Não consegui ligar');
   });
 
   test('sem IA, cumprimentos têm resposta própria', async () => {

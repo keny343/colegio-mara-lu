@@ -327,3 +327,15 @@
     gap: var(--space-3);
   }
 }
+
+.portal-resultado-ano {
+  margin: 0 0 var(--space-3);
+  padding: 0.6rem 0.8rem;
+  border-radius: 8px;
+  font-size: var(--text-sm);
+  border: 1px solid #eadfd4;
+  background: #faf7f4;
+}
+.portal-resultado-ano--bom { border-color: #b9dcc8; background: #eef8f2; }
+.portal-resultado-ano--atencao { border-color: #f0d9a8; background: #fdf6e7; }
+.portal-resultado-ano--mau { border-color: #efc0b8; background: #fdf0ee; }

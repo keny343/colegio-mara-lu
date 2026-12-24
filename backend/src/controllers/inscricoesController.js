@@ -276,28 +276,33 @@ const atualizarStatus = async (req, res) => {
 // Dashboard stats (admin + coordenador)
 const dashboardStats = async (req, res) => {
   try {
-    // CORRIGIDO: COALESCE garante que valores null viram 0
+    // O coordenador vê só o seu âmbito (as mesmas séries da lista de inscrições).
+    const filtro = filtroSqlSeriesCoordenador(req.user);
     const [stats] = await db.query(`
       SELECT
-        COUNT(*) as total,
-        COALESCE(SUM(status = 'pendente'), 0)    as pendentes,
-        COALESCE(SUM(status = 'em_analise'), 0)  as em_analise,
-        COALESCE(SUM(status = 'aprovada'), 0)    as aprovadas,
-        COALESCE(SUM(status = 'rejeitada'), 0)   as rejeitadas,
-        COALESCE(SUM(status = 'cancelada'), 0)   as canceladas
-      FROM inscricoes
-    `);
+        COUNT(i.id) as total,
+        COALESCE(SUM(i.status = 'pendente'), 0)    as pendentes,
+        COALESCE(SUM(i.status = 'em_analise'), 0)  as em_analise,
+        COALESCE(SUM(i.status = 'aprovada'), 0)    as aprovadas,
+        COALESCE(SUM(i.status = 'rejeitada'), 0)   as rejeitadas,
+        COALESCE(SUM(i.status = 'cancelada'), 0)   as canceladas
+      FROM inscricoes i
+      INNER JOIN series s ON s.id = i.serie_id
+      WHERE ${filtro.clause}
+    `, filtro.params);
 
-    const filtro = filtroSqlSeriesCoordenador(req.user);
+    // Matriculados: turmas da mesma classe (e curso, no II ciclo) com matrícula
+    // activa. Não se exige o mesmo ano lectivo da série: as séries guardam o
+    // ano de abertura das vagas e nem sempre acompanham o ano das turmas.
     const [porSerie] = await db.query(`
       SELECT s.id, s.nome, s.nivel, s.ordem, s.curso, s.ano_letivo, s.updated_at,
              COALESCE(COUNT(i.id), 0) as total_inscricoes,
              COALESCE(SUM(i.status = 'aprovada'), 0) as aprovadas,
              s.vagas_total, s.vagas_disponiveis,
              (SELECT COUNT(DISTINCT m.id) FROM matriculas m
-              JOIN turmas t ON m.turma_id = t.id
+              JOIN turmas t ON m.turma_id = t.id AND t.ativo = 1
               LEFT JOIN cursos c ON t.curso_id = c.id
-              WHERE m.status = 'ativa' AND m.ano_letivo = s.ano_letivo AND t.serie_classe = s.ordem
+              WHERE m.status = 'ativa' AND t.serie_classe = s.ordem
               AND (s.ordem < 10 OR s.curso IS NULL OR c.nome = s.curso)) as matriculados
       FROM series s
       LEFT JOIN inscricoes i ON s.id = i.serie_id
@@ -307,7 +312,9 @@ const dashboardStats = async (req, res) => {
     `, filtro.params);
 
     const [totalUsuarios] = await db.query("SELECT COUNT(*) as total FROM usuarios WHERE role = 'aluno'");
-const [totalAlunos]   = await db.query('SELECT COUNT(*) as total FROM alunos');
+    const [totalAlunos] = req.user && req.user.role === 'admin'
+      ? await db.query('SELECT COUNT(*) as total FROM alunos')
+      : [[{ total: porSerie.reduce((t, r) => t + Number(r.matriculados || 0), 0) }]];
 
     return res.json({
       inscricoes:      stats[0],

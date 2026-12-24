@@ -32,7 +32,8 @@ describe('alunos_em_risco', () => {
     expect(t.alunos_com_negativas).toBe(1);
     expect(t.lista[0]).toEqual({ aluno: 'Ana', negativas: [{ disciplina: 'Matemática', media: 7 }] });
     expect(t.alunos_perto_do_minimo).toBe(1);
-    expect(t.provas_por_lancar).toEqual([{ disciplina: 'Matemática (2.º trimestre)', alunos: 1 }]);
+    // A turma já avaliou o 2.º trimestre (prova parcial da Carla): Ana e Beto estão em atraso.
+    expect(t.provas_por_lancar).toEqual([{ disciplina: 'Matemática (2.º trimestre)', alunos: 2 }]);
   });
 
   test('turma a que o utilizador não tem acesso é recusada', async () => {

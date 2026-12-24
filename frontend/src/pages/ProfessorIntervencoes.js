@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ClipboardCheck, Clock3, RefreshCw, AlertCircle, CheckCircle2,
+  ClipboardCheck, RefreshCw, AlertCircle, CheckCircle2,
   PlayCircle, BookOpen, GraduationCap,
 } from 'lucide-react';
 import api from '../services/api';

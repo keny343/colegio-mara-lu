@@ -174,11 +174,13 @@ const sincronizarVagasSeries = async (req, res) => {
     const [series] = await db.query('SELECT id, ordem, ano_letivo, curso, vagas_total FROM series WHERE ativo = 1');
     let atualizadas = 0;
     for (const s of series) {
+      // Mesma regra do Dashboard: matrículas activas da classe (e curso), em
+      // turmas activas, independentemente do ano registado na série.
       let sql = `SELECT COUNT(DISTINCT m.id) as ocupadas
         FROM matriculas m
-        JOIN turmas t ON m.turma_id = t.id
-        WHERE m.status = 'ativa' AND m.ano_letivo = ? AND t.serie_classe = ?`;
-      const params = [s.ano_letivo, s.ordem];
+        JOIN turmas t ON m.turma_id = t.id AND t.ativo = 1
+        WHERE m.status = 'ativa' AND t.serie_classe = ?`;
+      const params = [s.ordem];
       if (s.ordem >= 10 && s.curso) {
         sql += ' AND EXISTS (SELECT 1 FROM cursos c WHERE c.id = t.curso_id AND c.nome = ?)';
         params.push(s.curso);

@@ -11,7 +11,7 @@ export default function AssistenteGeral() {
   const [messages, setMessages] = useState([{
     id: 'welcome',
     role: 'assistant',
-    content: 'Olá! Sou o Assistente Geral do Colégio Mara e Lu. Posso ajudar a compreender e utilizar as funcionalidades disponíveis no teu perfil.',
+    content: 'Olá! Sou o Assistente Geral do Colégio Mara e Lu. Posso ajudar a compreender e utilizar as funcionalidades disponíveis no seu perfil.',
     mode: 'local',
   }]);
   const [history, setHistory] = useState([]);
@@ -142,7 +142,7 @@ export default function AssistenteGeral() {
             <span className="general-ai-icon"><Bot size={24} /></span>
             <div>
               <h1>Assistente Geral</h1>
-              <p>Ajuda para utilizar o sistema escolar, de acordo com o teu perfil</p>
+              <p>Ajuda para utilizar o sistema escolar, de acordo com o seu perfil</p>
             </div>
           </div>
           <button type="button" className="general-ai-new" onClick={newConversation} disabled={loading}>
@@ -174,7 +174,7 @@ export default function AssistenteGeral() {
                 <article className={'general-ai-message ' + item.role} key={item.id}>
                   <span className="general-ai-message-icon">{item.role === 'assistant' ? <Bot size={17} /> : 'U'}</span>
                   <div>
-                    <strong>{item.role === 'assistant' ? 'Assistente Geral' : 'Tu'}</strong>
+                    <strong>{item.role === 'assistant' ? 'Assistente Geral' : 'Você'}</strong>
                     {item.role === 'assistant' ? <MarkdownText text={item.content} /> : <p>{item.content}</p>}
                     {item.mode === 'mock' && <small>Modo de demonstração</small>}
                     {item.mode === 'openai' && <small>Resposta IA</small>}
@@ -203,11 +203,11 @@ export default function AssistenteGeral() {
                     sendMessage();
                   }
                 }}
-                placeholder="Escreve a tua pergunta..."
+                placeholder="Escreva a sua pergunta..."
                 rows={2}
                 maxLength={4000}
                 disabled={loading}
-                aria-label="Escreve a tua pergunta"
+                aria-label="Escreva a sua pergunta"
               />
               <div>
                 <small>Enter para enviar · Shift + Enter para nova linha · {message.length}/4000</small>
@@ -216,7 +216,7 @@ export default function AssistenteGeral() {
                 </button>
               </div>
             </form>
-            <p className="general-ai-disclaimer">Não partilhes palavras-passe, códigos de acesso ou dados pessoais de terceiros. Confirma informações importantes junto da administração.</p>
+            <p className="general-ai-disclaimer">Não partilhe palavras-passe, códigos de acesso ou dados pessoais de terceiros. Confirme informações importantes junto da administração.</p>
           </section>
         </div>
       </section>

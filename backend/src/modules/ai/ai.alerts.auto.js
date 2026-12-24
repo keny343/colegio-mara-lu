@@ -59,9 +59,9 @@ function montarMensagem(vermelhos, anteriores, alertasPendentes) {
     partes.push('Nenhum indicador a vermelho.');
   }
   if (alertasPendentes) {
-    partes.push(`Há ${alertasPendentes} alerta(s) para professores e coordenadores à espera da sua confirmação em Assistentes IA → Alertas.`);
+    partes.push(`Há ${alertasPendentes} alerta(s) para professores e coordenadores à espera da sua confirmação: no Dashboard, painel da direcção, carregue em «Preparar alertas para professores e coordenadores».`);
   }
-  partes.push('Abra o painel da direcção para o detalhe.');
+  partes.push('O detalhe está no painel da direcção, no Dashboard.');
   const titulo = vermelhos.length
     ? `Monitorização: ${vermelhos.length} indicador(es) a vermelho${novos.length && anteriores.length ? ` (${novos.length} novo(s))` : ''}`
     : 'Monitorização: alertas por confirmar';

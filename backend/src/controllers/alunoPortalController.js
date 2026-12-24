@@ -185,4 +185,64 @@ const minhasFaltas = async (req, res) => {
   }
 };
 
-module.exports = { minhaMatricula, minhasDisciplinasAluno, meusHorarios, minhasNotas, minhasFaltas };
+// Resultado do ano do próprio aluno (as mesmas regras da pauta final).
+const meuResultadoFinal = async (req, res) => {
+  try {
+    const { calcularPautaFinal } = require('../utils/pautaFinal');
+    const [alunos] = await db.query('SELECT id, nome FROM alunos WHERE usuario_id = ? LIMIT 1', [req.user.id]);
+    if (alunos.length === 0) return res.json({ resultado: null });
+    const [mats] = await db.query(
+      `SELECT m.id AS matricula_id, t.id AS turma_id, t.serie_classe, t.curso_id
+       FROM matriculas m JOIN turmas t ON m.turma_id = t.id
+       WHERE m.aluno_id = ? AND m.status = 'ativa'
+       ORDER BY m.ano_letivo DESC LIMIT 1`,
+      [alunos[0].id]
+    );
+    if (mats.length === 0) return res.json({ resultado: null });
+    const m = mats[0];
+    const [disciplinas] = await db.query(
+      `SELECT DISTINCT d.id, d.nome, d.disciplina_chave
+       FROM turma_professores tp JOIN disciplinas d ON d.id = tp.disciplina_id
+       WHERE tp.turma_id = ? ORDER BY d.nome`,
+      [m.turma_id]
+    );
+    if (disciplinas.length === 0) return res.json({ resultado: null });
+    const [notas] = await db.query(
+      `SELECT matricula_id, disciplina_id, periodo, nota FROM notas
+       WHERE matricula_id = ? AND periodo IN (?)`,
+      [m.matricula_id, [...PERIODOS_VALIDOS, 'REC', 'EXN', 'DEF', 'CH2']]
+    );
+    let config = { exame_nacional: 0, defesa_final: 0 };
+    try {
+      const [cfg] = await db.query(
+        `SELECT exame_nacional, defesa_final, curso_id FROM config_avaliacao
+         WHERE serie_classe = ? AND (curso_id = ? OR curso_id IS NULL)
+         ORDER BY curso_id IS NULL LIMIT 1`,
+        [m.serie_classe, m.curso_id]
+      );
+      if (cfg.length) config = cfg[0];
+    } catch (e) {
+      if (e.code !== 'ER_NO_SUCH_TABLE') throw e;
+    }
+    const [r] = calcularPautaFinal({
+      serieClasse: m.serie_classe,
+      config,
+      disciplinas,
+      alunos: [{ matricula_id: m.matricula_id, aluno_nome: alunos[0].nome }],
+      notasTrim: notas.filter((n) => PERIODOS_VALIDOS.includes(n.periodo)),
+      notasRec: notas.filter((n) => n.periodo === 'REC'),
+      notasFinais: notas.filter((n) => ['EXN', 'DEF', 'CH2'].includes(n.periodo)),
+    });
+    return res.json({
+      resultado: r.resultado,
+      motivo: r.motivo,
+      negativas: r.negativas.map((n) => n.nome),
+      disciplinas_incompletas: r.disciplinas_incompletas.map((d) => d.nome),
+    });
+  } catch (err) {
+    if (err.code === 'ER_NO_SUCH_TABLE') return res.json({ resultado: null });
+    return res.status(500).json({ message: 'Erro interno do servidor.' });
+  }
+};
+
+module.exports = { minhaMatricula, minhasDisciplinasAluno, meusHorarios, minhasNotas, minhasFaltas, meuResultadoFinal };

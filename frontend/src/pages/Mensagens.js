@@ -15,6 +15,8 @@ const tipoBadge = (tipo) => {
     plano_curricular: { label: 'Plano', tone: 'green' },
     mensagem: { label: 'Mensagem', tone: 'yellow' },
     atribuicao: { label: 'Atribuição', tone: 'blue' },
+    alerta: { label: 'Alerta', tone: 'red' },
+    monitorizacao: { label: 'Monitorização', tone: 'red' },
   };
   const c = map[tipo] || { label: tipo?.replace('_', ' ') || 'Aviso', tone: 'gray' };
   return <Badge tone={c.tone} className="tipo-badge">{c.label}</Badge>;

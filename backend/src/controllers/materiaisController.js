@@ -308,6 +308,25 @@ const professorPainelResumo = async (req, res) => {
         total_faltas: faltas[0]?.total || 0,
       });
     }
+    // Negativas (média actual) e provas em atraso: as mesmas contas do
+    // assistente e do painel da direcção, para os números baterem certo.
+    try {
+      const aiTools = require('../modules/ai/ai.tools');
+      const risco = await aiTools.alunosEmRisco(req.user);
+      const porTurma = new Map((risco.turmas || []).map((t) => [t.turma, t]));
+      for (const r of resumo) {
+        const t = porTurma.get(r.turma_nome);
+        if (!t) continue;
+        const neg = (t.negativas_por_disciplina || []).find((x) => x.disciplina === r.disciplina_nome);
+        r.com_negativas = neg ? neg.alunos : 0;
+        r.provas_em_atraso = (t.provas_por_lancar || [])
+          .filter((p) => p.disciplina.replace(/ \(\d\.º trimestre\)$/, '') === r.disciplina_nome)
+          .reduce((soma, p) => soma + Number(p.alunos || 0), 0);
+      }
+    } catch (error) {
+      console.error('[professor/painel] Risco não calculado:', error.code || error.message);
+    }
+
     return res.json({
       total_turmas: turmasIds.length,
       total_disciplinas: atrib.length,

@@ -35,6 +35,8 @@ export const WARMUP_MAX_ATTEMPTS = 30;
 
 export function isWarmingUp(err) {
   if (!err || !err.config) return false;
+  // Pedido cancelado pela própria página (mudou de ecrã): não é o servidor a dormir.
+  if (err.code === 'ERR_CANCELED' || err.name === 'CanceledError' || (err.config.signal && err.config.signal.aborted)) return false;
   const method = String(err.config.method || 'get').toLowerCase();
   if (!err.response) {
     // Sem resposta: só se repete o que não altera dados.

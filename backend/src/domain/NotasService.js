@@ -50,7 +50,10 @@ class NotasService {
       .map(parseFloat)
       .filter((n) => !Number.isNaN(n));
     if (medias.length === 0) return null;
-    return (medias.reduce((a, b) => a + b, 0) / medias.length).toFixed(1);
+    // Arredondamento comercial (9,35 → 9,4), o mesmo do BI; toFixed sozinho
+    // arredonda 9,35 para 9,3 por causa da representação binária.
+    const m = medias.reduce((a, b) => a + b, 0) / medias.length;
+    return (Math.round(m * 10 + 1e-9) / 10).toFixed(1);
   }
 
   static respostaPortal(linhas, serieClasse) {

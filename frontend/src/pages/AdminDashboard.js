@@ -95,8 +95,8 @@ export default function AdminDashboard() {
   ];
 
   const kpisSecundarios = [
-    { label: 'Alunos', value: total_alunos, icon: <BookOpen size={16} />, tone: 'castanho' },
-    { label: 'Responsáveis', value: total_usuarios, icon: <Users size={16} />, tone: 'castanho-medio' },
+    { label: isCoordenador ? 'Alunos matriculados (âmbito)' : 'Alunos', value: total_alunos, icon: <BookOpen size={16} />, tone: 'castanho' },
+    ...(isCoordenador ? [] : [{ label: 'Contas de alunos', value: total_usuarios, icon: <Users size={16} />, tone: 'castanho-medio' }]),
     { label: 'Aprovadas', value: Number(inscricoes.aprovadas) || 0, icon: <CheckCircle size={16} />, tone: 'verde' },
     { label: 'Rejeitadas', value: Number(inscricoes.rejeitadas) || 0, icon: <XCircle size={16} />, tone: 'vermelho' },
   ];
@@ -259,7 +259,8 @@ export default function AdminDashboard() {
       >
         <DataTable columns={vagaColumns} rows={por_serie} keyField="id" emptyMessage="Sem séries configuradas" />
         <p className="dash-note">
-          Ao matricular alunos numa turma, as vagas disponíveis são reduzidas automaticamente. Use &quot;Recalcular&quot; para alinhar com o número real de matrículas activas.
+          Ao matricular alunos numa turma, as vagas disponíveis são reduzidas automaticamente.
+          {isAdmin ? ' Use «Recalcular vagas» para alinhar com o número real de matrículas activas.' : ' Só a direcção pode alterar as vagas.'}
         </p>
       </Card>
     </div>

@@ -26,6 +26,44 @@ const EVENTOS_ESCOLARES = [
   { data: '2025-10-02', titulo: 'Fim do Ano Lectivo',      tipo: 'periodo' },
 ];
 
+/** Domingo de Páscoa (algoritmo gregoriano anónimo). */
+function pascoa(ano) {
+  const a = ano % 19; const b = Math.floor(ano / 100); const c = ano % 100;
+  const d = Math.floor(b / 4); const e = b % 4; const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3); const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4); const k = c % 4; const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const mes = Math.floor((h + l - 7 * m + 114) / 31);
+  const dia = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(ano, mes - 1, dia);
+}
+
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** Feriados nacionais de Angola (datas fixas, Carnaval e Sexta-feira Santa). */
+export function feriadosAngola(ano) {
+  const fixos = [
+    ['01-01', 'Dia do Ano Novo'],
+    ['02-04', 'Dia do Início da Luta Armada de Libertação Nacional'],
+    ['03-08', 'Dia Internacional da Mulher'],
+    ['03-23', 'Dia da Libertação da África Austral'],
+    ['04-04', 'Dia da Paz e da Reconciliação Nacional'],
+    ['05-01', 'Dia Internacional do Trabalhador'],
+    ['09-17', 'Dia do Fundador da Nação e do Herói Nacional'],
+    ['11-02', 'Dia dos Finados'],
+    ['11-11', 'Dia da Independência Nacional'],
+    ['12-25', 'Dia de Natal e da Família'],
+  ].map(([md, titulo]) => ({ data: `${ano}-${md}`, titulo, tipo: 'feriado' }));
+  const p = pascoa(ano);
+  const carnaval = new Date(p); carnaval.setDate(p.getDate() - 47);
+  const sexta = new Date(p); sexta.setDate(p.getDate() - 2);
+  return [
+    ...fixos,
+    { data: iso(carnaval), titulo: 'Carnaval', tipo: 'feriado' },
+    { data: iso(sexta), titulo: 'Sexta-feira Santa', tipo: 'feriado' },
+  ].sort((x, y) => x.data.localeCompare(y.data));
+}
+
 const TIPOS = {
   periodo: { label: 'Período',  classe: 'cal-tipo-periodo' },
   feriado: { label: 'Feriado',  classe: 'cal-tipo-feriado' },
@@ -74,8 +112,14 @@ export default function Calendario() {
   const prev = () => { if (mes === 0) { setMes(11); setAno(a => a-1); } else setMes(m => m-1); };
   const next = () => { if (mes === 11) { setMes(0);  setAno(a => a+1); } else setMes(m => m+1); };
 
+  // Eventos do ano: calendário da escola + feriados nacionais (sem repetir a data).
+  const eventosAno = [
+    ...EVENTOS_ESCOLARES.filter(e => e.tipo !== 'feriado'),
+    ...feriadosAngola(ano),
+  ];
+
   // Eventos do mês
-  const eventosDoMes = EVENTOS_ESCOLARES.filter(e => {
+  const eventosDoMes = eventosAno.filter(e => {
     const d = new Date(e.data);
     return d.getMonth() === mes && d.getFullYear() === ano;
   });
@@ -83,7 +127,7 @@ export default function Calendario() {
   // Eventos por dia
   const eventoPorDia = (dia) => {
     const str = `${ano}-${String(mes+1).padStart(2,'0')}-${String(dia).padStart(2,'0')}`;
-    return EVENTOS_ESCOLARES.filter(e => e.data === str);
+    return eventosAno.filter(e => e.data === str);
   };
 
   // Mapa de horários por dia da semana
@@ -104,7 +148,8 @@ export default function Calendario() {
   // Combinar eventos e aulas de um dia
   const itemsDia = (dia) => {
     const eventos = eventoPorDia(dia);
-    const aulas = aulasPorDia(dia);
+    // Em dia de feriado não há aulas.
+    const aulas = eventos.some(e => e.tipo === 'feriado') ? [] : aulasPorDia(dia);
     return [...eventos, ...aulas.map(a => ({ ...a, tipo: 'aula' }))];
   };
 

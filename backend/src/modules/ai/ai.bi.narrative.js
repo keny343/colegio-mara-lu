@@ -153,6 +153,13 @@ const LEADS = {
     return `Estão ocupadas **${fmt(card(p, 'Matrículas activas'))} de ${fmt(vagas)} vagas** (${fmt(card(p, 'Ocupação (%)'))} %).` +
       (r ? ` A série mais cheia é **${r.serie}** (${fmt(r.ocupacao_pct)} %, ${plural(r.livres, 'vaga livre', 'vagas livres')}).` : '');
   },
+  alunos_negativa_disciplina(p) {
+    const rows = rowsOf(p);
+    const disc = (p.extra && p.extra.disciplina) || 'esta disciplina';
+    if (!rows.length) return `Nenhum aluno tem negativa a **${disc}**${escopo(p)} na média actual.`;
+    return `**${plural(rows.length, 'aluno tem', 'alunos têm')} negativa a ${disc}**${escopo(p)} na média actual: ` +
+      `${lista(rows.slice(0, 8).map((r) => `**${r.aluno}** (${fmt(r.media)})`))}${rows.length > 8 ? ' e outros' : ''}.`;
+  },
   perto_da_positiva(p) {
     const rows = rowsOf(p);
     if (!rows.length) return 'Não há alunos a menos de 10 % da escala da positiva.';
@@ -163,6 +170,7 @@ const LEADS = {
 /** Próxima pergunta sugerida (o "sim" seguinte executa-a). */
 const SUGESTOES = {
   painel_direccao: ['quem precisa de apoio primeiro', 'quem precisa de apoio primeiro?'],
+  alunos_negativa_disciplina: ['os alunos que estão perto da positiva', 'quais são os alunos perto da positiva?'],
   resultados_finais: ['os alunos que estão perto da positiva', 'quais são os alunos perto da positiva?'],
   movimento_matriculas: ['a ocupação das vagas', 'qual é a ocupação das vagas?'],
   comparacao_cursos: ['os resultados finais por curso', 'resultados finais por curso'],

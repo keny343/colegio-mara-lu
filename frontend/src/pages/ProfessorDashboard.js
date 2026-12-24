@@ -1,5 +1,4 @@
 import React from 'react';
-import { useAuth } from '../contexts/AuthContext';
 import { Link } from 'react-router-dom';
 import { BookOpen, Users, ClipboardList, AlertTriangle, CheckCircle, XCircle, TrendingUp } from 'lucide-react';
 import api from '../services/api';
@@ -8,22 +7,21 @@ import { Badge, DataTable, LoadingState, ErrorState } from '../components/ui';
 import './ProfessorDashboard.css';
 
 export default function ProfessorDashboard() {
-  const { user } = useAuth();
   const { data: painel, loading, error, refetch } = useFetch((signal) => api.get('/professor/painel', { signal }), []);
 
   if (loading) return <LoadingState />;
   if (error || !painel) return <ErrorState error={error || new Error('Erro ao carregar o painel.')} onRetry={refetch} />;
 
   const disciplinas = painel?.disciplinas || [];
-  const totalBem = disciplinas.reduce((s, d) => s + (d.com_notas || 0), 0);
-  const totalMal = disciplinas.reduce((s, d) => s + (d.sem_notas || 0), 0);
+  const totalNegativas = disciplinas.reduce((s, d) => s + (d.com_negativas || 0), 0);
+  const totalAtraso = disciplinas.reduce((s, d) => s + (d.provas_em_atraso || 0), 0);
 
   const stats = [
     { label: 'Turmas', value: painel?.total_turmas || 0, icon: <Users size={20} />, tone: 'laranja' },
     { label: 'Disciplinas', value: painel?.total_disciplinas || 0, icon: <BookOpen size={20} />, tone: 'azul' },
     { label: 'Alunos', value: painel?.total_alunos || 0, icon: <Users size={20} />, tone: 'castanho' },
-    { label: 'Com notas lançadas', value: totalBem, icon: <CheckCircle size={20} />, tone: 'verde' },
-    { label: 'Sem notas / em risco', value: totalMal, icon: <XCircle size={20} />, tone: 'vermelho' },
+    { label: 'Alunos com negativa (média actual)', value: totalNegativas, icon: <AlertTriangle size={20} />, tone: 'vermelho' },
+    { label: 'Provas em atraso', value: totalAtraso, icon: totalAtraso ? <XCircle size={20} /> : <CheckCircle size={20} />, tone: totalAtraso ? 'vermelho' : 'verde' },
   ];
 
   const columns = [
@@ -39,13 +37,17 @@ export default function ProfessorDashboard() {
       ),
     },
     { key: 'total_alunos', label: 'Alunos', sortable: true },
-    { key: 'com_notas', label: 'Com notas', sortable: true, cellClassName: 'cell-verde' },
     {
-      key: 'sem_notas',
-      label: 'Sem notas',
+      key: 'com_negativas',
+      label: 'Com negativa',
       sortable: true,
-      cellClassName: 'cell-sem-notas',
-      render: d => <span className={d.sem_notas > 0 ? 'cell-text-vermelho' : ''}>{d.sem_notas}</span>,
+      render: d => <span className={d.com_negativas > 0 ? 'cell-text-vermelho' : ''}>{d.com_negativas ?? '—'}</span>,
+    },
+    {
+      key: 'provas_em_atraso',
+      label: 'Provas em atraso',
+      sortable: true,
+      render: d => <span className={d.provas_em_atraso > 0 ? 'cell-text-vermelho' : ''}>{d.provas_em_atraso ?? '—'}</span>,
     },
     {
       key: 'total_faltas',
@@ -57,13 +59,11 @@ export default function ProfessorDashboard() {
       key: 'estado',
       label: 'Estado',
       render: d => {
-        const pct = d.total_alunos ? Math.round((d.com_notas / d.total_alunos) * 100) : 0;
-        const ok = pct >= 70;
-        return ok ? (
-          <Badge tone="green"><span className="badge-inline"><TrendingUp size={13} /> Bom ({pct}%)</span></Badge>
-        ) : (
-          <Badge tone="red">Atenção ({pct}%)</Badge>
-        );
+        if (d.provas_em_atraso > 0) return <Badge tone="red">Notas em atraso</Badge>;
+        const pctNeg = d.total_alunos ? Math.round(((d.com_negativas || 0) / d.total_alunos) * 100) : 0;
+        if (pctNeg >= 30) return <Badge tone="red">Atenção ({pctNeg}% com negativa)</Badge>;
+        if (pctNeg > 0) return <Badge tone="yellow">Acompanhar ({pctNeg}% com negativa)</Badge>;
+        return <Badge tone="green"><span className="badge-inline"><TrendingUp size={13} /> Em dia</span></Badge>;
       },
     },
   ];

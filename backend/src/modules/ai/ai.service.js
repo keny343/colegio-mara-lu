@@ -37,7 +37,7 @@ const isOpenAIEnabled = () => aiEngine.isEnabled();
 // Regras de forma comuns aos três assistentes em modo IA.
 const RESPONSE_STYLE = [
   'FORMA DA RESPOSTA:',
-  '- Escreve em português de Angola correcto (norma europeia), com frases curtas e tom cordial. Trata a pessoa por "você", com o imperativo formal: "Abra", "Escolha", "Carregue em". Evita formas brasileiras como "acessar", "clicar", "Faz login", "atualizar" (escreve "entrar", "carregar em", "actualizar").',
+  '- Escreve em português de Angola correcto (norma europeia), com frases curtas e tom cordial. Trata a pessoa por "você", com o imperativo formal: "Abra", "Escolha", "Carregue em". Evita formas brasileiras como "acessar", "clicar", "Faz login", "atualizar", "cadastrado", "leciona", "time", "tela" (escreve "entrar", "carregar em", "actualizar", "registado", "lecciona", "equipa", "ecrã").',
   '- Ao explicar como fazer algo, descreve apenas os passos que estão no guia. Se o guia só indica o menu, diz qual menu abrir e não inventes o que há dentro da página.',
   '- Sê conciso: no máximo cerca de 150 palavras e 5 passos. Se o tema precisar de mais, dá o essencial e oferece-te para detalhar.',
   '- Podes usar Markdown simples: listas, **negrito** e `código`. Não uses tabelas nem títulos com mais de três #.',
@@ -397,6 +397,27 @@ function formatSummary(turmas, ambito) {
   return lines.join('\n');
 }
 
+const DIAS_SEMANA = { segunda: 'Segunda', terca: 'Terça', quarta: 'Quarta', quinta: 'Quinta', sexta: 'Sexta', sabado: 'Sábado' };
+
+/** Horário agrupado por dia; se a pergunta nomear um dia, só esse dia. */
+function formatHorario(aulas, titulo, text = '', { comTurma = false, comProfessor = false } = {}) {
+  const diaPedido = Object.keys(DIAS_SEMANA).find((d) => new RegExp(`\\b${d}\\b`).test(text));
+  const porDia = new Map();
+  for (const a of aulas) {
+    const key = aiAutonomy.normalizeText(a.dia).replace(/ feira$/, '');
+    if (diaPedido && key !== diaPedido) continue;
+    const dia = DIAS_SEMANA[key] || String(a.dia || '');
+    const sala = a.sala ? (/^(sala|lab)/i.test(a.sala) ? a.sala : `sala ${a.sala}`) : '';
+    const extra = [comTurma && a.turma, sala, comProfessor && a.professor].filter(Boolean).join(', ');
+    if (!porDia.has(dia)) porDia.set(dia, []);
+    porDia.get(dia).push(`${a.inicio}–${a.fim} ${a.disciplina}${extra ? ` (${extra})` : ''}`);
+  }
+  if (!porDia.size) return `${titulo}: não há aulas à ${DIAS_SEMANA[diaPedido].toLowerCase()}-feira.`;
+  const cab = diaPedido ? `${titulo} à ${DIAS_SEMANA[diaPedido].toLowerCase()}-feira:` : `${titulo}:`;
+  if (diaPedido) return `${cab}\n${[...porDia.values()][0].map((l) => `- ${l}`).join('\n')}`;
+  return `${cab}\n${[...porDia.entries()].map(([dia, linhas]) => `- **${dia}:** ${linhas.join('; ')}`).join('\n')}`;
+}
+
 function formatRisk(turmas, ambito, onlyMissing) {
   const lines = [onlyMissing
     ? `**Provas por lançar** (${ambito}):`
@@ -406,7 +427,7 @@ function formatRisk(turmas, ambito, onlyMissing) {
     if (onlyMissing) {
       if (!t.provas_por_lancar.length) continue;
       algum = true;
-      lines.push(`\n**${t.turma}:** ${t.provas_por_lancar.map((p) => `${p.disciplina} — ${p.alunos} aluno(s)`).join('; ')}`);
+      lines.push(`\n**${t.turma}:** ${t.provas_por_lancar.map((p) => `${p.disciplina} — ${p.alunos} aluno(s)${p.professor ? ` (${p.professor})` : ''}`).join('; ')}`);
       continue;
     }
     const cabecalho = `\n**${t.turma}** — ${t.alunos_com_negativas} de ${t.alunos_total} aluno(s) com negativas` +
@@ -423,7 +444,8 @@ function formatRisk(turmas, ambito, onlyMissing) {
     if (t.alunos_com_negativas > t.lista.length) lines.push(`- … e mais ${t.alunos_com_negativas - t.lista.length}.`);
     if (t.provas_por_lancar.length) lines.push(`- Provas por lançar: ${t.provas_por_lancar.length} disciplina(s)/trimestre.`);
   }
-  if (onlyMissing && !algum) lines.push('\nNão há provas por lançar nos trimestres já iniciados.');
+  if (onlyMissing && !algum) lines.push('\nNão há provas em atraso: tudo o que as turmas já avaliaram está lançado.');
+  if (onlyMissing && algum) lines.push('\n_Contam como em atraso as provas de períodos que a turma já avaliou noutras disciplinas (a mesma regra do painel da direcção)._');
   if (!onlyMissing && algum) lines.push('\nSugestão: combine apoio com os alunos com mais negativas e informe os encarregados.');
   return lines.join('\n');
 }
@@ -431,6 +453,12 @@ function formatRisk(turmas, ambito, onlyMissing) {
 async function routeWithoutAI(assistant, actor, message) {
   if (assistant !== 'general' && assistant !== 'institutional') return null;
   const text = aiAutonomy.normalizeText(message);
+
+  // «Como faço…» das tarefas mais pedidas: passos reais dos ecrãs.
+  if (assistant === 'general') {
+    const howTo = systemGuide.howToReply(actor.role, message);
+    if (howTo) return { reply: howTo, toolsUsed: [] };
+  }
 
   // Administrador: "quais são os (meus) professores?" — o administrador não
   // tem turma; "os meus professores" são os professores do colégio.
@@ -453,7 +481,7 @@ async function routeWithoutAI(assistant, actor, message) {
 
   // Administrador: "professores de Física", "do curso de Informática",
   // "da 10.ª classe", "da turma 9.ª A".
-  const teachersOf = text.match(/\bprofessor(?:es|as)? (?:de|da|do) ([a-z0-9 .\-]{2,50}?)(?:\?|$| e onde| onde| que | na | no )/);
+  const teachersOf = text.match(/\bprofessor(?:es|as)? (?:de|da|do) ([a-z0-9 .\-]{2,50}?)(?:\?|$| e o que| e que| e quais| e quem| e as| e os| e onde| onde| que | na | no )/);
   if (actor.role === 'admin' && teachersOf) {
     let termo = teachersOf[1].trim();
     let filtros;
@@ -466,7 +494,8 @@ async function routeWithoutAI(assistant, actor, message) {
       termo = termo.replace(/^curso (?:de |da |do )?/, '');
       filtros = { curso: termo };
       rotulo = `do curso de ${termo}`;
-    } else if (/^turma /.test(termo)) {
+    } else if (/^turma /.test(termo) || /^(1[0-3]|[1-9]) a? ?[a-z]{1,4}( [a-z])?$/.test(termo)) {
+      // «turma 9 a» ou só o nome da turma («10 a inf a», «7 a a»).
       termo = termo.replace(/^turma /, '');
       filtros = { turma: termo };
       rotulo = `da turma ${termo}`;
@@ -497,6 +526,75 @@ async function routeWithoutAI(assistant, actor, message) {
     return {
       reply: `Professores ${rotulo} (${linhas.length}) e onde leccionam:\n` +
         linhas.map((l) => `- **${l.professor}** — ${l.disciplinas_e_turmas}`).join('\n'),
+      toolsUsed: ['consultar_registos'],
+    };
+  }
+
+  // Professor, coordenação e direcção: horário de uma turma ou o próprio.
+  if (actor.role !== 'aluno' && /\b(horario|horarios|a que horas|que aulas?)\b/.test(text) &&
+      !/\b(como|onde|criar|crio|alterar|altero|registar|registo|adicionar|adiciono)\b/.test(text)) {
+    const result = await aiTools.executeTool(actor, assistant, 'horario', { turma: text });
+    if (result.erro === 'sem_permissao' || result.erro === 'ferramenta_desconhecida') return null;
+    if (result.erro === 'turma_nao_encontrada') {
+      return { reply: `De que turma? Por exemplo: ${(result.turmas || []).slice(0, 4).map((t) => `«horário da ${t}»`).join(', ')}.`, toolsUsed: ['horario'] };
+    }
+    if (result.erro) return { reply: 'Não consegui consultar o horário neste momento. Tente novamente daqui a pouco.', toolsUsed: ['horario'] };
+    const aulas = result.aulas || [];
+    const proprio = result.ambito === 'o seu horário';
+    if (!aulas.length) {
+      return { reply: proprio ? 'Não encontrei aulas no horário para as suas turmas e disciplinas.' : `Ainda não há horário registado para a ${result.ambito}.`, toolsUsed: ['horario'] };
+    }
+    const titulo = proprio ? 'O seu horário' : `Horário da ${result.ambito}`;
+    return { reply: formatHorario(aulas, titulo, text, { comTurma: proprio, comProfessor: !proprio }), toolsUsed: ['horario'] };
+  }
+
+  // Professor, coordenação e direcção: notas de um aluno pelo nome.
+  const asksStudentGrades = /\b(notas?|medias?|resultados?|aproveitamento|como esta|como vai)\b.*\b(do aluno|da aluna|de)\b/.test(text) &&
+    /\b(aluno|aluna)\b|\bnotas? (do|da|de) [a-z]{3,} [a-z]{3,}/.test(text) && !/\b(turma|classe|disciplina|alunos)\b/.test(text);
+  if (actor.role !== 'aluno' && asksStudentGrades) {
+    const result = await aiTools.executeTool(actor, assistant, 'notas_do_aluno', { aluno: message });
+    if (result.erro === 'sem_permissao' || result.erro === 'ferramenta_desconhecida') return null;
+    if (result.erro === 'ambiguo') return { reply: `Há mais de um aluno com esse nome: ${result.alunos.join('; ')}. Qual deles?`, toolsUsed: ['notas_do_aluno'] };
+    if (result.erro) return { reply: result.mensagem || 'Não consegui consultar as notas agora.', toolsUsed: ['notas_do_aluno'] };
+    const f = (v) => (v == null ? '—' : formatGrade(v));
+    const linhas = result.disciplinas.map((d) =>
+      `| ${d.disciplina} | ${f(d.trimestres[1])} | ${f(d.trimestres[2])} | ${f(d.trimestres[3])} | ${d.negativa ? `**${f(d.media_actual)}**` : f(d.media_actual)} |`);
+    const resumo = result.negativas.length
+      ? `Neste momento tem **${result.negativas.length} negativa(s)**: ${joinList(result.negativas)}.`
+      : 'Neste momento não tem negativas.';
+    return {
+      reply: [
+        `**${result.aluno}** — ${result.turma} (escala ${result.escala}, mínimo ${formatGrade(result.minimo)}). ${resumo}`,
+        '',
+        '| Disciplina | 1.º trim. | 2.º trim. | 3.º trim. | Média actual |',
+        '|---|---|---|---|---|',
+        ...linhas,
+        '',
+        '_A média de cada trimestre só conta com a parcial e a trimestral lançadas; o ano ainda não terminou._',
+      ].join('\n'),
+      toolsUsed: ['notas_do_aluno'],
+    };
+  }
+
+  // Administrador: rapazes / raparigas (campo sexo; nunca pelo nome).
+  const sexo = /\b(raparigas?|meninas?|alunas|sexo feminino|femininos?)\b/.test(text) ? 'F'
+    : /\b(rapazes|rapaz|meninos?|sexo masculino|masculinos?)\b/.test(text) ? 'M' : null;
+  if (actor.role === 'admin' && sexo && /\b(quantos?|quantas?|numero|lista|quais|quem)\b/.test(text)) {
+    const turmaM = text.match(/\b((?:1[0-3]|[1-9]) [a-z]{1,4}(?: [a-z])?)\b(?= e | tem| sao|\?|$)/);
+    const classeM = text.match(/\b(1[0-3]|[1-9])\s*a? classe\b/);
+    const filtros = { estado: 'ativa' };
+    let ambito = 'na escola';
+    if (classeM) { filtros.classe = Number(classeM[1]); ambito = `na ${classeM[1]}.ª classe`; }
+    else if (turmaM) { filtros.turma = turmaM[1]; ambito = 'na turma'; }
+    const total = await aiTools.executeTool(actor, assistant, 'consultar_registos', { entidade: 'alunos', operacao: 'contar', filtros });
+    const parte = await aiTools.executeTool(actor, assistant, 'consultar_registos', { entidade: 'alunos', operacao: 'listar', filtros: { ...filtros, sexo } });
+    if (total.erro || parte.erro) return null;
+    if (turmaM && total.filtros && total.filtros.turma) ambito = `na turma ${total.filtros.turma}`;
+    const nomes = (parte.linhas || []).map((l) => l.aluno);
+    const rotulo = sexo === 'F' ? 'raparigas' : 'rapazes';
+    return {
+      reply: `${ambito.charAt(0).toUpperCase()}${ambito.slice(1)} há **${total.total} aluno(s)** com matrícula activa, dos quais **${nomes.length} ${rotulo}** (segundo o campo «sexo» da ficha do aluno)` +
+        (nomes.length && nomes.length <= 15 ? `: ${joinList(nomes)}.` : '.'),
       toolsUsed: ['consultar_registos'],
     };
   }
@@ -577,21 +675,7 @@ async function routeWithoutAI(assistant, actor, message) {
     if (!aulas.length) {
       return { reply: 'Ainda não há horário registado para a sua turma. Se acha que é um engano, contacte a secretaria.', toolsUsed: ['meu_horario'] };
     }
-    const porDia = new Map();
-    const DIAS = { segunda: 'Segunda', terca: 'Terça', quarta: 'Quarta', quinta: 'Quinta', sexta: 'Sexta', sabado: 'Sábado' };
-    for (const a of aulas) {
-      const key = aiAutonomy.normalizeText(a.dia).replace(/ feira$/, '');
-      const dia = DIAS[key] || String(a.dia || '');
-      const sala = a.sala ? (/^(sala|lab)/i.test(a.sala) ? a.sala : `sala ${a.sala}`) : '';
-      if (!porDia.has(dia)) porDia.set(dia, []);
-      porDia.get(dia).push(`${a.inicio}–${a.fim} ${a.disciplina}${sala ? ` (${sala})` : ''}`);
-    }
-    return {
-      reply: 'O seu horário:\n' + Array.from(porDia.entries())
-        .map(([dia, linhas]) => `- **${dia}:** ${linhas.join('; ')}`)
-        .join('\n'),
-      toolsUsed: ['meu_horario'],
-    };
+    return { reply: formatHorario(aulas, 'O seu horário', text), toolsUsed: ['meu_horario'] };
   }
 
   if (asksTeachers) {

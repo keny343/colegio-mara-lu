@@ -13,7 +13,7 @@ const { toAngolanPortuguese } = require('./ai.language');
 // dados não permitem (ex.: "conta activa" não quer dizer "vai às aulas").
 const CARD_MEANINGS = Object.freeze({
   'Alunos registados': 'Alunos registados: alunos com ficha no sistema, matriculados ou não.',
-  'Alunos activos': 'Alunos activos: alunos cuja conta de acesso ao sistema está activa. Não diz se o aluno frequenta as aulas nem se usa o portal.',
+  'Alunos activos': 'Alunos activos: alunos com matrícula activa numa turma activa, ou seja, os que frequentam o ano lectivo.',
   'Professores': 'Professores: contas com o perfil de professor.',
   'Cursos activos': 'Cursos activos: cursos marcados como activos no catálogo; não quer dizer que tenham alunos.',
   'Turmas activas': 'Turmas activas: turmas marcadas como activas; não diz quantos alunos têm.',
@@ -178,23 +178,22 @@ function buildUnavailableReply() {
 }
 
 function buildUnmatchedReply(message) {
-  const catalogue = aiMetrics
-    .listMetrics()
-    .slice(0, 8)
-    .map((item) => `• ${item.name}`)
-    .join('\n');
   return [
-    'Não identifiquei um indicador concreto na sua pergunta.',
-    'Pode perguntar, por exemplo: total de alunos, alunos activos, distribuição por curso, matrículas por estado, taxa de aprovação (notas positivas) ou resumo executivo.',
-    'Indicadores disponíveis:',
-    catalogue,
-    `Pergunta recebida: «${String(message || '').slice(0, 120)}».`,
+    `Não consegui ligar «${String(message || '').slice(0, 120)}» a um indicador. Experimente uma destas formas:`,
+    '- **Visão geral:** «Mostra o painel da direcção», «Faz um diagnóstico geral da escola», «Que indicadores estão a vermelho?»',
+    '- **Alunos:** «Quem são os 5 melhores alunos da 9.ª classe?», «Que alunos estão em risco?», «Alunos com negativa a Matemática na 9.ª A»',
+    '- **Turmas e disciplinas:** «Qual é a turma com mais negativas?», «Em que disciplinas os alunos têm mais dificuldade?»',
+    '- **Professores:** «Que professores têm notas por lançar?», «Qual é o professor com mais alunos negativos?»',
+    '- **Resultado do ano:** «Quantos alunos transitam de classe?», «Resultado do ano da 7.ª A»',
+    '- **Escola:** «Qual é a taxa de abandono?», «Compara os cursos», «Qual é a ocupação das vagas?», «Existe relação entre faltas e negativas?»',
+    `Há ${aiMetrics.listMetrics().length} indicadores no total.`,
   ].join('\n');
 }
 
 const LANGUAGE_RULES = [
   'Quando dois indicadores aparecem relacionados (ex.: faltas e negativas), diz sempre que é uma associação e que não prova que um cause o outro.',
   'Sê exacto com proporções: 50 % é metade (não "mais de metade"); usa os números da tabela tal como estão.',
+  'Se houver alunos incompletos (notas por lançar), diz sempre quantos são e que não contam como reprovados; uma taxa calculada só sobre os já decididos tem de o dizer.',
   'Se a tabela ou as leituras trazem nomes (professores, turmas, disciplinas), usa-os quando forem pedidos; nunca digas que os nomes não estão disponíveis quando aparecem nos dados.',
   'Se o pedido não cabe no indicador mostrado, diz qual indicador responde (ex.: «Lançamento de notas por professor e turma») em vez de dizer que a informação não existe.',
   'Explica de forma clara o significado dos números para a direcção, que não é da área de informática.',

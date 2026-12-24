@@ -81,9 +81,10 @@ const ENTITIES = Object.freeze({
            JOIN turmas t ON t.id = m.turma_id
            LEFT JOIN cursos c ON c.id = t.curso_id`,
     count: 'COUNT(DISTINCT a.id)',
-    list: `DISTINCT a.nome AS aluno, t.serie_classe AS classe, t.nome AS turma, c.nome AS curso, m.ano_letivo, m.status AS estado_matricula`,
+    list: `DISTINCT a.nome AS aluno, a.sexo, t.serie_classe AS classe, t.nome AS turma, c.nome AS curso, m.ano_letivo, m.status AS estado_matricula`,
     order: 'a.nome',
     filters: {
+      sexo: 'a.sexo = ?',
       classe: 't.serie_classe = ?',
       curso: 'c.nome LIKE ?',
       turma: 't.nome LIKE ?',
@@ -190,8 +191,10 @@ function matchStoredName(term, names) {
     if (at >= 0) return chars.slice(at, at + Array.from(wanted).length).join('');
   }
   // Sem pontuação ("9 a" ↔ "9.ª A"): devolve o nome inteiro.
-  const bare = (t) => fold(t).replace(/[^a-z0-9]/g, '');
-  const wantedBare = bare(wanted);
+  // «ª»/«º» saem por inteiro: o texto normalizado da pergunta já os perdeu
+  // («10.ª INF-A» → «10 inf a»).
+  const bare = (t) => fold(String(t || '').replace(/[ªº]/g, '')).replace(/[^a-z0-9]/g, '');
+  const wantedBare = bare(term);
   if (wantedBare.length >= 2) {
     const exact = names.find((n) => bare(n) === wantedBare);
     if (exact) return exact;
@@ -311,6 +314,20 @@ const TOOLS = [
           sala: h.sala || null,
         })),
       }));
+    },
+  },
+  {
+    name: 'horario',
+    description: 'Horário semanal de uma turma (dia, hora, disciplina, sala, professor) ou, para um professor sem turma indicada, o seu próprio horário. Parâmetro turma: o nome da turma (ex.: «7.ª A»).',
+    parameters: {
+      type: 'object',
+      properties: { turma: { type: 'string', description: 'Nome da turma, ex.: 7.ª A. Vazio = horário do próprio professor.' } },
+      additionalProperties: false,
+    },
+    assistants: ['general', 'institutional'],
+    allowed: (user) => ['professor', 'coordenador', 'admin'].includes(user.role),
+    async run(user, input = {}) {
+      return horarioStaff(user, input.turma || '');
     },
   },
   {
@@ -516,6 +533,21 @@ const TOOLS = [
     },
   },
   {
+    name: 'notas_do_aluno',
+    description: 'Notas de um aluno pelo nome, em todas as disciplinas que o utilizador pode ver: média de cada trimestre fechado, média actual e disciplinas com negativa. Parâmetro aluno: o nome (ou parte dele).',
+    parameters: {
+      type: 'object',
+      properties: { aluno: { type: 'string', description: 'Nome do aluno, completo ou parcial.' } },
+      required: ['aluno'],
+      additionalProperties: false,
+    },
+    assistants: ['general', 'institutional'],
+    allowed: (user) => canSeeGrades(user) || user.role === 'professor',
+    async run(user, args = {}) {
+      return notasDoAluno(user, args.aluno || '');
+    },
+  },
+  {
     name: 'pauta_da_turma',
     description: 'Pauta final de uma turma: resultado de cada aluno (aprovado, recurso, reprovado ou incompleto) e disciplinas negativas ou em falta.',
     parameters: {
@@ -600,6 +632,7 @@ const TOOLS = [
             disciplina: { type: 'string' },
             ano_letivo: { type: 'integer' },
             estado: { type: 'string', description: 'Ex.: ativa, pendente, aprovada, rejeitada.' },
+            sexo: { type: 'string', enum: ['M', 'F'], description: 'Só para alunos: M ou F (o campo registado; nunca deduzir pelo nome).' },
           },
           additionalProperties: false,
         },
@@ -647,6 +680,126 @@ function toolsFor(user, assistant) {
 const MAX_TURMAS_RISCO = 20;
 const MAX_ALUNOS_POR_TURMA = 12;
 
+/** Horário de uma turma (pelo nome) ou do próprio professor. */
+async function horarioStaff(user, turmaTexto) {
+  const norm = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+  const [turmas] = await db.query('SELECT id, nome FROM turmas WHERE ativo = 1');
+  const pedido = norm(turmaTexto);
+  const turma = pedido
+    ? [...turmas].sort((a, b) => String(b.nome).length - String(a.nome).length).find((t) => pedido.includes(norm(t.nome)))
+    : null;
+  if (pedido && !turma && user.role !== 'professor') {
+    return { erro: 'turma_nao_encontrada', mensagem: 'Indique o nome da turma, por exemplo «7.ª A».', turmas: turmas.map((t) => t.nome) };
+  }
+  const params = [];
+  let where;
+  if (turma) {
+    where = 'h.turma_id = ?';
+    params.push(turma.id);
+  } else {
+    where = 'EXISTS (SELECT 1 FROM turma_professores tp WHERE tp.turma_id = h.turma_id AND tp.disciplina_id = h.disciplina_id AND tp.professor_id = ?)';
+    params.push(user.id);
+  }
+  const [rows] = await db.query(
+    `SELECT h.dia_semana, h.hora_inicio, h.hora_fim, h.sala, d.nome AS disciplina, t.nome AS turma,
+            (SELECT MIN(u.nome) FROM turma_professores tp2 INNER JOIN usuarios u ON u.id = tp2.professor_id
+              WHERE tp2.turma_id = h.turma_id AND tp2.disciplina_id = h.disciplina_id) AS professor
+     FROM horarios h
+     INNER JOIN disciplinas d ON d.id = h.disciplina_id
+     INNER JOIN turmas t ON t.id = h.turma_id AND t.ativo = 1
+     WHERE ${where}
+     ORDER BY FIELD(h.dia_semana, 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'), h.hora_inicio`,
+    params
+  );
+  return {
+    ambito: turma ? `turma ${turma.nome}` : 'o seu horário',
+    aulas: rows.map((h) => ({
+      dia: h.dia_semana,
+      inicio: String(h.hora_inicio || '').slice(0, 5),
+      fim: String(h.hora_fim || '').slice(0, 5),
+      disciplina: h.disciplina,
+      turma: h.turma,
+      sala: h.sala || null,
+      professor: h.professor || null,
+    })),
+  };
+}
+
+/** Notas de um aluno pelo nome, dentro do que o utilizador pode ver. */
+async function notasDoAluno(user, nomeTexto) {
+  const palavras = (t) => fold(t).replace(/[^a-z\s]/g, ' ').split(/\s+/).filter((p) => p.length >= 3);
+  const pedido = new Set(palavras(nomeTexto));
+  if (!pedido.size) return { erro: 'argumentos_invalidos', mensagem: 'Indique o nome do aluno.' };
+  const acesso = await TOOLS.find((t) => t.name === 'listar_turmas').run(user);
+  const turmas = acesso.turmas || [];
+  if (!turmas.length) return { erro: 'sem_permissao', mensagem: 'Não tem turmas atribuídas.' };
+  const turmaIds = [...new Set(turmas.map((t) => Number(t.turma_id)))];
+  // Professor sem coordenação: só as disciplinas que lecciona.
+  const soDisciplinas = user.role === 'professor' && !rules.temEscopoCoordenacao(user)
+    ? new Set(turmas.map((t) => `${t.turma_id}|${t.disciplina_id}`)) : null;
+  const [alunos] = await db.query(
+    `SELECT m.id AS matricula_id, a.nome AS aluno, t.id AS turma_id, t.nome AS turma, t.serie_classe AS classe
+     FROM matriculas m
+     JOIN alunos a ON a.id = m.aluno_id
+     JOIN turmas t ON t.id = m.turma_id AND t.ativo = 1
+     WHERE m.status = 'ativa' AND t.id IN (?)`,
+    [turmaIds]
+  );
+  const pontuados = alunos.map((a) => {
+    const nome = palavras(a.aluno);
+    return { ...a, acertos: nome.filter((p) => pedido.has(p)).length, total: nome.length };
+  }).filter((a) => a.acertos >= Math.min(2, a.total)).sort((x, y) => y.acertos - x.acertos);
+  // Primeiro, quem tem o nome todo na pergunta; só depois os parecidos.
+  const exactos = pontuados.filter((a) => a.acertos === a.total);
+  const melhor = exactos.length ? exactos : pontuados.filter((a) => a.acertos === (pontuados[0] || {}).acertos);
+  if (!exactos.length) {
+    return {
+      erro: 'nao_encontrado',
+      mensagem: 'Não encontrei esse aluno nas turmas a que tem acesso.' +
+        (melhor.length ? ` Nomes parecidos: ${melhor.slice(0, 4).map((a) => `${a.aluno} (${a.turma})`).join('; ')}.` : ''),
+    };
+  }
+  if (melhor.length > 1) {
+    return { erro: 'ambiguo', mensagem: 'Há mais de um aluno com esse nome.', alunos: melhor.slice(0, 5).map((a) => `${a.aluno} (${a.turma})`) };
+  }
+  const al = melhor[0];
+  const [rows] = await db.query(
+    `SELECT n.disciplina_id, d.nome AS disciplina, n.periodo, n.nota
+     FROM notas n JOIN disciplinas d ON d.id = n.disciplina_id
+     WHERE n.matricula_id = ?`,
+    [al.matricula_id]
+  );
+  const { max } = rules.limitesNota(al.classe);
+  const minimo = max / 2;
+  const porDisc = new Map();
+  for (const r of rows) {
+    if (soDisciplinas && !soDisciplinas.has(`${al.turma_id}|${r.disciplina_id}`)) continue;
+    const per = rules.normalizarPeriodoKey(r.periodo);
+    if (!rules.PERIODOS_VALIDOS.includes(per)) continue;
+    if (!porDisc.has(r.disciplina)) porDisc.set(r.disciplina, {});
+    porDisc.get(r.disciplina)[per] = Number(r.nota);
+  }
+  const disciplinas = [...porDisc.entries()].map(([disciplina, p]) => {
+    const tri = [1, 2, 3].map((t) => (p[`${t}PP`] != null && p[`${t}PT`] != null ? Math.round(((p[`${t}PP`] + p[`${t}PT`]) / 2) * 10) / 10 : null));
+    const actual = rules.mediaPeriodos(p);
+    return {
+      disciplina,
+      trimestres: { 1: tri[0], 2: tri[1], 3: tri[2] },
+      media_actual: actual == null ? null : Number(actual),
+      negativa: actual != null && Number(actual) < minimo,
+    };
+  }).sort((a, b) => a.disciplina.localeCompare(b.disciplina, 'pt'));
+  return {
+    aluno: al.aluno,
+    turma: al.turma,
+    escala: `0 a ${max}`,
+    minimo,
+    disciplinas,
+    negativas: disciplinas.filter((d) => d.negativa).map((d) => d.disciplina),
+  };
+}
+
 async function alunosEmRisco(user, turmaId = null) {
   const listar = TOOLS_BY_NAME.get('listar_turmas');
   const visiveis = await listar.run(user, {});
@@ -673,28 +826,48 @@ async function alunosEmRisco(user, turmaId = null) {
     `SELECT t.id AS turma_id, t.nome AS turma, t.serie_classe AS classe,
             m.id AS matricula_id, a.nome AS aluno,
             d.id AS disciplina_id, d.nome AS disciplina, d.disciplina_chave,
+            up.nome AS professor,
             n.periodo, n.nota
      FROM turmas t
      JOIN matriculas m ON m.turma_id = t.id AND m.status = 'ativa'
      JOIN alunos a ON a.id = m.aluno_id
      JOIN turma_professores tp ON tp.turma_id = t.id
      JOIN disciplinas d ON d.id = tp.disciplina_id
+     LEFT JOIN usuarios up ON up.id = tp.professor_id
      LEFT JOIN notas n ON n.matricula_id = m.id AND n.disciplina_id = d.id
      WHERE t.id IN (?) ${filtroDisciplina}
      ORDER BY t.serie_classe, t.nome, a.nome, d.nome`,
     params
   );
 
+  // Até onde a turma já avançou (o período mais adiantado com notas em
+  // qualquer disciplina). Só os períodos até aí estão em atraso — a mesma
+  // regra do painel da direcção; o período em curso não conta como atraso.
+  const [progRows] = await db.query(
+    `SELECT m.turma_id, n.periodo
+     FROM notas n
+     JOIN matriculas m ON m.id = n.matricula_id AND m.status = 'ativa'
+     WHERE m.turma_id IN (?)
+     GROUP BY m.turma_id, n.periodo`,
+    [turmaIds]
+  );
+  const progresso = new Map();
+  for (const r of progRows || []) {
+    const idx = rules.PERIODOS_VALIDOS.indexOf(rules.normalizarPeriodoKey(r.periodo));
+    if (idx >= 0) progresso.set(Number(r.turma_id), Math.max(progresso.get(Number(r.turma_id)) ?? -1, idx));
+  }
+
   const turmas = new Map();
   for (const r of rows) {
     if (!turmas.has(r.turma_id)) {
-      turmas.set(r.turma_id, { turma_id: r.turma_id, turma: r.turma, classe: r.classe, alunos: new Map(), porLancar: new Map() });
+      turmas.set(r.turma_id, { turma_id: r.turma_id, turma: r.turma, classe: r.classe, alunos: new Map(), porLancar: new Map(), professores: new Map() });
     }
     const t = turmas.get(r.turma_id);
     const key = `${r.matricula_id}`;
     if (!t.alunos.has(key)) t.alunos.set(key, { aluno: r.aluno, disciplinas: new Map() });
     const al = t.alunos.get(key);
     if (!al.disciplinas.has(r.disciplina)) al.disciplinas.set(r.disciplina, {});
+    if (r.professor) t.professores.set(r.disciplina, r.professor);
     if (Number(r.disciplina_chave) === 1) t.chave = (t.chave || new Set()).add(r.disciplina);
     if (r.periodo) al.disciplinas.get(r.disciplina)[rules.normalizarPeriodoKey(r.periodo)] = r.nota;
   }
@@ -715,13 +888,14 @@ async function alunosEmRisco(user, turmaId = null) {
       const situacoes = [];
       let perto = false;
       for (const [disciplina, periodos] of al.disciplinas) {
-        for (const tri of [1, 2, 3]) {
-          const pp = periodos[`${tri}PP`] !== undefined;
-          const pt = periodos[`${tri}PT`] !== undefined;
-          if (pp !== pt) {
-            const k = `${disciplina} (${tri}.º trimestre)`;
-            t.porLancar.set(k, (t.porLancar.get(k) || 0) + 1);
-          }
+        const ate = progresso.get(Number(t.turma_id)) ?? -1;
+        const trimestresEmFalta = new Set();
+        rules.PERIODOS_VALIDOS.slice(0, ate + 1).forEach((per) => {
+          if (periodos[per] === undefined || periodos[per] === null) trimestresEmFalta.add(Number(per[0]));
+        });
+        for (const tri of trimestresEmFalta) {
+          const k = `${disciplina} (${tri}.º trimestre)`;
+          t.porLancar.set(k, (t.porLancar.get(k) || 0) + 1);
         }
         const media = rules.mediaPeriodos(periodos);
         if (media === null) continue;
@@ -757,7 +931,10 @@ async function alunosEmRisco(user, turmaId = null) {
       alunos_com_negativas: negativos.length,
       alunos_perto_do_minimo: atencao,
       lista: negativos.slice(0, MAX_ALUNOS_POR_TURMA),
-      provas_por_lancar: [...t.porLancar.entries()].map(([disciplina, alunos]) => ({ disciplina, alunos })).slice(0, 10),
+      provas_por_lancar: [...t.porLancar.entries()].map(([disciplina, alunos]) => {
+        const professor = t.professores.get(disciplina.replace(/ \(\d\.º trimestre\)$/, ''));
+        return professor ? { disciplina, alunos, professor } : { disciplina, alunos };
+      }).slice(0, 10),
       negativas_por_disciplina: [...porDisciplina.entries()]
         .map(([disciplina, alunos]) => ({ disciplina, alunos }))
         .sort((a, b) => b.alunos - a.alunos),
@@ -932,6 +1109,8 @@ module.exports = {
   educandosDaConta,
   limiteFaltas,
   alunosEmRisco,
+  horarioStaff,
+  notasDoAluno,
   REGRAS_AVALIACAO,
   ENTITIES,
   LIST_LIMIT,

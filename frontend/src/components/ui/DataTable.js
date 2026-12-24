@@ -11,6 +11,15 @@ function compareValues(a, b) {
   return String(a).localeCompare(String(b), 'pt', { numeric: true });
 }
 
+/**
+ * A column hidden on small screens (col-hide-*) must hide its header too,
+ * otherwise the remaining headers shift one column to the left.
+ */
+function headerClass(column) {
+  const hide = String(column.cellClassName || '').split(/\s+/).filter((c) => c.startsWith('col-hide'));
+  return [column.headerClassName || '', ...hide].filter(Boolean).join(' ');
+}
+
 export function DataTable({
   columns = [],
   rows = [],
@@ -69,7 +78,7 @@ export function DataTable({
               return (
                 <th
                   key={column.key}
-                  className={column.headerClassName || ''}
+                  className={headerClass(column)}
                   style={column.headerWidth ? { width: column.headerWidth } : undefined}
                   aria-sort={
                     !canSort

@@ -641,7 +641,9 @@ function createService({ db = database, uuid = crypto.randomUUID } = {}) {
 
 
   async function listTeacherTasks(professorId) {
-    const safeProfessorId = Number(professorId);
+    // Aceita o id ou { professorId } (forma usada pelo controller).
+    const raw = professorId && typeof professorId === 'object' ? professorId.professorId : professorId;
+    const safeProfessorId = Number(raw);
     if (!Number.isInteger(safeProfessorId) || safeProfessorId <= 0) {
       throw createError('Professor inválido.', 400, 'AI_INTERVENTION_INVALID_PROFESSOR');
     }

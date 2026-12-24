@@ -92,7 +92,7 @@ export default function ProfessorMateriais() {
 
       <Card title="Publicar novo material" className="mat-card">
         <form onSubmit={enviar}>
-          <FormField label="Título *" htmlFor="mat-titulo" required>
+          <FormField label="Título" htmlFor="mat-titulo" required>
             <Input id="mat-titulo" value={form.titulo} onChange={e => setForm({ ...form, titulo: e.target.value })} placeholder="Ex: Ficha de exercícios — Capítulo 3" required />
           </FormField>
           <div className="form-row">
@@ -107,13 +107,15 @@ export default function ProfessorMateriais() {
                 <option value="">—</option>
                 {disciplinas
                   .filter(d => !form.turma_id || String(d.turma_id) === String(form.turma_id))
+                  // Sem turma escolhida, cada disciplina aparece uma só vez.
+                  .filter((d, i, lista) => lista.findIndex(x => String(x.disciplina_id) === String(d.disciplina_id)) === i)
                   .map(d => (
                     <option key={d.disciplina_id} value={d.disciplina_id}>{d.disciplina_nome}</option>
                   ))}
               </Select>
             </FormField>
           </div>
-          <FormField label="Ficheiro *" htmlFor="material-file-input" required hint="PDF, Word, imagem ou vídeo. Máximo 50 MB.">
+          <FormField label="Ficheiro" htmlFor="material-file-input" required hint="PDF, Word, imagem ou vídeo. Máximo 50 MB.">
             <Input id="material-file-input" type="file" accept=".pdf,.mp4,.webm,.mov,.jpg,.jpeg,.png,.webp,.doc,.docx" onChange={e => setForm({ ...form, arquivo: e.target.files?.[0] || null })} />
           </FormField>
           <Button type="submit" variant="primary" icon={<Upload size={16} />} loading={saving}>

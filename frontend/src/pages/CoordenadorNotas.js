@@ -366,7 +366,8 @@ export default function CoordenadorNotas({ modoProfessor = false }) {
   if (loading) return <LoadingState />;
 
   const turmaSel = turmas.find(t => String(t.id) === String(turmaId));
-  const titulo = professor && !podeEditarNotas(user) ? 'Lançamento de notas' : 'Notas — coordenação';
+  const eAdmin = user?.role === 'admin';
+  const titulo = professor && !podeEditarNotas(user) ? 'Lançamento de notas' : eAdmin ? 'Notas — direcção' : 'Notas — coordenação';
 
   return (
     <div className="page-container">
@@ -377,8 +378,10 @@ export default function CoordenadorNotas({ modoProfessor = false }) {
         <h2 className="page-header-title"><ClipboardList size={22} />{titulo}</h2>
         <p className="page-header-sub">
           {professor && !podeEditarNotas(user)
-            ? 'Lance as notas das disciplinas que leciona. Depois de guardadas, só o coordenador pode alterá-las.'
-            : 'Como coordenador, consulta notas no seu ciclo ou curso e altera apenas notas já lançadas pelos professores.'}
+            ? 'Lance as notas das disciplinas que lecciona. Depois de guardadas, só o coordenador pode alterá-las.'
+            : eAdmin
+              ? 'Consulte as notas e a pauta final de todas as turmas e corrija notas já lançadas pelos professores.'
+              : 'Como coordenador, consulta notas no seu ciclo ou curso e altera apenas notas já lançadas pelos professores.'}
           {' '}3 trimestres: prova parcial + prova trimestral em cada trimestre.
           {serieClasse != null && serieClasse <= 6 ? ' Escala 0–10.' : serieClasse != null ? ' Escala 0–20.' : ''}
         </p>

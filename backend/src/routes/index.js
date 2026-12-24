@@ -153,12 +153,13 @@ router.put('/staff/turmas/:id', adminMiddleware, atualizarTurma);
 router.post('/staff/atribuir-professor', staffMiddleware, atribuirProfessor);
 
 // ===== PORTAL DO ALUNO =====
-const { minhaMatricula, minhasDisciplinasAluno, meusHorarios, minhasNotas, minhasFaltas } = require('../controllers/alunoPortalController');
+const { minhaMatricula, minhasDisciplinasAluno, meusHorarios, minhasNotas, minhasFaltas, meuResultadoFinal } = require('../controllers/alunoPortalController');
 router.get('/aluno/matricula',    authMiddleware, minhaMatricula);
 router.get('/aluno/disciplinas',  authMiddleware, minhasDisciplinasAluno);
 router.get('/aluno/horarios',     authMiddleware, meusHorarios);
 router.get('/aluno/notas',        authMiddleware, minhasNotas);
 router.get('/aluno/faltas',       authMiddleware, minhasFaltas);
+router.get('/aluno/resultado-final', authMiddleware, meuResultadoFinal);
 
 // ===== PROFESSOR =====
 router.get('/professor/minhas-disciplinas', professorMiddleware, minhasDisciplinas);

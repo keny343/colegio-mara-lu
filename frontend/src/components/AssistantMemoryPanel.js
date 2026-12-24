@@ -55,7 +55,7 @@ export default function AssistantMemoryPanel({ assistant, refreshKey = 0, disabl
       </div>
       {memories.length === 0 ? (
         <p className="ai-memory-empty">
-          Escreve “Lembra-te que …” para eu guardar algo para as próximas conversas.
+          Escreva «Lembra-te que …» para eu guardar algo para as próximas conversas.
         </p>
       ) : (
         <ul>

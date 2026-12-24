@@ -75,6 +75,12 @@ const PAGE_DETAILS = [
   '- «Calendário» (aluno): página "Calendário Escolar", com o mês actual; as setas mudam de mês. Mostra o horário das aulas da turma e alguns eventos escolares. Não tem filtros nem exportação.',
   '- «Início do Portal» (aluno): secções "Notificações recentes", "As minhas disciplinas", "Horários" e "Notas e Médias".',
   '- «Faltas» (aluno): lista das faltas registadas; é aqui que se pede a justificação de uma falta.',
+  '- «Inscrições» (admin)(coordenador): lista com pesquisa e filtros de estado e ano. Em cada linha: o ícone do olho («Ver detalhes») abre os dados e documentos; o botão «Alterar status» abre a janela "Alterar Status", com «Novo Status» (Pendente, Em análise, Aprovada, Rejeitada, Cancelada) e «Observação (interna)». Ao escolher Aprovada aparece «Turma (matrícula académica)»: escolhendo a turma, a matrícula é criada logo; «Aprovar sem turma» deixa a matrícula para depois. Ao escolher Rejeitada é obrigatório o «Motivo da Rejeição», que o encarregado vê. No fim, «Confirmar».',
+  '- «Académico» (admin)(coordenador): separadores Cursos, Disciplinas, Turmas, Horários, Atribuir Professor e Classes. Para matricular um aluno já aprovado: separador «Turmas» → botão «+» (Matricular) na linha da turma → escolher o «Aluno» → «Confirmar matrícula». Professores atribuem-se no separador «Atribuir Professor»; horários no separador «Horários».',
+  '- «Notas» (admin)(coordenador): escolher «Turma», «Disciplina» e «Trimestre». Cada nota já lançada tem uma caixa editável e, ao lado, o botão de guardar (ícone da disquete). Para corrigir: alterar o valor e carregar no botão de guardar dessa célula. Por baixo está a «Pauta final» da turma, onde se lançam também as notas de recurso.',
+  '- «Lançar notas» (professor): escolher «Turma», «Disciplina» e «Trimestre», escrever cada nota e carregar no botão de guardar ao lado. Depois de guardada, só o coordenador ou a direcção a podem alterar.',
+  '- «Registar Faltas» (professor): escolher a turma, depois «Aluno», «Disciplina», «Data da Falta» e, se houver, a «Justificativa»; carregar em «Registar Falta».',
+  '- «Justificações» (professor): pedidos de justificação enviados pelos alunos das suas turmas; em cada pedido escolhe-se «Aprovar» ou «Rejeitar» (com observação obrigatória ao rejeitar).',
 ].join('\n');
 
 const COMMON_GUIDE_BASE = [
@@ -169,6 +175,69 @@ function buildGeneralSystemGuide(userRole) {
     OUT_OF_SCOPE,
     `Adapte sempre a resposta ao perfil "${role}". Não descreva operações administrativas a quem não é administrador.`,
   ].join('\n\n');
+}
+
+/**
+ * Respostas fixas a «como faço…» das tarefas mais pedidas, com os passos
+ * reais dos ecrãs (confirmados no frontend). Devolve null se não se aplicar.
+ */
+function howToReply(userRole, message) {
+  const role = ROLE_GUIDES[userRole] ? userRole : 'aluno';
+  const n = normalizeIntentText(message).replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ');
+  const comoFaco = /\b(como|onde|de que forma|o que faco|passos?)\b/.test(n);
+  if (!comoFaco) return null;
+  const staff = role === 'admin' || role === 'coordenador';
+
+  if (staff && /\b(aprov\w*|decid\w*|rejeit\w*)\b/.test(n) && /\binscric/.test(n)) {
+    return [
+      'Para decidir uma inscrição:',
+      '1. Abra «Inscrições» e encontre o pedido (pode pesquisar pelo nome ou filtrar pelo estado).',
+      '2. Se quiser ver os dados e documentos primeiro, carregue no ícone do olho («Ver detalhes»).',
+      '3. Carregue em «Alterar status» na linha do pedido.',
+      '4. Em «Novo Status» escolha **Aprovada**. Aparece «Turma (matrícula académica)»: escolha a turma e o aluno fica logo matriculado. Se ainda não souber a turma, escolha «Aprovar sem turma».',
+      '5. Carregue em «Confirmar». O aluno recebe a notificação e a conta fica activa.',
+      '',
+      'Se aprovou sem turma, matricule depois em «Académico» → separador «Turmas» → botão «+» (Matricular) na linha da turma → escolha o aluno → «Confirmar matrícula».',
+      'Para rejeitar, escolha **Rejeitada** e escreva o «Motivo da Rejeição» (o encarregado vê-o).',
+    ].join('\n');
+  }
+
+  if (staff && /\b(matricul\w*|coloc\w*|ponho|por|meter|adicion\w*)\b/.test(n) && /\bturma\b/.test(n)) {
+    return 'Para matricular um aluno numa turma: abra «Académico» → separador «Turmas» → carregue no botão «+» (Matricular) na linha da turma → escolha o «Aluno» → «Confirmar matrícula». Se o aluno ainda tem a inscrição por decidir, pode fazê-lo de uma vez em «Inscrições» → «Alterar status» → Aprovada → escolher a turma.';
+  }
+
+  if (/\b(alter\w*|corrig\w*|corrijo|mud\w*|edit\w*|rectific\w*)\b/.test(n) && /\bnotas?\b/.test(n)) {
+    if (staff) {
+      return [
+        'Para corrigir uma nota já lançada:',
+        '1. Abra «Notas».',
+        '2. Escolha a «Turma», a «Disciplina» e o «Trimestre».',
+        '3. Na linha do aluno, altere o valor na caixa da prova (parcial ou trimestral).',
+        '4. Carregue no botão de guardar (ícone da disquete) ao lado dessa caixa.',
+        role === 'coordenador' ? 'Só pode alterar notas das turmas do seu ciclo ou curso.' : 'A alteração fica registada.',
+      ].join('\n');
+    }
+    if (role === 'professor') {
+      return 'Depois de guardada, uma nota só pode ser alterada pelo coordenador do seu ciclo ou curso, ou pela direcção. Envie-lhes uma mensagem em «Mensagens» a dizer a turma, a disciplina, o aluno, a prova e o valor correcto.';
+    }
+  }
+
+  if (/\bfaltas?\b/.test(n)) {
+    if (role === 'professor') {
+      if (/\bjustific/.test(n)) return 'Os pedidos de justificação dos alunos aparecem em «Justificações»: em cada pedido escolha «Aprovar» ou «Rejeitar» (ao rejeitar, a observação é obrigatória). Se o aluno não fez pedido mas tem justificação, ao registar a falta em «Registar Faltas» pode escrevê-la no campo «Justificativa».';
+      return 'Para registar uma falta: abra «Registar Faltas», escolha a turma e depois o «Aluno», a «Disciplina» e a «Data da Falta»; se houver justificação, escreva-a em «Justificativa». Carregue em «Registar Falta».';
+    }
+    if (staff) {
+      return 'As faltas são registadas pelos professores (menu «Registar Faltas») e as justificações pedidas pelos alunos são decididas pelo professor da disciplina (menu «Justificações»). A direcção e a coordenação não têm um ecrã para alterar faltas. ' +
+        (role === 'admin'
+          ? 'Para as consultar, use o Assistente de BI em «Assistentes IA», por exemplo «quais são os alunos com mais faltas injustificadas?» ou «qual é a assiduidade por turma?».'
+          : 'Para saber as faltas de um aluno, peça ao professor da disciplina ou à direcção.');
+    }
+    if (role === 'aluno' && /\bjustific/.test(n)) {
+      return 'Abra «Faltas», encontre a falta injustificada e carregue em «Justificar». Escreva o motivo e, se tiver, anexe o comprovativo. O professor da disciplina decide o pedido.';
+    }
+  }
+  return null;
 }
 
 function buildGeneralMockReply(userRole, message) {
@@ -302,6 +371,7 @@ function buildGeneralMockReplyText(userRole, message) {
 }
 
 module.exports = {
+  howToReply,
   COMMON_GUIDE,
   commonGuideFor,
   PAGE_DETAILS,

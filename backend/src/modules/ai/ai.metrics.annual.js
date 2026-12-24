@@ -355,6 +355,105 @@ function build({ analyticsDb, timeout, loadStudentAcademicMatrix }) {
       },
     },
 
+    alunos_negativa_disciplina: {
+      id: 'alunos_negativa_disciplina',
+      name: 'Alunos com negativa numa disciplina',
+      description: 'Alunos com média actual abaixo do mínimo numa disciplina, por turma ou classe.',
+      formula: 'média actual = média das médias trimestrais já lançadas; negativa = abaixo de 5 (0–10) ou de 10 (0–20)',
+      source: 'matriculas, turmas, notas, currículo da turma',
+      period: 'ano lectivo actual',
+      chart: 'bar',
+      keywords: [],
+      async run(question) {
+        const matrix = await loadStudentAcademicMatrix();
+        const q = ` ${norm(question)} `;
+        const nomes = [...new Set(matrix.flatMap((s) => (s.disciplinas || []).map((d) => d.disciplina)))]
+          .sort((a, b) => b.length - a.length);
+        const disciplina = nomes.find((d) => q.includes(` ${norm(d)} `));
+        if (!disciplina) return { insufficientData: true, cards: [], rows: [], extra: { precisa: 'Indique a disciplina, por exemplo: «alunos com negativa a Matemática na 9.ª A».' } };
+        const classe = extrairClasse(question);
+        const turma = extrairTurma(question, [...new Set(matrix.map((s) => s.turma))]);
+        const rows = [];
+        let avaliados = 0;
+        for (const s of matrix) {
+          if ((classe !== null && Number(s.classe) !== classe) || (turma && s.turma !== turma)) continue;
+          const d = (s.disciplinas || []).find((x) => x.disciplina === disciplina);
+          if (!d) continue;
+          const m = decision.mediaActual(d);
+          if (m == null) continue;
+          avaliados += 1;
+          const minimo = Number(s.classe) <= 6 ? 5 : 10;
+          if (m < minimo) rows.push({ aluno: s.aluno, turma: s.turma, media: r1(m), escala: `0–${minimo * 2}` });
+        }
+        rows.sort((a, b) => a.media - b.media);
+        const ambito = [turma, classe !== null && !turma ? `${classe}.ª classe` : null].filter(Boolean).join(' · ');
+        return {
+          period: `${disciplina}${ambito ? ` · ${ambito}` : ''} · ano lectivo actual`,
+          individualData: true,
+          cards: [
+            { label: 'Alunos avaliados', value: avaliados },
+            { label: `Com negativa a ${disciplina}`, value: rows.length },
+            { label: 'Com negativa (%)', value: pct(rows.length, avaliados) ?? 0 },
+          ],
+          chart: { type: 'bar', title: `Média actual a ${disciplina}`, dataKey: 'valor', nameKey: 'etiqueta', data: rows.map((r) => ({ etiqueta: r.aluno, valor: r.media })) },
+          table: { columns: [{ key: 'aluno', label: 'Aluno' }, { key: 'turma', label: 'Turma' }, { key: 'media', label: 'Média actual' }, { key: 'escala', label: 'Escala' }], rows },
+          rows,
+          extra: { disciplina },
+        };
+      },
+    },
+
+    seguimento_decisoes: {
+      id: 'seguimento_decisoes',
+      name: 'Efeito dos alertas enviados',
+      description: 'Para cada alerta enviado aos professores e coordenadores, o valor de partida e o de hoje (alunos com negativas ou notas por lançar).',
+      formula: 'resolvido = valor de hoje 0; a melhorar = desceu; sem alteração = igual; piorou = subiu',
+      source: 'notificações enviadas, alunos em risco, lançamento de notas',
+      period: 'alertas dos últimos 60 dias',
+      chart: 'bar',
+      keywords: [],
+      async run() {
+        const info = await require('./ai.alerts').seguimento();
+        if (!info.decisoes || !info.decisoes.length) {
+          return { insufficientData: true, cards: [], rows: [], extra: { precisa: 'Ainda não foram enviados alertas: não há decisões para acompanhar. Os alertas preparam-se no painel da direcção (Dashboard).' } };
+        }
+        const r = info.resumo;
+        const rows = info.decisoes.map((d) => ({ destinatario: d.destinatario, alerta: d.tipo === 'notas' ? 'Notas por lançar' : 'Alunos com negativas', antes: d.valor_inicial, hoje: d.valor_actual ?? '—', estado: d.estado }));
+        return {
+          cards: [
+            { label: 'Alertas acompanhados', value: r.total },
+            { label: 'Resolvidos', value: r.resolvidos },
+            { label: 'A melhorar', value: r.a_melhorar },
+            { label: 'Sem alteração', value: r.sem_alteracao },
+            { label: 'Pioraram', value: r.piorou },
+          ],
+          chart: { type: 'bar', title: 'Resultado dos alertas', dataKey: 'valor', nameKey: 'etiqueta', data: [
+            { etiqueta: 'Resolvidos', valor: r.resolvidos }, { etiqueta: 'A melhorar', valor: r.a_melhorar },
+            { etiqueta: 'Sem alteração', valor: r.sem_alteracao }, { etiqueta: 'Pioraram', valor: r.piorou }] },
+          table: { columns: [{ key: 'destinatario', label: 'Destinatário' }, { key: 'alerta', label: 'Alerta' }, { key: 'antes', label: 'Antes' }, { key: 'hoje', label: 'Hoje' }, { key: 'estado', label: 'Resultado' }], rows },
+          rows,
+        };
+      },
+    },
+
+    dados_inexistentes: {
+      id: 'dados_inexistentes',
+      name: 'Informação que o sistema não regista',
+      description: 'Perguntas sobre dados que não existem no sistema (propinas e pagamentos, aniversários, presenças por aula).',
+      formula: '—',
+      source: '—',
+      period: '—',
+      chart: null,
+      keywords: [],
+      async run(question) {
+        const n = norm(question);
+        const o = /propina|pagament|divida|mensalidad|receita|financ/.test(n) ? 'propinas, pagamentos ou dívidas (não há módulo financeiro)'
+          : /aniversari|fazem anos/.test(n) ? 'aniversários (o BI não lista datas de nascimento)'
+            : 'presenças em cada prova ou aula (só se registam as notas e as faltas)';
+        return { insufficientData: true, cards: [], rows: [], extra: { precisa: `O sistema não regista ${o}, por isso não posso calcular este indicador. Não interprete a falta de dados como zero.` } };
+      },
+    },
+
     ocupacao_vagas: {
       id: 'ocupacao_vagas',
       name: 'Ocupação das vagas',
@@ -425,6 +524,9 @@ function build({ analyticsDb, timeout, loadStudentAcademicMatrix }) {
 }
 
 function matchAnual(n) {
+  if (/\b(propinas?|pagamentos?|dividas?|mensalidades?|receitas?|fazem anos|aniversarios?|faltaram (a|as) (prova|provas|teste|testes))\b/.test(n)) return 'dados_inexistentes';
+  if (/\b(alertas?|decisoes)\b/.test(n) && /\b(efeito|impacto|resultado|resultaram|melhor\w*|seguimento|funcion\w*)\b/.test(n)) return 'seguimento_decisoes';
+  if (/\b(alunos?|quais|quem)\b/.test(n) && /\bnegativas? (a|em|de|na) [a-z]/.test(n) && !/\b(mais negativas|numero de negativas)\b/.test(n)) return 'alunos_negativa_disciplina';
   if (/\b(transitam|transitaram|transicao|transitar|retencao|retidos|reprovam o ano|passam de classe|passaram de classe|resultados? finais?|resultado do ano|aprovados no ano|situacao final|quantos (alunos )?(passam|reprovam|ficam em recurso)|em recurso)\b/.test(n)) return 'resultados_finais';
   if (/\b(abandono|abandonaram|desistencias?|desistiram|transferencias?|transferidos|matriculas anuladas|anulacoes)\b/.test(n)) return 'movimento_matriculas';
   if (/\bcursos?\b/.test(n) && /\b(compar\w*|entre cursos|melhor curso|pior curso|cada curso|por curso)\b/.test(n) && !/\b(inscric|alunos por curso|distribu)/.test(n)) return 'comparacao_cursos';

@@ -218,7 +218,7 @@ async function reply({ message, history, userRole = 'admin', userId = null, cont
     : offlineMessage;
   // Perguntas académicas ("quantos iriam a recurso", "quantos têm negativas")
   // seguem para as respostas com dados do assistente, não para a contagem simples.
-  const academicQuestion = /\b(recurso|negativ|risco|reprov|transit|chumb|passariam|por lancar)/
+  const academicQuestion = /\b(recurso|negativ|risco|reprov|transit|chumb|passariam|por lancar|raparig|rapaz|menin|sexo|horario)/
     .test(aiDatabase.normalizeIdentifier(cleanMessage));
   if (!academicQuestion && countPattern.test(aiDatabase.normalizeIdentifier(countQuestion))) {
     try {

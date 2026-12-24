@@ -441,18 +441,18 @@ const BASE_METRICS = {
   alunos_ativos: {
     id: 'alunos_ativos',
     name: 'Alunos activos',
-    description: 'Alunos cuja conta de utilizador está activa (usuarios.ativo = 1).',
-    formula: 'COUNT(*) FROM alunos a JOIN usuarios u ON u.id = a.usuario_id WHERE u.ativo = 1',
-    source: 'alunos + usuarios',
+    description: 'Alunos com matrícula activa numa turma activa (os que estão a frequentar o ano lectivo).',
+    formula: 'alunos distintos com matrícula activa numa turma activa',
+    source: 'matriculas + turmas',
     period: 'situação actual',
     chart: null,
     keywords: [/alunos?\s+activ/, /alunos?\s+ativ/, /quantos\s+alunos\s+est[aã]o\s+activ/, /estudantes?\s+activ/, /estudantes?\s+ativ/, /contas?\s+activas?\s+dos?\s+alunos/],
     async run() {
       const [rows] = await analyticsDb.query({
-        sql: `SELECT COUNT(*) AS total
-              FROM alunos a
-              INNER JOIN usuarios u ON u.id = a.usuario_id
-              WHERE u.ativo = 1`,
+        sql: `SELECT COUNT(DISTINCT m.aluno_id) AS total
+              FROM matriculas m
+              INNER JOIN turmas t ON t.id = m.turma_id AND t.ativo = 1
+              WHERE m.status = 'ativa'`,
         timeout: QUERY_TIMEOUT_MS,
       });
       return {
@@ -1323,7 +1323,7 @@ const BASE_METRICS = {
     async run() {
       const [alunos, activos, professores, cursos, turmas, disciplinas, matriculas, inscricoes, outcomes] = await Promise.all([
         analyticsDb.query({ sql: 'SELECT COUNT(*) AS total FROM alunos', timeout: QUERY_TIMEOUT_MS }),
-        analyticsDb.query({ sql: 'SELECT COUNT(*) AS total FROM alunos a INNER JOIN usuarios u ON u.id = a.usuario_id WHERE u.ativo = 1', timeout: QUERY_TIMEOUT_MS }),
+        analyticsDb.query({ sql: "SELECT COUNT(DISTINCT m.aluno_id) AS total FROM matriculas m INNER JOIN turmas t ON t.id = m.turma_id AND t.ativo = 1 WHERE m.status = 'ativa'", timeout: QUERY_TIMEOUT_MS }),
         analyticsDb.query({ sql: "SELECT COUNT(*) AS total FROM usuarios WHERE role = 'professor'", timeout: QUERY_TIMEOUT_MS }),
         analyticsDb.query({ sql: 'SELECT COUNT(*) AS total FROM cursos WHERE ativo = 1', timeout: QUERY_TIMEOUT_MS }),
         analyticsDb.query({ sql: 'SELECT COUNT(*) AS total FROM turmas WHERE ativo = 1', timeout: QUERY_TIMEOUT_MS }),
@@ -1373,7 +1373,7 @@ const BASE_METRICS = {
     async run() {
       const [alunos, activos, professores, cursos, turmas, disciplinas, matriculas, inscricoes, outcomes] = await Promise.all([
         analyticsDb.query({ sql: 'SELECT COUNT(*) AS total FROM alunos', timeout: QUERY_TIMEOUT_MS }),
-        analyticsDb.query({ sql: 'SELECT COUNT(*) AS total FROM alunos a INNER JOIN usuarios u ON u.id = a.usuario_id WHERE u.ativo = 1', timeout: QUERY_TIMEOUT_MS }),
+        analyticsDb.query({ sql: "SELECT COUNT(DISTINCT m.aluno_id) AS total FROM matriculas m INNER JOIN turmas t ON t.id = m.turma_id AND t.ativo = 1 WHERE m.status = 'ativa'", timeout: QUERY_TIMEOUT_MS }),
         analyticsDb.query({ sql: "SELECT COUNT(*) AS total FROM usuarios WHERE role = 'professor'", timeout: QUERY_TIMEOUT_MS }),
         analyticsDb.query({ sql: 'SELECT COUNT(*) AS total FROM cursos WHERE ativo = 1', timeout: QUERY_TIMEOUT_MS }),
         analyticsDb.query({ sql: 'SELECT COUNT(*) AS total FROM turmas WHERE ativo = 1', timeout: QUERY_TIMEOUT_MS }),
@@ -1563,10 +1563,21 @@ function matchMetric(question) {
   const combinada = composite.matchComposite(normalized);
   if (combinada) return METRICS[combinada];
 
+  // Metas e semáforos: o painel da direcção.
+  if (/\b(indicadores?|metas?|semaforos?)\b/.test(normalized) &&
+      /\b(vermelho|amarelo|verde|fora da meta|dentro da meta|cumprid\w*|atingid\w*|como estamos|estado)\b/.test(normalized)) {
+    return METRICS.painel_direccao;
+  }
+
   if (!/\bpainel\b/.test(normalized)) {
     // Resultado do ano, abandono, cursos e vagas.
     const anual = annual.matchAnual(normalized);
     if (anual) return METRICS[anual];
+    // Perguntas curtas que as palavras-chave genéricas («quantos alunos») apanhavam mal.
+    if (/\b(alunos?|estudantes?) (activos?|ativos?)\b/.test(normalized)) return METRICS.alunos_ativos;
+    if (/\balunos? (ha |existem |temos )?por professor\b|\bracio\b/.test(normalized)) return METRICS.capacidade_escolar;
+    if (/\balunos?\b.*\b(por|em cada) classe\b/.test(normalized)) return METRICS.alunos_por_classe;
+    if (/\b(reprovacao|aprovacao|negativas) por disciplina\b/.test(normalized)) return METRICS.media_por_disciplina;
     // Melhores alunos de uma classe NUM trimestre: indicador próprio, abaixo.
     const melhorNoTrimestre = /\b(melhor|melhores|top|ranking)\b/.test(normalized) && /\btrimestre\b/.test(normalized) && /\bclasse\b/.test(normalized);
     const novo = melhorNoTrimestre ? null : extra.matchExtra(normalized);
