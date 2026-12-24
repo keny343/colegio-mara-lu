@@ -17,6 +17,7 @@ import Login from './pages/Login';
 import InscricaoPublica from './pages/InscricaoPublica';
 import AdminLayout from './layouts/AdminLayout';
 import ProfessorLayout from './layouts/ProfessorLayout';
+import PortalLayout from './layouts/PortalLayout';
 import { podeAcederNotas, podeAcederInformacaoGeral, destinoInicial } from './utils/roles';
 
 // Carregamento preguiçoso: cada página é baixada apenas quando é navegada.
@@ -82,7 +83,7 @@ function AssistenteGeralRoute() {
   if (user?.role === 'admin' || user?.role === 'coordenador') {
     return <AdminLayout><AssistenteGeral /></AdminLayout>;
   }
-  return <AssistenteGeral />;
+  return <PortalLayout><AssistenteGeral /></PortalLayout>;
 }
 
 const PublicRoute = ({ children }) => {
@@ -124,20 +125,20 @@ function AppRoutes() {
         <Route path="/inscricao" element={<InscricaoPublica />} />
         <Route path="/registro" element={<Navigate to="/inscricao" />} />
 
-        <Route path="/portal"             element={<PrivateRoute><Portal /></PrivateRoute>} />
-        <Route path="/portal/perfil"      element={<PrivateRoute><PerfilPortal /></PrivateRoute>} />
-        <Route path="/portal/calendario"  element={<PrivateRoute><Calendario /></PrivateRoute>} />
-        <Route path="/portal/mensagens"   element={<PrivateRoute><Mensagens /></PrivateRoute>} />
-        <Route path="/portal/documentos"  element={<PrivateRoute><Documentos /></PrivateRoute>} />
-        <Route path="/portal/faltas"      element={<PrivateRoute><Faltas /></PrivateRoute>} />
-        <Route path="/portal/materiais"  element={<PrivateRoute><PortalMateriais /></PrivateRoute>} />
-        <Route path="/portal/plano-curricular" element={<PrivateRoute><PlanoCurricular /></PrivateRoute>} />
+        <Route path="/portal"             element={<PrivateRoute><PortalLayout><Portal /></PortalLayout></PrivateRoute>} />
+        <Route path="/portal/perfil"      element={<PrivateRoute><PortalLayout><PerfilPortal /></PortalLayout></PrivateRoute>} />
+        <Route path="/portal/calendario"  element={<PrivateRoute><PortalLayout><Calendario /></PortalLayout></PrivateRoute>} />
+        <Route path="/portal/mensagens"   element={<PrivateRoute><PortalLayout><Mensagens /></PortalLayout></PrivateRoute>} />
+        <Route path="/portal/documentos"  element={<PrivateRoute><PortalLayout><Documentos /></PortalLayout></PrivateRoute>} />
+        <Route path="/portal/faltas"      element={<PrivateRoute><PortalLayout><Faltas /></PortalLayout></PrivateRoute>} />
+        <Route path="/portal/materiais"  element={<PrivateRoute><PortalLayout><PortalMateriais /></PortalLayout></PrivateRoute>} />
+        <Route path="/portal/plano-curricular" element={<PrivateRoute><PortalLayout><PlanoCurricular /></PortalLayout></PrivateRoute>} />
 
-        <Route path="/portal/alunos"          element={<PrivateRoute><MeusAlunos /></PrivateRoute>} />
-        <Route path="/portal/alunos/novo"     element={<PrivateRoute><MeusAlunos /></PrivateRoute>} />
-        <Route path="/portal/inscricoes"      element={<PrivateRoute><MinhasInscricoes /></PrivateRoute>} />
-        <Route path="/portal/inscricoes/nova" element={<PrivateRoute><MinhasInscricoes /></PrivateRoute>} />
-        <Route path="/portal/notificacoes"    element={<PrivateRoute><Notificacoes /></PrivateRoute>} />
+        <Route path="/portal/alunos"          element={<PrivateRoute><PortalLayout><MeusAlunos /></PortalLayout></PrivateRoute>} />
+        <Route path="/portal/alunos/novo"     element={<PrivateRoute><PortalLayout><MeusAlunos /></PortalLayout></PrivateRoute>} />
+        <Route path="/portal/inscricoes"      element={<PrivateRoute><PortalLayout><MinhasInscricoes /></PortalLayout></PrivateRoute>} />
+        <Route path="/portal/inscricoes/nova" element={<PrivateRoute><PortalLayout><MinhasInscricoes /></PortalLayout></PrivateRoute>} />
+        <Route path="/portal/notificacoes"    element={<PrivateRoute><PortalLayout><Notificacoes /></PortalLayout></PrivateRoute>} />
 
         <Route path="/admin"            element={<PrivateRoute staffOnly><AdminLayout><AdminDashboard /></AdminLayout></PrivateRoute>} />
         <Route path="/admin/inscricoes" element={<PrivateRoute staffOnly><AdminLayout><AdminInscricoes /></AdminLayout></PrivateRoute>} />
@@ -181,9 +182,10 @@ function NavbarConditional() {
 
   if (loading) return null;
 
-  const prefixosSemNavbar = ['/login', '/registro', '/inscricao', '/admin', '/professor'];
+  const prefixosSemNavbar = ['/login', '/registro', '/inscricao', '/admin', '/professor', '/portal'];
   if (prefixosSemNavbar.some((p) => pathname.startsWith(p))) return null;
-  if (user && ['admin', 'coordenador', 'professor'].includes(user.role)) return null;
+  // Com sessão, todos os perfis usam a sidebar única (AppSidebar) — a Navbar fica só no site público.
+  if (user) return null;
   return <Navbar />;
 }
 
