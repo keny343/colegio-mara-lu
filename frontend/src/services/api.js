@@ -32,6 +32,7 @@ api.interceptors.request.use((config) => {
 // Um 503 em JSON é uma resposta da própria aplicação e não se repete.
 export const WARMUP_RETRY_DELAY_MS = 5000;
 export const WARMUP_MAX_ATTEMPTS = 30;
+export const WARMUP_FIRST_RETRY_MS = 1500;
 
 export function isWarmingUp(err) {
   if (!err || !err.config) return false;
@@ -39,6 +40,8 @@ export function isWarmingUp(err) {
   if (err.code === 'ERR_CANCELED' || err.name === 'CanceledError' || (err.config.signal && err.config.signal.aborted)) return false;
   const method = String(err.config.method || 'get').toLowerCase();
   if (!err.response) {
+    // Sem internet no aparelho: não é o servidor a dormir.
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
     // Sem resposta: só se repete o que não altera dados.
     // O login também pode repetir-se: entrar duas vezes não estraga nada.
     const url = String(err.config.url || '');
@@ -70,11 +73,19 @@ api.interceptors.response.use(
       const config = err.config;
       config.__tentativa = (config.__tentativa || 0) + 1;
       if (config.__tentativa <= WARMUP_MAX_ATTEMPTS) {
-        if (!warmingSince) warmingSince = Date.now();
-        emit('server:warming', { since: warmingSince, attempt: config.__tentativa });
-        await wait(WARMUP_RETRY_DELAY_MS);
+        // Uma falha isolada (rede a oscilar, portátil a acordar) repete-se em
+        // silêncio; o aviso só aparece se a segunda tentativa também falhar.
+        if (config.__tentativa >= 2) {
+          if (!warmingSince) warmingSince = Date.now();
+          emit('server:warming', { since: warmingSince, attempt: config.__tentativa });
+        }
+        await wait(config.__tentativa === 1 ? WARMUP_FIRST_RETRY_MS : WARMUP_RETRY_DELAY_MS);
         return api.request(config);
       }
+      warmingSince = null;
+      emit('server:ready');
+    } else if (warmingSince) {
+      // O servidor respondeu (mesmo com erro, ex.: 401 ou 404): já está acordado.
       warmingSince = null;
       emit('server:ready');
     }

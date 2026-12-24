@@ -110,3 +110,27 @@ describe('servidor a arrancar (Render a acordar)', () => {
     expect(isWarmingUp({ request: {}, config: { url: '/portal', method: 'get', signal: ctrl.signal } })).toBe(false);
   });
 });
+
+describe('aviso do servidor: sem falsos alarmes', () => {
+  const avisos = () => dispatchSpy.mock.calls.filter(([e]) => e && e.type === 'server:warming').length;
+  const prontos = () => dispatchSpy.mock.calls.filter(([e]) => e && e.type === 'server:ready').length;
+
+  test('uma falha isolada repete-se em silêncio (sem aviso)', async () => {
+    api.request = jest.fn().mockResolvedValue({ data: [] });
+    await responseErrorHandler()({ request: {}, config: { url: '/notificacoes', method: 'get' } });
+    expect(api.request).toHaveBeenCalledTimes(1);
+    expect(avisos()).toBe(0);
+    delete api.request;
+  });
+
+  test('se o servidor responde com outro erro (ex.: 401), o aviso desaparece', async () => {
+    api.request = jest.fn(() => new Promise(() => {}));
+    // 2.ª falha seguida → mostra o aviso
+    responseErrorHandler()({ request: {}, config: { url: '/alunos', method: 'get', __tentativa: 1 } });
+    expect(avisos()).toBe(1);
+    // outro pedido recebe um 401: o servidor está acordado
+    dispararErro({ response: { status: 401 }, config: { url: '/alunos' } });
+    expect(prontos()).toBeGreaterThan(0);
+    delete api.request;
+  });
+});
