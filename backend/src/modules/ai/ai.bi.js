@@ -59,6 +59,11 @@ function formatMetricContext(payload) {
       const estado = card.estado ? ` [${ESTADOS[card.estado] || card.estado}${card.meta ? `; ${card.meta}` : ''}]` : '';
       lines.push(`- ${card.label}: ${card.value}${estado}`);
     }
+    const comMeta = payload.cards.filter((c) => c.estado);
+    if (comMeta.length) {
+      const grupo = (e) => comMeta.filter((c) => c.estado === e).map((c) => c.label).join('; ') || 'nenhum';
+      lines.push(`SEMÁFOROS (usa exactamente esta classificação): fora da meta (vermelho): ${grupo('vermelho')}. Perto da meta (amarelo — NÃO está dentro da meta): ${grupo('amarelo')}. Dentro da meta (verde): ${grupo('verde')}. Os restantes cartões não têm meta.`);
+    }
   }
 
   if (payload.insights?.length) {
@@ -195,6 +200,7 @@ function buildUnmatchedReply(message) {
 const LANGUAGE_RULES = [
   'Quando dois indicadores aparecem relacionados (ex.: faltas e negativas), diz sempre que é uma associação e que não prova que um cause o outro.',
   'Sê exacto com proporções: 50 % é metade (não "mais de metade"); usa os números da tabela tal como estão.',
+  'Usa os semáforos tal como vêm: um indicador «perto da meta» (amarelo) não está dentro da meta e deve ser referido; cartões sem meta não estão «dentro dos limites».',
   'Se houver alunos incompletos (notas por lançar), diz sempre quantos são e que não contam como reprovados; uma taxa calculada só sobre os já decididos tem de o dizer.',
   'Se a tabela ou as leituras trazem nomes (professores, turmas, disciplinas), usa-os quando forem pedidos; nunca digas que os nomes não estão disponíveis quando aparecem nos dados.',
   'Se o pedido não cabe no indicador mostrado, diz qual indicador responde (ex.: «Lançamento de notas por professor e turma») em vez de dizer que a informação não existe.',
