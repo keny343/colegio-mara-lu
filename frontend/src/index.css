@@ -191,6 +191,11 @@ html, body { overflow-x: clip; }
 .skip-link:focus { transform: translateY(0); }
 .app-conteudo:focus, main:focus { outline: none; }
 
+/* Grelha de cartões em 2 colunas: um número ímpar deixa o último sozinho — passa a ocupar a fila */
+@media (max-width: 640px) {
+  .stats-grid:not(.stats-grid--primary) > .stat-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
+
 /* Texto informativo nunca abaixo de 12 px */
 small { font-size: max(var(--text-xs), 0.85em); }
 
