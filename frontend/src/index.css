@@ -1193,6 +1193,8 @@ h1, h2, h3 {
   .table .col-hide-md {
     display: flex !important;
   }
+  /* Em cartão, um campo sem dados («—») não ocupa uma linha */
+  .table td.td-vazio { display: none !important; }
 }
 
 /* DataTable */

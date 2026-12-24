@@ -85,3 +85,6 @@
 .painel-monitorizacao{margin-bottom:.6rem}
 .painel-monitorizacao>p{margin:0;font-size: var(--text-xs);color: var(--color-text)}
 .painel-tabela tbody tr:focus-visible{outline:2px solid var(--color-brand);outline-offset:-2px}
+
+/* Telemóvel: indicadores em 2 colunas (antes 1 coluna muito alta) */
+@media(max-width:640px){.painel-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.painel-card{padding:.6rem .65rem}}

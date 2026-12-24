@@ -415,7 +415,6 @@
 
 @media (max-width: 640px) {
   /* Cartão compacto: campos sem dados (— ) não ocupam uma linha inteira */
-  .table td.td-vazio { display: none; }
   .table > tbody > tr.usuarios-grupo-linha { padding: 0; overflow: hidden; }
   .table > tbody > tr.usuarios-grupo-linha > td { padding: 0; }
 }
