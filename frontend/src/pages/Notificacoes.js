@@ -6,10 +6,10 @@ import { LoadingState, EmptyState, ErrorState } from '../components/ui';
 import './Notificacoes.css';
 
 const getIcono = (titulo) => {
-  if (titulo.includes('Aprovada') || titulo.includes('aprovada')) return <CheckCircle size={22} color="var(--verde)" />;
-  if (titulo.includes('Rejeitada') || titulo.includes('rejeitada')) return <XCircle size={22} color="var(--vermelho)" />;
-  if (titulo.includes('Análise') || titulo.includes('análise')) return <AlertCircle size={22} color="var(--azul)" />;
-  return <Clock size={22} color="var(--laranja)" />;
+  if (titulo.includes('Aprovada') || titulo.includes('aprovada')) return <CheckCircle size={22} color="var(--color-success-fg)" />;
+  if (titulo.includes('Rejeitada') || titulo.includes('rejeitada')) return <XCircle size={22} color="var(--color-danger-fg)" />;
+  if (titulo.includes('Análise') || titulo.includes('análise')) return <AlertCircle size={22} color="var(--color-info-fg)" />;
+  return <Clock size={22} color="var(--color-brand)" />;
 };
 
 const classeTipo = (titulo) => {

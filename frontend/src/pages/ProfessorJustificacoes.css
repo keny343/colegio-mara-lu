@@ -1,5 +1,5 @@
 .page-header-sub {
-  color: var(--cinza);
+  color: var(--color-text-subtle);
   font-size: var(--text-sm);
 }
 
@@ -10,7 +10,7 @@
 .just-section-title {
   font-size: var(--text-md);
   margin-bottom: var(--space-3);
-  color: var(--castanho);
+  color: var(--color-ink);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -32,8 +32,8 @@
   align-items: flex-start;
   gap: 16px;
   flex-wrap: wrap;
-  background: var(--branco);
-  border: 1px solid var(--borda);
+  background: var(--color-surface);
+  border:1px solid var(--color-border);
   border-radius: var(--radius-card);
   box-shadow: none;
 }
@@ -52,19 +52,19 @@
   margin-bottom: 4px;
   font-family: var(--font-ui);
   letter-spacing: -0.01em;
-  color: var(--castanho);
+  color: var(--color-ink);
 }
 
 .just-sub {
   font-size: var(--text-xs);
-  color: var(--cinza);
+  color: var(--color-text-subtle);
   margin-bottom: 4px;
   font-family: var(--font-mono);
 }
 
 .just-motivo {
   font-size: var(--text-sm);
-  color: var(--castanho);
+  color: var(--color-ink);
   margin-bottom: 6px;
 }
 
@@ -87,7 +87,7 @@
 
 .cell-decisao {
   font-size: var(--text-xs);
-  color: var(--cinza);
+  color: var(--color-text-subtle);
 }
 
 .modal-actions {
@@ -96,7 +96,7 @@
 }
 
 .modal-info {
-  color: var(--cinza);
+  color: var(--color-text-subtle);
   margin-bottom: 0.5rem;
   font-size: var(--text-sm);
 }

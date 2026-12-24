@@ -5,6 +5,7 @@ import {
 } from 'recharts';
 import { Brain, RefreshCw, Target, ArrowDown, ArrowUp } from 'lucide-react';
 import api from '../services/api';
+import { CHART_PRIMARY, CHART_POSITIVE } from '../theme/chartColors';
 import { useFetch } from '../hooks/useFetch';
 import AlertasDecisao from './AlertasDecisao';
 import MetasDireccao from './MetasDireccao';
@@ -163,10 +164,10 @@ export default function PainelDireccao() {
                 <ResponsiveContainer width="100%" height={220}>
                   <BarChart data={painel.chart.data}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                    <XAxis dataKey="etiqueta" tick={{ fontSize: 11 }} />
-                    <YAxis tick={{ fontSize: 11 }} />
+                    <XAxis dataKey="etiqueta" tick={{ fontSize: 12 }} />
+                    <YAxis tick={{ fontSize: 12 }} />
                     <Tooltip formatter={(v) => `${formatNumber(v)} %`} />
-                    <Bar dataKey="valor" fill="#b96636" radius={[4, 4, 0, 0]} />
+                    <Bar dataKey="valor" fill={CHART_PRIMARY} radius={[4, 4, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -177,10 +178,10 @@ export default function PainelDireccao() {
                 <ResponsiveContainer width="100%" height={220}>
                   <LineChart data={evolucao.map((t) => ({ etiqueta: `${t.trimestre}.º trim.`, valor: t.com_negativas_pct }))}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                    <XAxis dataKey="etiqueta" tick={{ fontSize: 11 }} />
-                    <YAxis tick={{ fontSize: 11 }} />
+                    <XAxis dataKey="etiqueta" tick={{ fontSize: 12 }} />
+                    <YAxis tick={{ fontSize: 12 }} />
                     <Tooltip formatter={(v) => `${formatNumber(v)} %`} />
-                    <Line type="monotone" dataKey="valor" stroke="#3e8964" strokeWidth={2} dot />
+                    <Line type="monotone" dataKey="valor" stroke={CHART_POSITIVE} strokeWidth={2} dot />
                   </LineChart>
                 </ResponsiveContainer>
               </div>

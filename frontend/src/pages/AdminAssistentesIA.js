@@ -14,8 +14,8 @@ import useVoiceChat from '../hooks/useVoiceChat';
 import VoiceControls from '../components/VoiceControls';
 import AssistantMemoryPanel from '../components/AssistantMemoryPanel';
 import './AdminAssistentesIA.css';
+import { CHART_COLORS, CHART_PRIMARY, CHART_POSITIVE } from '../theme/chartColors';
 
-const CHART_COLORS = ['#b96636', '#5275b4', '#3e8964', '#b56576', '#bc6c25', '#6a994e', '#77675c'];
 
 const ASSISTANTS = [
   {
@@ -192,7 +192,7 @@ function MessageVisuals({ visuals }) {
                 <XAxis dataKey={visuals.chart.nameKey || 'etiqueta'} />
                 <YAxis />
                 <Tooltip />
-                <Line type="monotone" dataKey={visuals.chart.dataKey || 'valor'} stroke="#3e8964" strokeWidth={2} />
+                <Line type="monotone" dataKey={visuals.chart.dataKey || 'valor'} stroke={CHART_POSITIVE} strokeWidth={2} />
               </LineChart>
             ) : (
               <BarChart data={visuals.chart.data}>
@@ -200,7 +200,7 @@ function MessageVisuals({ visuals }) {
                 <XAxis dataKey={visuals.chart.nameKey || 'etiqueta'} />
                 <YAxis />
                 <Tooltip />
-                <Bar dataKey={visuals.chart.dataKey || 'valor'} fill="#b96636" />
+                <Bar dataKey={visuals.chart.dataKey || 'valor'} fill={CHART_PRIMARY} />
               </BarChart>
             )}
           </ResponsiveContainer>

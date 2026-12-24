@@ -11,6 +11,7 @@ import api from '../services/api';
 import { useNotification } from '../contexts/NotificationContext';
 import { Button, Card, Select, Input, FormField, LoadingState } from '../components/ui';
 import './AdminLabDados.css';
+import { CHART_COLORS } from '../theme/chartColors';
 
 const ALL_DESTS = [
   { id: 'jsonl', label: 'JSON Lines' },
@@ -322,7 +323,7 @@ export default function AdminLabDados() {
         {shownProgress && (
           <div className="lab-progress" role="status" aria-live="polite" style={{ marginTop: 16 }}>
             <div style={{ height: 8, borderRadius: 4, background: 'rgba(0,0,0,0.12)', overflow: 'hidden' }}>
-              <div style={{ width: `${Math.min(100, shownProgress.percent)}%`, height: '100%', background: 'var(--laranja)', transition: 'width 0.4s' }} />
+              <div style={{ width: `${Math.min(100, shownProgress.percent)}%`, height: '100%', background: 'var(--color-brand)', transition: 'width 0.4s' }} />
             </div>
             <p className="lab-meta" style={{ marginTop: 6 }}>{shownProgress.phase} · {Math.round(shownProgress.percent)} %</p>
             {Object.keys(shownProgress.batch_progress || {}).length > 0 && (
@@ -405,11 +406,11 @@ export default function AdminLabDados() {
         <Card className="lab-card">
           <h3 className="lab-card-title">Comparativo — mediana das repetições</h3>
           <div className="lab-charts">
-            <div className="lab-chart"><h4><HardDrive size={14} /> Tamanho em disco</h4><ResponsiveContainer width="100%" height={260}><BarChart data={chartData}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="formato" /><YAxis /><Tooltip formatter={(v) => fmtBytes(v)} /><Bar dataKey="bytes" name="Bytes" fill="var(--laranja)" /></BarChart></ResponsiveContainer></div>
-            <div className="lab-chart"><h4><Gauge size={14} /> Tempo de escrita</h4><ResponsiveContainer width="100%" height={260}><BarChart data={chartData}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="formato" /><YAxis /><Tooltip formatter={(v) => fmtSec(v)} /><Bar dataKey="write_s" name="Segundos" fill="#bc6c25" /></BarChart></ResponsiveContainer></div>
-            <div className="lab-chart"><h4><Gauge size={14} /> Tempo completo de leitura</h4><ResponsiveContainer width="100%" height={260}><BarChart data={chartData}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="formato" /><YAxis /><Tooltip formatter={(v) => fmtSec(v)} /><Bar dataKey="read_s" name="Segundos" fill="var(--castanho-medio)" /></BarChart></ResponsiveContainer></div>
-            <div className="lab-chart"><h4><Cpu size={14} /> CPU média</h4><ResponsiveContainer width="100%" height={260}><BarChart data={chartData}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="formato" /><YAxis /><Tooltip formatter={(v) => `${Number(v).toFixed(1)} %`} /><Bar dataKey="cpu_pct" name="CPU %" fill="#b56576" /></BarChart></ResponsiveContainer></div>
-            <div className="lab-chart"><h4>Pico RSS observado</h4><ResponsiveContainer width="100%" height={260}><BarChart data={chartData}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="formato" /><YAxis /><Tooltip formatter={(v) => fmtMb(v)} /><Bar dataKey="rss_mb" name="RSS" fill="#6a994e" /></BarChart></ResponsiveContainer></div>
+            <div className="lab-chart"><h4><HardDrive size={14} /> Tamanho em disco</h4><ResponsiveContainer width="100%" height={260}><BarChart data={chartData}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="formato" /><YAxis /><Tooltip formatter={(v) => fmtBytes(v)} /><Bar dataKey="bytes" name="Bytes" fill="var(--color-brand)" /></BarChart></ResponsiveContainer></div>
+            <div className="lab-chart"><h4><Gauge size={14} /> Tempo de escrita</h4><ResponsiveContainer width="100%" height={260}><BarChart data={chartData}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="formato" /><YAxis /><Tooltip formatter={(v) => fmtSec(v)} /><Bar dataKey="write_s" name="Segundos" fill={CHART_COLORS[3]} /></BarChart></ResponsiveContainer></div>
+            <div className="lab-chart"><h4><Gauge size={14} /> Tempo completo de leitura</h4><ResponsiveContainer width="100%" height={260}><BarChart data={chartData}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="formato" /><YAxis /><Tooltip formatter={(v) => fmtSec(v)} /><Bar dataKey="read_s" name="Segundos" fill="var(--color-ink-muted)" /></BarChart></ResponsiveContainer></div>
+            <div className="lab-chart"><h4><Cpu size={14} /> CPU média</h4><ResponsiveContainer width="100%" height={260}><BarChart data={chartData}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="formato" /><YAxis /><Tooltip formatter={(v) => `${Number(v).toFixed(1)} %`} /><Bar dataKey="cpu_pct" name="CPU %" fill={CHART_COLORS[1]} /></BarChart></ResponsiveContainer></div>
+            <div className="lab-chart"><h4>Pico RSS observado</h4><ResponsiveContainer width="100%" height={260}><BarChart data={chartData}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="formato" /><YAxis /><Tooltip formatter={(v) => fmtMb(v)} /><Bar dataKey="rss_mb" name="RSS" fill={CHART_COLORS[2]} /></BarChart></ResponsiveContainer></div>
           </div>
         </Card>
       )}

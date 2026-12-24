@@ -7,7 +7,7 @@
 }
 
 .page-header-row p {
-  color: var(--cinza);
+  color: var(--color-text-subtle);
   font-size: var(--text-sm);
 }
 
@@ -18,8 +18,8 @@
 }
 
 .aluno-grid .card {
-  background: var(--branco);
-  border: 1px solid var(--borda);
+  background: var(--color-surface);
+  border:1px solid var(--color-border);
   border-radius: var(--radius-card);
   box-shadow: none;
 }
@@ -45,12 +45,12 @@
 .aluno-avatar {
   width: 40px;
   height: 40px;
-  border-radius: var(--radius-sm);
-  background: var(--laranja-suave);
+  border-radius: var(--radius-control);
+  background: var(--color-brand-muted);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--laranja);
+  color: var(--color-brand-strong);
   font-weight: 700;
   font-size: var(--text-md);
   flex-shrink: 0;
@@ -60,14 +60,14 @@
 
 .aluno-nome {
   font-weight: 700;
-  color: var(--castanho);
+  color: var(--color-ink);
   font-family: var(--font-ui);
   letter-spacing: -0.01em;
 }
 
 .aluno-sub {
   font-size: var(--text-xs);
-  color: var(--cinza);
+  color: var(--color-text-subtle);
   font-family: var(--font-mono);
   letter-spacing: 0.04em;
   margin-top: 2px;
@@ -83,9 +83,9 @@
   grid-template-columns: 1fr 1fr;
   gap: 8px;
   font-size: var(--text-sm);
-  color: var(--cinza);
+  color: var(--color-text-subtle);
   padding-top: var(--space-3);
-  border-top: 1px solid var(--borda-suave);
+  border-top:1px solid var(--color-border-subtle);
 }
 
 .modal-actions {

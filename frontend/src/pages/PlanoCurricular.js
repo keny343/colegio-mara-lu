@@ -52,7 +52,7 @@ export default function PlanoCurricular() {
       key: 'titulo', label: 'Título',
       render: (p) => (
         <div className="plano-titulo">
-          <FileText size={16} color="var(--laranja)" />
+          <FileText size={16} color="var(--color-brand)" />
           <strong>{p.titulo}</strong>
         </div>
       ),
@@ -134,7 +134,7 @@ export default function PlanoCurricular() {
 
       <div className="card mat-card">
         <div className="mat-head">
-          <Eye size={18} color="var(--castanho)" />
+          <Eye size={18} color="var(--color-ink)" />
           <h3>Planos disponíveis</h3>
           <span className="mat-count">{planos.length}</span>
         </div>

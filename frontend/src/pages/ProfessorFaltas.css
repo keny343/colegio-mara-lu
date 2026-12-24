@@ -8,7 +8,7 @@
 }
 
 .page-header-icon {
-  color: var(--laranja);
+  color: var(--color-brand-strong);
 }
 
 .turma-grid {
@@ -23,8 +23,8 @@
   gap: var(--space-4);
   max-width: 560px;
   padding: var(--space-4);
-  background: var(--branco);
-  border: 1px solid var(--borda);
+  background: var(--color-surface);
+  border:1px solid var(--color-border);
   border-radius: var(--radius-card);
   box-shadow: none;
 }

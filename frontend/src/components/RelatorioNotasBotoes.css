@@ -7,8 +7,8 @@
 
 .relatorio-ambito {
   margin: 0;
-  font-size: var(--text-sm, 0.875rem);
-  color: var(--castanho-medio, #6B3A1F);
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted, var(--color-ink-muted));
 }
 
 .relatorio-acoes-row {

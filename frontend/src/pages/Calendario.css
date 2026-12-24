@@ -6,8 +6,8 @@
 }
 
 .cal-layout > .card {
-  background: var(--branco);
-  border: 1px solid var(--borda);
+  background: var(--color-surface);
+  border:1px solid var(--color-border);
   border-radius: var(--radius-card);
   box-shadow: none;
 }
@@ -20,8 +20,8 @@
 }
 
 .cal-nav-btn {
-  background: var(--bege);
-  border: 1px solid var(--borda);
+  background: var(--color-surface-muted);
+  border:1px solid var(--color-border);
   border-radius: var(--radius-control);
   width: 36px;
   height: 36px;
@@ -29,11 +29,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--castanho);
+  color: var(--color-ink);
 }
 
 .cal-nav-btn:hover {
-  background: var(--laranja-suave);
+  background: var(--color-brand-muted);
   border-color: rgba(232, 100, 26, 0.28);
 }
 
@@ -53,9 +53,9 @@
 
 .cal-grid-head {
   text-align: center;
-  font-size: 0.68rem;
+  font-size: var(--text-xs);
   font-weight: 650;
-  color: var(--castanho-claro);
+  color: var(--color-ink-subtle);
   padding: 6px 0;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -64,7 +64,7 @@
 
 .cal-celula {
   min-height: 64px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   padding: 5px;
   background: transparent;
   border: 1px solid transparent;
@@ -76,27 +76,27 @@
 }
 
 .cal-celula:hover {
-  background: var(--bege-claro);
-  border-color: var(--borda-suave);
+  background: var(--color-paper);
+  border-color: var(--color-border-subtle);
 }
 
 .cal-celula--hoje {
-  background: var(--laranja);
+  background: var(--color-brand-strong);
   box-shadow: none;
 }
 
 .cal-celula--hoje:hover {
-  background: var(--laranja);
+  background: var(--color-brand-strong);
 }
 
 .cal-celula--selecionada {
-  background: var(--bege);
-  border: 1px solid var(--castanho);
+  background: var(--color-surface-muted);
+  border:1px solid var(--color-ink);
 }
 
 .cal-celula--com-itens {
-  background: var(--bege-claro);
-  border-color: var(--borda-suave);
+  background: var(--color-paper);
+  border-color: var(--color-border-subtle);
 }
 
 .cal-celula--vazia {
@@ -111,7 +111,7 @@
 .cal-celula-numero {
   font-size: var(--text-sm);
   font-weight: 500;
-  color: var(--castanho);
+  color: var(--color-ink);
 }
 
 .cal-celula-numero--hoje {
@@ -137,27 +137,27 @@
 
 .cal-dot-aula,
 .cal-tipo-aula {
-  background: var(--laranja);
+  background: var(--color-brand-strong);
 }
 
 .cal-tipo-periodo {
-  background: var(--azul);
+  background: var(--color-info);
 }
 
 .cal-tipo-feriado {
-  background: var(--verde);
+  background: var(--color-success);
 }
 
 .cal-tipo-teste {
-  background: var(--vermelho);
+  background: var(--color-danger);
 }
 
 .cal-celula-aulas {
-  font-size: 0.58rem;
-  background: var(--laranja);
+  font-size: var(--text-xs);
+  background: var(--color-brand-strong);
   color: white;
   padding: 1px 4px;
-  border-radius: 2px;
+  border-radius: var(--radius-control);
   margin-top: auto;
   text-align: center;
   font-weight: 650;
@@ -176,7 +176,7 @@
   align-items: center;
   gap: 6px;
   font-size: var(--text-xs);
-  color: var(--cinza);
+  color: var(--color-text-subtle);
   font-family: var(--font-mono);
 }
 
@@ -197,7 +197,7 @@
 }
 
 .cal-sidebar-vazio {
-  color: var(--cinza);
+  color: var(--color-text-subtle);
   font-size: var(--text-sm);
 }
 
@@ -208,9 +208,9 @@
 }
 
 .cal-sidebar-secao {
-  font-size: 0.68rem;
+  font-size: var(--text-xs);
   font-weight: 650;
-  color: var(--castanho-claro);
+  color: var(--color-ink-subtle);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   margin-top: 0.5rem;
@@ -224,34 +224,34 @@
 .cal-item {
   display: flex;
   gap: 10px;
-  background: var(--branco);
-  border: 1px solid var(--borda-suave);
-  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  border:1px solid var(--color-border-subtle);
+  border-radius: var(--radius-control);
   padding: 8px 10px;
-  border-left: 3px solid var(--bege-medio);
+  border-left:3px solid var(--color-border);
 }
 
 .cal-item-aula {
-  border-left-color: var(--laranja);
+  border-left-color: var(--color-brand);
 }
 
 .cal-item.cal-tipo-periodo {
-  border-left-color: var(--azul);
+  border-left-color: var(--color-info);
 }
 
 .cal-item.cal-tipo-feriado {
-  border-left-color: var(--verde);
+  border-left-color: var(--color-success);
 }
 
 .cal-item.cal-tipo-teste {
-  border-left-color: var(--vermelho);
+  border-left-color: var(--color-danger);
 }
 
 .cal-item-hora {
   display: flex;
   align-items: center;
   gap: 4px;
-  color: var(--castanho);
+  color: var(--color-ink);
   font-weight: 650;
   font-size: var(--text-xs);
   min-width: 56px;
@@ -267,7 +267,7 @@
 
 .cal-item-sub {
   font-size: var(--text-xs);
-  color: var(--cinza);
+  color: var(--color-text-subtle);
 }
 
 .cal-evento {
@@ -284,14 +284,14 @@
 .cal-evento-dia {
   font-size: var(--text-lg);
   font-weight: 700;
-  color: var(--castanho);
+  color: var(--color-ink);
   line-height: 1;
   font-family: var(--font-ui);
 }
 
 .cal-evento-sema {
-  font-size: 0.62rem;
-  color: var(--cinza);
+  font-size: var(--text-xs);
+  color: var(--color-text-subtle);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   font-family: var(--font-mono);
@@ -300,23 +300,23 @@
 .cal-evento-corpo {
   flex: 1;
   min-width: 0;
-  background: var(--branco);
-  border: 1px solid var(--borda-suave);
-  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  border:1px solid var(--color-border-subtle);
+  border-radius: var(--radius-control);
   padding: 6px 10px;
-  border-left: 3px solid var(--bege-medio);
+  border-left:3px solid var(--color-border);
 }
 
 .cal-evento-corpo.cal-tipo-periodo {
-  border-left-color: var(--azul);
+  border-left-color: var(--color-info);
 }
 
 .cal-evento-corpo.cal-tipo-feriado {
-  border-left-color: var(--verde);
+  border-left-color: var(--color-success);
 }
 
 .cal-evento-corpo.cal-tipo-teste {
-  border-left-color: var(--vermelho);
+  border-left-color: var(--color-danger);
 }
 
 @media (max-width: 900px) {
@@ -342,6 +342,6 @@
     height: 4px;
     width: 70%;
     margin: auto auto 2px;
-    border-radius: 2px;
+    border-radius: var(--radius-control);
   }
 }

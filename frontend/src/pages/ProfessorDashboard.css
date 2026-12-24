@@ -1,7 +1,7 @@
 /* Professor Dashboard — Design System V2 */
 
 .page-header-sub {
-  color: var(--cinza);
+  color: var(--color-text-subtle);
   font-size: var(--text-sm);
 }
 
@@ -25,11 +25,11 @@
 
 .cell-sub {
   font-size: var(--text-xs);
-  color: var(--cinza);
+  color: var(--color-text-subtle);
 }
 
 .cell-verde {
-  color: var(--verde);
+  color: var(--color-success-fg);
   font-weight: 650;
 }
 
@@ -38,15 +38,15 @@
 }
 
 .cell-text-vermelho {
-  color: var(--vermelho);
+  color: var(--color-danger-fg);
 }
 
 .prof-card-table {
   padding: 0;
   overflow: hidden;
-  border: 1px solid var(--borda);
+  border:1px solid var(--color-border);
   border-radius: var(--radius-card);
-  background: var(--branco);
+  background: var(--color-surface);
   box-shadow: none;
 }
 

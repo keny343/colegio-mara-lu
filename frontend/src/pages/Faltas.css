@@ -3,27 +3,27 @@
 }
 
 .stat-card--castanho {
-  border-left-color: var(--castanho-medio);
+  border-left-color: var(--color-ink-muted);
 }
 
 .stat-card--castanho .stat-number {
-  color: var(--castanho-medio);
+  color: var(--color-ink-muted);
 }
 
 .stat-card--verde {
-  border-left-color: var(--verde);
+  border-left-color: var(--color-success);
 }
 
 .stat-card--verde .stat-number {
-  color: var(--verde);
+  color: var(--color-success-fg);
 }
 
 .stat-card--vermelho {
-  border-left-color: var(--vermelho);
+  border-left-color: var(--color-danger);
 }
 
 .stat-card--vermelho .stat-number {
-  color: var(--vermelho);
+  color: var(--color-danger-fg);
 }
 
 .falta-group {
@@ -47,13 +47,13 @@
 
 .falta-count {
   margin-left: auto;
-  background: var(--bege);
-  border: 1px solid var(--borda);
-  border-radius: var(--radius-xs);
+  background: var(--color-surface-muted);
+  border:1px solid var(--color-border);
+  border-radius: var(--radius-control);
   padding: 2px 8px;
   font-size: var(--text-xs);
   font-weight: 650;
-  color: var(--castanho);
+  color: var(--color-ink);
   font-family: var(--font-mono);
 }
 
@@ -68,11 +68,11 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   padding: 0.65rem 0.85rem;
   font-size: var(--text-sm);
   flex-wrap: wrap;
-  background: var(--branco);
+  background: var(--color-surface);
 }
 
 .falta-item--justificada {
@@ -98,7 +98,7 @@
 }
 
 .falta-just-text {
-  color: var(--cinza);
+  color: var(--color-text-subtle);
   font-size: var(--text-xs);
 }
 
@@ -109,16 +109,16 @@
 }
 
 .falta-status {
-  font-size: 0.68rem;
+  font-size: var(--text-xs);
   font-weight: 650;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--vermelho);
+  color: var(--color-danger-fg);
   font-family: var(--font-mono);
 }
 
 .falta-status--ok {
-  color: var(--verde);
+  color: var(--color-success-fg);
 }
 
 .falta-just-btn {
@@ -127,7 +127,7 @@
 }
 
 .falta-modal-info {
-  color: var(--cinza);
+  color: var(--color-text-subtle);
   margin-bottom: var(--space-4);
   font-size: var(--text-sm);
 }

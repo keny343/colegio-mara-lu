@@ -22,9 +22,9 @@ export default function Toast({ message, type = 'success', onClose, duration = 3
   if (!message) return null;
 
   const colors = {
-    success: { bg: '#1a7a4a', border: '#22c55e', icon: <CheckCircle size={20} color="#fff" /> },
-    error:   { bg: '#b91c1c', border: '#ef4444', icon: <XCircle size={20} color="#fff" /> },
-    info:    { bg: '#1d4ed8', border: '#60a5fa', icon: <Info size={20} color="#fff" /> },
+    success: { bg: 'var(--color-success-fg)', border: 'var(--color-success)', icon: <CheckCircle size={20} color="currentColor" /> },
+    error:   { bg: 'var(--color-danger-fg)', border: 'var(--color-danger)', icon: <XCircle size={20} color="currentColor" /> },
+    info:    { bg: 'var(--color-info-fg)', border: 'var(--color-info-border)', icon: <Info size={20} color="currentColor" /> },
   };
   const c = colors[type] || colors.info;
 
@@ -36,9 +36,9 @@ export default function Toast({ message, type = 'success', onClose, duration = 3
       style={{
       position: 'fixed', bottom: 28, right: 28, zIndex: 9999,
       display: 'flex', alignItems: 'center', gap: 12,
-      background: c.bg, border: `1.5px solid ${c.border}`,
-      borderRadius: 14, padding: '14px 20px',
-      boxShadow: '0 8px 32px rgba(0,0,0,0.22)',
+      background: c.bg, color: 'var(--color-on-dark)', border: `1.5px solid ${c.border}`,
+      borderRadius: 'var(--radius-modal)', padding: '14px 20px',
+      boxShadow: 'var(--sombra-lg)',
       minWidth: 260, maxWidth: 420,
       transform: visible ? 'translateY(0) scale(1)' : 'translateY(30px) scale(0.95)',
       opacity: visible ? 1 : 0,
@@ -46,7 +46,7 @@ export default function Toast({ message, type = 'success', onClose, duration = 3
       pointerEvents: 'auto',
     }}>
       {c.icon}
-      <span style={{ color: '#fff', fontWeight: 600, fontSize: '0.95rem', flex: 1 }}>{message}</span>
+      <span style={{ color: 'var(--color-on-dark)', fontWeight: 600, fontSize: 'var(--text-sm)', flex: 1 }}>{message}</span>
       <button
         type="button"
         aria-label="Fechar notificação"

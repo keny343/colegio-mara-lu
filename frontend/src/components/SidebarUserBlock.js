@@ -67,9 +67,9 @@ export default function SidebarUserBlock({ user, perfilPath }) {
         </div>
       </button>
       {uploading && (
-        <p style={{ fontSize: '0.75rem', color: 'var(--laranja-claro)', margin: '4px 0' }}>A carregar...</p>
+        <p style={{ fontSize: '0.75rem', color: 'var(--color-brand-on-dark)', margin: '4px 0' }}>A carregar...</p>
       )}
-      {erro && <p style={{ fontSize: '0.75rem', color: '#ffb4b4', margin: '4px 0' }}>{erro}</p>}
+      {erro && <p style={{ fontSize: '0.75rem', color: 'var(--color-danger-border)', margin: '4px 0' }}>{erro}</p>}
       <div className="sidebar-user-name">{user?.nome || 'Utilizador'}</div>
       <NavLink to={perfilPath} className="sidebar-profile-link">
         Perfil

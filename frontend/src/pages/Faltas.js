@@ -93,7 +93,7 @@ export default function Faltas() {
           <ErrorState error={erroCarregar} onRetry={carregar} />
         ) : faltas.length === 0 ? (
           <EmptyState
-            icon={<CheckCircle size={48} color="var(--verde)" />}
+            icon={<CheckCircle size={48} color="var(--color-success-fg)" />}
             title="Sem faltas registadas"
             message="Não tens faltas registadas até ao momento."
           />
@@ -101,7 +101,7 @@ export default function Faltas() {
           Object.entries(porDisciplina).map(([disc, fs]) => (
             <div key={disc} className="falta-group">
               <div className="falta-group-head">
-                <AlertTriangle size={16} color="var(--amarelo)" />
+                <AlertTriangle size={16} color="var(--color-warning-fg)" />
                 <h3>{disc}</h3>
                 <span className="falta-count">{fs.length} falta(s)</span>
               </div>
@@ -109,7 +109,7 @@ export default function Faltas() {
                 {fs.map((f, i) => (
                   <div key={i} className={`falta-item${f.justificativa ? ' falta-item--justificada' : ' falta-item--injustificada'}`}>
                     <div className="falta-date">
-                      <Calendar size={14} color="var(--cinza)" />
+                      <Calendar size={14} color="var(--color-text-subtle)" />
                       <span>{new Date(f.data_falta).toLocaleDateString('pt-PT')}</span>
                       {f.justificativa && <span className="falta-just-text">— {f.justificativa}</span>}
                     </div>

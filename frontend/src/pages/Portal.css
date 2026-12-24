@@ -1,7 +1,7 @@
 /* Portal do aluno — Design System V2 */
 
 .portal-hero {
-  background: var(--castanho);
+  background: var(--color-ink);
   border-radius: var(--radius-card);
   padding: var(--space-5);
   margin-bottom: var(--space-5);
@@ -32,7 +32,7 @@
 .portal-avatar {
   width: 44px;
   height: 44px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   background: rgba(232, 100, 26, 0.28);
   border: 1px solid rgba(255, 255, 255, 0.18);
   display: flex;
@@ -74,7 +74,7 @@
 .portal-chip {
   background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-control);
   padding: 0.35rem 0.75rem;
   font-size: var(--text-sm);
 }
@@ -82,7 +82,7 @@
 .portal-chip-label {
   opacity: 0.7;
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: var(--text-xs);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   margin-right: 0.35rem;
@@ -90,13 +90,13 @@
 
 .portal-notifs {
   margin-bottom: var(--space-4);
-  border-left: 3px solid var(--laranja);
+  border-left:3px solid var(--color-brand);
   border-radius: var(--radius-card);
 }
 
 .portal-notif-item {
   padding: 0.65rem 0;
-  border-bottom: 1px solid var(--borda-suave);
+  border-bottom:1px solid var(--color-border-subtle);
   font-size: var(--text-sm);
   display: flex;
   gap: 8px;
@@ -110,7 +110,7 @@
 .portal-notif-icone {
   margin-top: 2px;
   display: inline-flex;
-  color: var(--laranja);
+  color: var(--color-brand-strong);
 }
 
 .portal-grid {
@@ -125,8 +125,8 @@
 
 .card.portal-col {
   height: 100%;
-  background: var(--branco);
-  border: 1px solid var(--borda);
+  background: var(--color-surface);
+  border:1px solid var(--color-border);
   box-shadow: none;
 }
 
@@ -144,15 +144,15 @@
 }
 
 .portal-icone {
-  background: var(--laranja-suave);
-  color: var(--laranja);
-  border-radius: var(--radius-sm);
+  background: var(--color-brand-muted);
+  color: var(--color-brand-strong);
+  border-radius: var(--radius-control);
   padding: 7px;
   display: flex;
 }
 
 .portal-icone-laranja {
-  color: var(--laranja);
+  color: var(--color-brand-strong);
 }
 
 .portal-section-titulo {
@@ -164,19 +164,19 @@
 
 .portal-contador {
   margin-left: auto;
-  background: var(--bege);
-  border: 1px solid var(--borda);
-  border-radius: var(--radius-xs);
+  background: var(--color-surface-muted);
+  border:1px solid var(--color-border);
+  border-radius: var(--radius-control);
   padding: 2px 8px;
   font-size: var(--text-xs);
   font-weight: 650;
-  color: var(--castanho);
+  color: var(--color-ink);
   font-family: var(--font-mono);
 }
 
 .portal-chevron {
   margin-left: auto;
-  color: var(--cinza);
+  color: var(--color-text-subtle);
   display: flex;
 }
 
@@ -190,9 +190,9 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: var(--branco);
-  border: 1px solid var(--borda-suave);
-  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  border:1px solid var(--color-border-subtle);
+  border-radius: var(--radius-control);
   padding: 0.6rem 0.85rem;
   gap: 8px;
 }
@@ -210,7 +210,7 @@
 
 .portal-lista-professor {
   font-size: var(--text-xs);
-  color: var(--cinza);
+  color: var(--color-text-subtle);
   max-width: 130px;
   text-align: right;
   overflow-wrap: break-word;
@@ -223,9 +223,9 @@
 }
 
 .portal-dia {
-  font-size: 0.68rem;
+  font-size: var(--text-xs);
   font-weight: 650;
-  color: var(--castanho-claro);
+  color: var(--color-ink-subtle);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   padding: 8px 0 4px;
@@ -236,9 +236,9 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: var(--branco);
-  border: 1px solid var(--borda-suave);
-  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  border:1px solid var(--color-border-subtle);
+  border-radius: var(--radius-control);
   padding: 0.5rem 0.75rem;
   margin-bottom: 4px;
   font-size: var(--text-sm);
@@ -252,7 +252,7 @@
 }
 
 .portal-aula-hora {
-  color: var(--cinza);
+  color: var(--color-text-subtle);
   font-size: var(--text-xs);
   flex-shrink: 0;
   font-family: var(--font-mono);
@@ -264,7 +264,7 @@
 
 .portal-notas .table-container,
 .portal-trimestre .table-container {
-  border: 1px solid var(--borda);
+  border:1px solid var(--color-border);
   border-radius: var(--radius-card);
 }
 
@@ -274,7 +274,7 @@
 }
 
 .portal-media-geral-hint {
-  color: var(--cinza);
+  color: var(--color-text-subtle);
   font-size: var(--text-xs);
 }
 
@@ -286,7 +286,7 @@
   margin: 0 0 var(--space-3);
   font-size: var(--text-md);
   font-weight: 700;
-  color: var(--castanho);
+  color: var(--color-ink);
   font-family: var(--font-ui);
 }
 
@@ -304,7 +304,7 @@
 }
 
 .portal-nota--vazio {
-  color: var(--cinza);
+  color: var(--color-text-subtle);
   font-size: var(--text-xs);
 }
 
@@ -312,7 +312,7 @@
   display: inline-block;
   font-weight: 650;
   padding: 2px 8px;
-  border-radius: var(--radius-xs);
+  border-radius: var(--radius-control);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
 }
@@ -331,11 +331,11 @@
 .portal-resultado-ano {
   margin: 0 0 var(--space-3);
   padding: 0.6rem 0.8rem;
-  border-radius: 8px;
+  border-radius: var(--radius-card);
   font-size: var(--text-sm);
-  border: 1px solid #eadfd4;
-  background: #faf7f4;
+  border:1px solid var(--color-border-subtle);
+  background: var(--color-surface-sunken);
 }
-.portal-resultado-ano--bom { border-color: #b9dcc8; background: #eef8f2; }
-.portal-resultado-ano--atencao { border-color: #f0d9a8; background: #fdf6e7; }
-.portal-resultado-ano--mau { border-color: #efc0b8; background: #fdf0ee; }
+.portal-resultado-ano--bom { border-color: var(--color-success-border); background: var(--color-success-bg); }
+.portal-resultado-ano--atencao { border-color: var(--color-warning-border); background: var(--color-brand-muted); }
+.portal-resultado-ano--mau { border-color: var(--color-danger-border); background: var(--color-danger-bg); }

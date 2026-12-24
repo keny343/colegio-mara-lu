@@ -76,7 +76,7 @@ export default function Documentos() {
       </div>
 
       <div className="docs-grid">
-        <Card title={<><FileText size={18} color="var(--laranja)" /> Meus documentos</>}>
+        <Card title={<><FileText size={18} color="var(--color-brand)" /> Meus documentos</>}>
           {carregando ? (
             <LoadingState />
           ) : carregarErro ? (
@@ -89,7 +89,7 @@ export default function Documentos() {
                 <div key={doc.id} className="doc-item">
                   <div className="doc-item-main">
                     <div className={`doc-icon${doc.status === 'aprovado' ? ' doc-icon--aprovado' : ''}`}>
-                      <FileText size={18} color={doc.status === 'aprovado' ? 'var(--laranja)' : 'var(--cinza)'} />
+                      <FileText size={18} color={doc.status === 'aprovado' ? 'var(--color-brand)' : 'var(--color-text-subtle)'} />
                     </div>
                     <div className="doc-info">
                       <div className="doc-nome">{doc.nome_arquivo}</div>
@@ -116,7 +116,7 @@ export default function Documentos() {
           )}
         </Card>
 
-        <Card title={<><Upload size={18} color="var(--laranja)" /> Enviar documento</>}>
+        <Card title={<><Upload size={18} color="var(--color-brand)" /> Enviar documento</>}>
           {sucesso && <div className="alert alert-success"><CheckCircle size={14} style={{ marginRight: 6 }} />{sucesso}</div>}
           {erro && <div className="alert alert-error" role="alert">{erro}</div>}
 

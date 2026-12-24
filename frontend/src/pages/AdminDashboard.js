@@ -13,10 +13,10 @@ import './AdminDashboard.css';
 
 /** Cores alinhadas aos tokens de status (Recharts precisa de valor resolvido) */
 const STATUS_CHART_COLORS = {
-  Pendentes: 'var(--amarelo)',
-  'Em Análise': 'var(--azul)',
-  Aprovadas: 'var(--verde)',
-  Rejeitadas: 'var(--vermelho)',
+  Pendentes: 'var(--color-warning-fg)',
+  'Em Análise': 'var(--color-info-fg)',
+  Aprovadas: 'var(--color-success-fg)',
+  Rejeitadas: 'var(--color-danger-fg)',
 };
 
 const saudacao = () => {
@@ -217,7 +217,7 @@ export default function AdminDashboard() {
                     fontSize={11}
                   >
                     {pizzaVisible.map((entry) => (
-                      <Cell key={entry.name} fill={STATUS_CHART_COLORS[entry.name] || 'var(--laranja)'} />
+                      <Cell key={entry.name} fill={STATUS_CHART_COLORS[entry.name] || 'var(--color-brand)'} />
                     ))}
                   </Pie>
                   <Tooltip />
@@ -236,10 +236,10 @@ export default function AdminDashboard() {
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={barData} margin={{ top: 0, right: 4, bottom: 28, left: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--borda-suave)" />
-                  <XAxis dataKey="name" tick={{ fontSize: 10 }} angle={-35} textAnchor="end" interval={0} height={48} />
-                  <YAxis tick={{ fontSize: 11 }} allowDecimals={false} width={32} />
+                  <XAxis dataKey="name" tick={{ fontSize: 12 }} angle={-35} textAnchor="end" interval={0} height={48} />
+                  <YAxis tick={{ fontSize: 12 }} allowDecimals={false} width={32} />
                   <Tooltip />
-                  <Bar dataKey="inscrições" fill="var(--laranja)" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="inscrições" fill="var(--color-brand)" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

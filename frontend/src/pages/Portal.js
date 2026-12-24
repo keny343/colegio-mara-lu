@@ -17,13 +17,13 @@ const normalizeDia = (dia) => {
 };
 
 const mediaColor = (m, notaMax = 20) => {
-  if (m === null) return 'var(--cinza)';
+  if (m === null) return 'var(--color-text-subtle)';
   const v = parseFloat(m);
   const aprovacao = notaMax <= 10 ? 5 : 10;
   const atencao = notaMax <= 10 ? 4 : 7;
-  if (v >= aprovacao) return 'var(--verde)';
-  if (v >= atencao) return 'var(--amarelo)';
-  return 'var(--vermelho)';
+  if (v >= aprovacao) return 'var(--color-success-fg)';
+  if (v >= atencao) return 'var(--color-warning-fg)';
+  return 'var(--color-danger-fg)';
 };
 
 const RESULTADO_ANO = {
@@ -166,9 +166,9 @@ export default function Portal() {
           {notifs.map(n => (
             <div key={n.id} className="portal-notif-item">
               <span className="portal-notif-icone">
-                {n.tipo === 'aprovada' ? <CheckCircle size={14} color="var(--verde)" /> :
-                  n.tipo === 'rejeitada' ? <XCircle size={14} color="var(--vermelho)" /> :
-                    <AlertCircle size={14} color="var(--amarelo)" />}
+                {n.tipo === 'aprovada' ? <CheckCircle size={14} color="var(--color-success-fg)" /> :
+                  n.tipo === 'rejeitada' ? <XCircle size={14} color="var(--color-danger-fg)" /> :
+                    <AlertCircle size={14} color="var(--color-warning-fg)" />}
               </span>
               <span>{n.mensagem}</span>
             </div>
@@ -182,7 +182,7 @@ export default function Portal() {
         <div className="card portal-col">
           <div className="portal-section-head">
             <div className="portal-icone">
-              <BookOpen size={20} color="var(--castanho)" />
+              <BookOpen size={20} color="var(--color-ink)" />
             </div>
             <h3 className="portal-section-titulo">As minhas disciplinas</h3>
             <span className="portal-contador">{disciplinas.length}</span>
@@ -212,7 +212,7 @@ export default function Portal() {
             className="portal-section-head portal-section-head--click"
           >
             <div className="portal-icone">
-              <Clock size={20} color="var(--castanho)" />
+              <Clock size={20} color="var(--color-ink)" />
             </div>
             <h3 className="portal-section-titulo">Horários</h3>
             <span className="portal-chevron">
@@ -258,7 +258,7 @@ export default function Portal() {
           className="portal-section-head portal-section-head--click"
         >
           <div className="portal-icone">
-            <BarChart2 size={20} color="var(--castanho)" />
+            <BarChart2 size={20} color="var(--color-ink)" />
           </div>
           <h3 className="portal-section-titulo">Notas e Médias</h3>
           <span className="portal-chevron">

@@ -5,8 +5,8 @@
 .md-text h3,.md-text h4,.md-text h5,.md-text h6{margin:.7rem 0 .3rem;font-size:.95em;font-weight:700}
 .md-text ul,.md-text ol{margin:.3rem 0 .45rem;padding-left:1.25rem}
 .md-text li{margin:.15rem 0}
-.md-text code{font-family:ui-monospace,Consolas,monospace;font-size:.88em;background:rgba(0,0,0,.06);padding:.05rem .3rem;border-radius:4px}
+.md-text code{font-family:ui-monospace,Consolas,monospace;font-size:.88em;background:rgba(0,0,0,.06);padding:.05rem .3rem;border-radius: var(--radius-control)}
 .md-table-wrap{overflow-x:auto;margin:.45rem 0}
 .md-text table{border-collapse:collapse;font-size:.92em;min-width:60%}
-.md-text th,.md-text td{border:1px solid #eadfd5;padding:.3rem .55rem;text-align:left}
-.md-text th{background:#f6efe8;font-weight:700}
+.md-text th,.md-text td{border:1px solid var(--color-border-subtle);padding:.3rem .55rem;text-align:left}
+.md-text th{background: var(--color-surface-sunken);font-weight:700}

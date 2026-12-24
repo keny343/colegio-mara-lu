@@ -4,11 +4,11 @@
    ============================================================ */
 
 .lp {
-  --lp-ink: #1a0e06;
-  --lp-paper: #f8f1e8;
-  --lp-paper-deep: #efe3d4;
+  --lp-ink: var(--color-ink-deep);
+  --lp-paper: var(--color-paper);
+  --lp-paper-deep: var(--color-border-subtle);
   background: var(--lp-paper);
-  color: var(--castanho);
+  color: var(--color-ink);
   scroll-behavior: smooth;
 }
 
@@ -19,11 +19,11 @@
 
 .lp-kicker {
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   font-weight: 500;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--castanho-claro);
+  color: var(--color-ink-muted);
   margin: 0;
 }
 
@@ -48,9 +48,9 @@
 
 .lp-section-sub {
   margin: 0.85rem 0 0;
-  font-size: 1.02rem;
+  font-size: var(--text-md);
   line-height: 1.65;
-  color: var(--castanho-medio);
+  color: var(--color-ink-muted);
   max-width: 38ch;
 }
 
@@ -63,8 +63,8 @@
   align-items: end;
   padding: 88px 0 clamp(56px, 9vh, 96px);
   overflow: hidden;
-  color: var(--bege-claro);
-  background: #1f1005;
+  color: var(--color-on-dark);
+  background: var(--color-ink-deep);
 }
 
 .lp-hero-plane {
@@ -95,7 +95,7 @@
 }
 
 .lp-hero-kicker {
-  color: var(--laranja-claro);
+  color: var(--color-brand-on-dark);
   margin-bottom: 1.25rem;
 }
 
@@ -106,7 +106,7 @@
   font-size: clamp(2.15rem, 5.4vw, 3.75rem);
   line-height: 1.08;
   letter-spacing: -0.03em;
-  color: #fff;
+  color: var(--color-on-dark);
   max-width: 16ch;
 }
 
@@ -135,10 +135,10 @@
   min-height: 48px;
   padding: 0 1.35rem;
   font-family: var(--font-body);
-  font-size: 0.98rem;
+  font-size: var(--text-md);
   font-weight: 600;
   text-decoration: none;
-  border-radius: 2px;
+  border-radius: var(--radius-control);
   transition:
     background var(--duration) var(--ease-out),
     color var(--duration) var(--ease-out),
@@ -147,14 +147,14 @@
 }
 
 .lp-btn-solid {
-  background: var(--laranja);
-  color: #fff;
-  border: 1px solid var(--laranja);
+  background: var(--color-brand-strong);
+  color: var(--color-on-dark);
+  border:1px solid var(--color-brand);
 }
 
 .lp-btn-solid:hover {
-  background: var(--laranja-claro);
-  border-color: var(--laranja-claro);
+  background: var(--color-brand-strong-hover);
+  border-color: var(--color-brand);
   transform: translateY(-1px);
 }
 
@@ -164,8 +164,8 @@
 }
 
 .lp-btn-ink:hover {
-  background: var(--castanho-medio);
-  border-color: var(--castanho-medio);
+  background: var(--color-ink-muted);
+  border-color: var(--color-ink-muted);
 }
 
 .lp-btn-ghost {
@@ -186,8 +186,8 @@
 }
 
 .lp-btn-outline:hover {
-  border-color: var(--laranja);
-  color: var(--laranja);
+  border-color: var(--color-brand);
+  color: var(--color-brand-strong);
 }
 
 .lp-link-inline {
@@ -196,13 +196,13 @@
   gap: 6px;
   margin-top: 1.25rem;
   font-weight: 600;
-  font-size: 0.98rem;
-  color: var(--laranja);
+  font-size: var(--text-md);
+  color: var(--color-brand-strong);
   text-decoration: none;
 }
 
 .lp-link-inline:hover {
-  color: var(--laranja-claro);
+  color: var(--color-brand-strong);
 }
 
 /* ---------- ESCOLA ---------- */
@@ -226,9 +226,9 @@
 
 .lp-escola-lede {
   margin: 1.15rem 0 0;
-  font-size: 1.05rem;
+  font-size: var(--text-md);
   line-height: 1.7;
-  color: var(--castanho-medio);
+  color: var(--color-ink-muted);
   max-width: 36ch;
 }
 
@@ -248,15 +248,15 @@
 
 .lp-beneficio h3 {
   margin: 0 0 0.45rem;
-  font-size: 1.15rem;
+  font-size: var(--text-lg);
   color: var(--lp-ink);
 }
 
 .lp-beneficio p {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: var(--text-md);
   line-height: 1.6;
-  color: var(--castanho-medio);
+  color: var(--color-ink-muted);
 }
 
 /* ---------- CURSOS ---------- */
@@ -287,23 +287,23 @@
 .lp-curso-nivel {
   margin: 0 0 0.75rem;
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: var(--text-xs);
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--laranja);
+  color: var(--color-brand-strong);
 }
 
 .lp-curso h3 {
   margin: 0 0 0.55rem;
-  font-size: 1.35rem;
+  font-size: var(--text-xl);
   color: var(--lp-ink);
 }
 
 .lp-curso p {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: var(--text-md);
   line-height: 1.6;
-  color: var(--castanho-medio);
+  color: var(--color-ink-muted);
   max-width: 28ch;
 }
 
@@ -351,16 +351,16 @@
 .lp-track-index {
   display: block;
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: var(--text-xs);
   letter-spacing: 0.08em;
-  color: var(--laranja);
+  color: var(--color-brand-strong);
   margin-bottom: 1.1rem;
 }
 
 .lp-track-body h3 {
   margin: 0 0 0.55rem;
   font-family: var(--font-display);
-  font-size: 1.2rem;
+  font-size: var(--text-lg);
   font-weight: 700;
   color: var(--lp-ink);
   letter-spacing: -0.02em;
@@ -368,28 +368,27 @@
 
 .lp-track-body p {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: var(--text-md);
   line-height: 1.6;
-  color: var(--castanho-medio);
+  color: var(--color-ink-muted);
   max-width: 24ch;
 }
 
 /* ---------- CONTACTOS ---------- */
 .lp-contactos {
   padding: clamp(64px, 10vh, 104px) 0;
-  background:
-    linear-gradient(115deg, #2a1508 0%, #4a2712 48%, #c45516 100%);
-  color: #fff7ef;
+  background:linear-gradient(115deg, var(--color-ink-strong) 0%, var(--color-ink) 48%, var(--color-brand) 100%);
+  color: var(--color-on-dark);
   scroll-margin-top: 88px;
 }
 
 .lp-contactos .lp-kicker {
-  color: var(--laranja-claro);
+  color: var(--color-brand-on-dark);
   margin-bottom: 1rem;
 }
 
 .lp-contactos h2 {
-  color: #fff;
+  color: var(--color-on-dark);
 }
 
 .lp-contactos .lp-section-sub {
@@ -409,14 +408,14 @@
 }
 
 .lp-contactos .lp-btn-ink {
-  background: var(--laranja);
-  border-color: var(--laranja);
-  color: #fff;
+  background: var(--color-brand-strong);
+  border-color: var(--color-brand);
+  color: var(--color-on-dark);
 }
 
 .lp-contactos .lp-btn-ink:hover {
-  background: var(--laranja-claro);
-  border-color: var(--laranja-claro);
+  background: var(--color-brand-strong-hover);
+  border-color: var(--color-brand);
 }
 
 .lp-contactos .lp-btn-outline {
@@ -426,7 +425,7 @@
 
 .lp-contactos .lp-btn-outline:hover {
   border-color: rgba(245, 230, 211, 0.75);
-  color: #fff;
+  color: var(--color-on-dark);
 }
 
 /* ---------- FOOTER ---------- */
@@ -447,22 +446,22 @@
 .lp-footer-brand {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 1.2rem;
+  font-size: var(--text-lg);
   font-weight: 700;
-  color: #fff;
+  color: var(--color-on-dark);
   letter-spacing: -0.02em;
 }
 
 .lp-footer-note {
   margin: 0.4rem 0 0;
-  font-size: 0.88rem;
+  font-size: var(--text-sm);
   line-height: 1.5;
 }
 
 .lp-footer-copy {
   margin: 0;
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   letter-spacing: 0.04em;
   color: rgba(245, 230, 211, 0.4);
 }

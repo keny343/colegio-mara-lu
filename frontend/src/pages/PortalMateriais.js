@@ -53,7 +53,7 @@ export default function PortalMateriais() {
 
       <div className="card mat-card">
         <div className="mat-head">
-          <FileText size={18} color="var(--castanho)" />
+          <FileText size={18} color="var(--color-ink)" />
           <h3>Materiais disponíveis</h3>
           <span className="mat-count">{lista.length}</span>
         </div>

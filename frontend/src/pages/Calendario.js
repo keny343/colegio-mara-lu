@@ -263,7 +263,7 @@ export default function Calendario() {
           {diaSelecionado ? (
             <>
               <h3 className="cal-sidebar-titulo">
-                <Calendar size={16} color="var(--laranja)" />
+                <Calendar size={16} color="var(--color-brand)" />
                 {diaSelecionado} de {MESES[mes]}
               </h3>
 
@@ -311,7 +311,7 @@ export default function Calendario() {
           ) : (
             <>
               <h3 className="cal-sidebar-titulo">
-                <Calendar size={16} color="var(--laranja)" />
+                <Calendar size={16} color="var(--color-brand)" />
                 Eventos de {MESES[mes]}
               </h3>
               {eventosDoMes.length === 0 ? (

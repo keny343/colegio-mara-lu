@@ -2,14 +2,14 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--castanho);
+  color: var(--color-ink);
   font-family: var(--font-ui);
   font-size: var(--text-xl);
   letter-spacing: -0.015em;
 }
 
 .page-header-sub {
-  color: var(--cinza);
+  color: var(--color-text-subtle);
   font-size: var(--text-sm);
 }
 
@@ -22,8 +22,8 @@
 
 .mat-card {
   margin-bottom: var(--space-4);
-  background: var(--branco);
-  border: 1px solid var(--borda);
+  background: var(--color-surface);
+  border:1px solid var(--color-border);
   border-radius: var(--radius-card);
   box-shadow: none;
 }
@@ -37,7 +37,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--castanho);
+  color: var(--color-ink);
   margin: 0;
   font-size: var(--text-md);
   font-family: var(--font-ui);
@@ -46,12 +46,12 @@
 }
 
 .mat-count {
-  background: var(--bege);
-  border: 1px solid var(--borda);
-  border-radius: var(--radius-xs);
+  background: var(--color-surface-muted);
+  border:1px solid var(--color-border);
+  border-radius: var(--radius-control);
   padding: 2px 8px;
   font-size: var(--text-xs);
   font-weight: 650;
-  color: var(--castanho);
+  color: var(--color-ink);
   font-family: var(--font-mono);
 }
