@@ -170,20 +170,11 @@
 }
 
 .admin-sidebar-logo {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-control);
-  background: var(--color-brand-strong);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
   flex-shrink: 0;
-  box-shadow: none;
-  color: var(--color-on-dark);
-  font-family: var(--font-display);
-  font-style: italic;
-  font-weight: 800;
-  font-size: var(--text-xs);
+  display: block;
 }
 
 .admin-sidebar-title {
@@ -364,6 +355,10 @@
 }
 
 .mobile-header-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
   font-family: var(--font-ui);
   color: var(--color-on-dark);
   font-size: var(--text-md);

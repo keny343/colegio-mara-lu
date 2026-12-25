@@ -9,6 +9,7 @@ import {
   School, BookMarked, LayoutDashboard
 } from 'lucide-react';
 import { podeEditarNotas, podeAcederInformacaoGeral, podeDesignarCoordenador, destinoInicial } from '../utils/roles';
+import { LogoMarca } from './Logo';
 
 const ALUNOLinks = [
   { to: '/portal',             label: 'Início',      icon: <Home size={16} /> },
@@ -154,9 +155,7 @@ export default function Navbar() {
   return (
     <nav className={`navbar${isLandingPage ? ' navbar--landing' : ''}`}>
       <Link to="/" className="navbar-logo">
-        <div className="logo-icon logo-icon--mark" aria-hidden="true">
-          <span>ML</span>
-        </div>
+        <LogoMarca size={42} className="logo-icon" />
         <span>Colégio Mara &amp; Lu</span>
       </Link>
 

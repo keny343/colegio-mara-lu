@@ -180,6 +180,10 @@ html, body { overflow-x: clip; }
 /* Foco visível em todo o site (acessibilidade por teclado) */
 :focus-visible { outline:2px solid var(--color-brand); outline-offset: 2px; }
 
+/* Logótipo */
+.logo-marca, .logo-completo { border-radius: 50%; display: block; object-fit: contain; }
+.mobile-header-brand .logo-marca { flex-shrink: 0; }
+
 /* Atalho de teclado para saltar a navegação */
 .skip-link {
   position: fixed; top: 8px; left: 8px; z-index: var(--z-toast);
@@ -292,24 +296,8 @@ h1, h2, h3 {
   text-decoration: none;
 }
 .navbar-logo .logo-icon {
-  width: 42px; height: 42px; background: var(--color-brand-strong);
-  border-radius: var(--radius-card); display: flex; align-items: center; justify-content: center;
-  font-size: var(--text-xl);
-  box-shadow: var(--sombra-brand);
+  width: 42px; height: 42px; border-radius: 50%; display: block; flex-shrink: 0;
   transition: transform var(--duration) var(--ease-out);
-}
-.navbar-logo .logo-icon--mark {
-  border-radius: var(--radius-control);
-  box-shadow: none;
-}
-.navbar-logo .logo-icon--mark span {
-  font-family: var(--font-display);
-  font-size: var(--text-md);
-  font-weight: 800;
-  font-style: italic;
-  letter-spacing: -0.04em;
-  color: var(--color-on-dark);
-  line-height: 1;
 }
 .navbar-logo:hover .logo-icon { transform: scale(1.04); }
 .navbar-logo > span {

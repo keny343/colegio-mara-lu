@@ -6,6 +6,7 @@ import { Eye, EyeOff, ArrowLeft } from 'lucide-react';
 import { Button, Input, FormField } from '../components/ui';
 import { getErrorMessage } from '../services/errors';
 import './Login.css';
+import { LogoCompleto } from '../components/Logo';
 
 export default function Login() {
   const { login } = useAuth();
@@ -56,7 +57,7 @@ export default function Login() {
       <main className="auth-main">
         <div className="auth-panel">
           <header className="auth-panel-head">
-            <div className="auth-mark" aria-hidden="true">ML</div>
+            <LogoCompleto size={88} className="auth-mark" />
             <h2>Entrar</h2>
             <p>Use o e-mail institucional ou o BI do aluno.</p>
           </header>

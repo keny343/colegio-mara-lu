@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import './Home.css';
+import { LogoCompleto } from '../components/Logo';
 
 const BENEFICIOS = [
   {
@@ -214,7 +215,7 @@ export default function Home() {
       <footer className="lp-footer">
         <div className="lp-wrap lp-footer-grid">
           <div>
-            <p className="lp-footer-brand">Colégio Mara &amp; Lu</p>
+            <p className="lp-footer-brand"><LogoCompleto size={56} alt="" className="lp-footer-logo" />Colégio Mara &amp; Lu</p>
             <p className="lp-footer-note">Educação e matrículas online · Luanda</p>
           </div>
           <p className="lp-footer-copy">© {new Date().getFullYear()} Colégio Mara &amp; Lu</p>

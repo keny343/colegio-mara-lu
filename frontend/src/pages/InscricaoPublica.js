@@ -5,6 +5,7 @@ import api from '../services/api';
 import { useFetch } from '../hooks/useFetch';
 import { Button, Input, Select, FormField, LoadingState, ErrorState } from '../components/ui';
 import './InscricaoPublica.css';
+import { LogoCompleto } from '../components/Logo';
 
 export default function InscricaoPublica() {
   const navigate = useNavigate();
@@ -135,6 +136,7 @@ export default function InscricaoPublica() {
       <main className="insc-main">
         <div className="insc-main-inner">
           <header className="insc-main-head">
+            <LogoCompleto size={72} className="insc-logo" />
             <h2>Dados do aluno</h2>
             <p>Campos marcados são obrigatórios. Já tem conta? <Link to="/login">Entrar</Link></p>
           </header>

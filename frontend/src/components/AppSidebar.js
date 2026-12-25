@@ -7,6 +7,7 @@ import SidebarUserBlock from './SidebarUserBlock';
 import MobileDrawer from './MobileDrawer';
 import { navGroups, shellInfo } from './navConfig';
 import './AdminSidebar.css';
+import { LogoMarca } from './Logo';
 
 /**
  * Sidebar única para os quatro perfis (admin, coordenador, professor, aluno/encarregado).
@@ -55,7 +56,7 @@ export default function AppSidebar({ variant = 'admin' }) {
 
       <aside className="admin-sidebar">
         <div className="admin-sidebar-brand">
-          <div className="admin-sidebar-logo" aria-hidden="true">ML</div>
+          <LogoMarca size={36} className="admin-sidebar-logo" />
           <div>
             <div className="admin-sidebar-title">Colégio Mara &amp; Lu</div>
             <div className="admin-sidebar-subtitle">{subtitle}</div>

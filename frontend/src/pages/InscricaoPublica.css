@@ -274,3 +274,6 @@
     padding: 2rem 1.25rem;
   }
 }
+
+/* Logótipo no topo do formulário */
+.insc-logo { width: 72px; height: 72px; border-radius: 50%; margin-bottom: var(--space-3); box-shadow: var(--sombra-sm); }
