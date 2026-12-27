@@ -11,6 +11,8 @@ Portfolio captures for the Colégio Mara & Lu flagship (browser zoom 100%).
 | `05-portal.png` | Portal: class, subjects, grade sheet | Aluno |
 | `06-inscricoes.png` | Applications filtered to pending | Direcção |
 | `07-professor.png` | Panel: subjects, grade coverage, absences | Professor |
+| `08-analise-dados.png` | Data analysis: absences × average, failing grades per subject | Direcção |
+| `09-ano-lectivo.png` | Academic year: term closing per class | Direcção |
 
 ## Guidelines
 

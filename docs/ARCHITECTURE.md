@@ -19,12 +19,14 @@ Full-stack school management platform for enrollment, academic operations, and f
 │  Auth · RBAC · Controllers · Uploads    │
 └──────────────────┬──────────────────────┘
                    │
-        ┌──────────┴──────────┐
-        ▼                     ▼
-┌───────────────┐    ┌────────────────────┐
-│ MySQL         │    │ Object storage     │
-│ Academic data │    │ (Supabase uploads) │
-└───────────────┘    └────────────────────┘
+        ┌──────────┼──────────────────┐
+        ▼          ▼                  ▼
+┌───────────────┐ ┌────────────────┐ ┌────────────────────┐
+│ TiDB Cloud    │ │ Groq LLM       │ │ Object storage     │
+│ (MySQL)       │ │ wording only;  │ │ (Supabase uploads) │
+│ + read-only   │ │ numbers come   │ └────────────────────┘
+│   BI user     │ │ from the API   │
+└───────────────┘ └────────────────┘
 ```
 
 ## Repository layout
@@ -52,7 +54,9 @@ HTTP request
 **Entry point:** `backend/src/server.js`  
 **Router:** `backend/src/routes/index.js`  
 **Auth:** `backend/src/middleware/auth.js`  
-**Academic rules:** `backend/src/utils/academicoRules.js`
+**Academic rules:** `backend/src/utils/academicoRules.js`  
+**Academic-year rules:** `backend/src/utils/gestaoRules.js`  
+**Assistants / BI:** `backend/src/modules/ai/`
 
 ## Frontend layers
 
@@ -79,6 +83,9 @@ Authenticated surfaces are isolated by role after login.
 | Materials | Teaching materials / curriculum plans |
 | Messaging | Internal messages + notifications |
 | Documents | Enrollment document upload & review |
+| Academic year | Grade audit trail, school calendar, term closing, year transition ([GESTAO_ANO_LECTIVO.md](./GESTAO_ANO_LECTIVO.md)) |
+| Business Intelligence | Management panel, targets, alerts, data analysis, star schema ([BI_EVOLUCAO.md](./BI_EVOLUCAO.md)) |
+| AI assistants | General, institutional and BI assistants over a closed metric registry ([AI_PLATFORM.md](./AI_PLATFORM.md)) |
 
 ## Design decisions
 

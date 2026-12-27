@@ -80,6 +80,37 @@ Under `/staff/...` (cursos, disciplinas, turmas, horários, matrículas, notas, 
 
 Under `/professor/...` (painel, disciplinas, alunos, materiais, faltas, notas, pauta, justificações).
 
+## Academic year
+
+Details: [GESTAO_ANO_LECTIVO.md](./GESTAO_ANO_LECTIVO.md).
+
+| Method | Path | Roles | Description |
+|--------|------|-------|-------------|
+| GET | `/staff/calendario` · `/professor/calendario` | Grade access | School calendar of a year (`?ano_letivo=`) |
+| PUT | `/admin/calendario` | Admin | Save the 3 terms and grading deadlines |
+| GET | `/staff/turmas/:turma_id/pauta-estado` · `/professor/…` | Admin, coordinator in scope, class teacher | Closed/open state per term, missing grades, deadlines |
+| POST | `/staff/turmas/:turma_id/pauta-fecho` | Close: admin or coordinator · Reopen: admin (reason) | `{ trimestre: 1-4, accao: 'fechar' \| 'reabrir', motivo }` |
+| GET | `/admin/pautas-estado` | Admin | State of every class in a year |
+| GET | `/staff/turmas/:turma_id/notas/:disciplina_id/historico` · `/professor/…` | Admin, coordinator in scope, subject teacher | Grade audit trail |
+| GET / POST | `/admin/transicao` | Admin | Year-end proposal / apply selected students |
+
+Grade endpoints (`/staff/notas`, `/professor/notas`, `/staff/notas-recurso`, `/staff/notas-exame-defesa`, `/staff/notas-chamada2`) accept `motivo`.
+Changing an existing grade without it returns `400 { code: 'MOTIVO_OBRIGATORIO' }`; a closed term returns `409 { code: 'PAUTA_FECHADA' }`.
+
+## Assistants and Business Intelligence
+
+Under `/assistants/...` (`backend/src/modules/ai/ai.routes.js`). Main groups:
+
+| Path | Description |
+|------|-------------|
+| `/general/messages`, `/institutional/messages`, `/bi/messages` | Assistant chat (per-role access) |
+| `/:assistant/conversations`, `/conversations/:id`, `/:assistant/memories` | Conversations and memory |
+| `/bi/painel`, `/bi/metas`, `/bi/seguimento`, `/bi/turmas/:turmaId/alunos` | Management panel, targets, follow-up |
+| `/bi/alerts/preview`, `/bi/alerts/send`, `/bi/monitorizacao` | Risk alerts and automatic monitoring |
+| `/bi/interventions/...` | Intervention plans (approve, execute, verify) |
+| `/bi/analise/:tipo` (`estatistica`, `diagnostico`, `previsao`, `modelo`), `/bi/analise/cenario`, `/bi/analise/impacto` | Data analysis (admin) |
+| `/bi/messages/:messageId/export` | Export an answer |
+
 ## Files
 
 | Method | Path | Description |
