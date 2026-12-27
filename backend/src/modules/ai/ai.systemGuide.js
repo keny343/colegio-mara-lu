@@ -33,6 +33,7 @@ const PAGE_LABELS = Object.freeze({
   '/admin/series': 'Classes / Cursos',
   '/admin/assistentes-ia': 'Assistentes IA',
   '/admin/analise-dados': 'Análise de dados',
+  '/admin/ano-lectivo': 'Ano lectivo',
   '/admin/usuarios': 'Usuários',
   '/admin/academico': 'Académico',
   '/admin/plano-curricular': 'Plano curricular',
@@ -78,7 +79,8 @@ const PAGE_DETAILS = [
   '- «Faltas» (aluno): lista das faltas registadas; é aqui que se pede a justificação de uma falta.',
   '- «Inscrições» (admin)(coordenador): lista com pesquisa e filtros de estado e ano. Em cada linha: o ícone do olho («Ver detalhes») abre os dados e documentos; o botão «Alterar status» abre a janela "Alterar Status", com «Novo Status» (Pendente, Em análise, Aprovada, Rejeitada, Cancelada) e «Observação (interna)». Ao escolher Aprovada aparece «Turma (matrícula académica)»: escolhendo a turma, a matrícula é criada logo; «Aprovar sem turma» deixa a matrícula para depois. Ao escolher Rejeitada é obrigatório o «Motivo da Rejeição», que o encarregado vê. No fim, «Confirmar».',
   '- «Académico» (admin)(coordenador): separadores Cursos, Disciplinas, Turmas, Horários, Atribuir Professor e Classes. Para matricular um aluno já aprovado: separador «Turmas» → botão «+» (Matricular) na linha da turma → escolher o «Aluno» → «Confirmar matrícula». Professores atribuem-se no separador «Atribuir Professor»; horários no separador «Horários».',
-  '- «Notas» (admin)(coordenador): escolher «Turma», «Disciplina» e «Trimestre». Cada nota já lançada tem uma caixa editável e, ao lado, o botão de guardar (ícone da disquete). Para corrigir: alterar o valor e carregar no botão de guardar dessa célula. Por baixo está a «Pauta final» da turma, onde se lançam também as notas de recurso.',
+  '- «Notas» (admin)(coordenador): escolher «Turma», «Disciplina» e «Trimestre». Cada nota já lançada tem uma caixa editável e, ao lado, o botão de guardar (ícone da disquete). Para corrigir: alterar o valor e carregar no botão de guardar dessa célula; o sistema pede o motivo da alteração, que fica no «Histórico de alterações» no fim da página. No topo aparece o estado da pauta do trimestre e da pauta final (aberta ou fechada, prazo de lançamento) com o botão «Fechar»; numa pauta fechada as notas ficam bloqueadas e só o administrador a reabre («Reabrir», com motivo). Por baixo está a «Pauta final» da turma, onde se lançam também as notas de recurso.',
+  '- «Ano lectivo» (admin): separadores «Calendário escolar» (datas de início e fim dos 3 trimestres e prazo para lançar notas; botão «Guardar calendário»), «Fecho de pautas» (estado de cada turma por trimestre, com «Fechar» e «Reabrir») e «Transição de ano» (proposta para o ano seguinte a partir da pauta final fechada: transita, repete a classe, conclui ou pendente; escolher a turma de destino e carregar em «Aplicar transição»).',
   '- «Lançar notas» (professor): escolher «Turma», «Disciplina» e «Trimestre», escrever cada nota e carregar no botão de guardar ao lado. Depois de guardada, só o coordenador ou a direcção a podem alterar.',
   '- «Registar Faltas» (professor): escolher a turma, depois «Aluno», «Disciplina», «Data da Falta» e, se houver, a «Justificativa»; carregar em «Registar Falta».',
   '- «Análise de dados» (admin): separadores Estatística (média, mediana, desvio padrão, distribuição por turma, classe e disciplina), Diagnóstico (faltas × média e turmas comparadas com a classe), Cenários (escolher uma hipótese e carregar em «Simular»), Impacto das decisões (efeito dos alertas enviados), Previsão (modelo experimental) e Modelo de dados (esquema em estrela). Há um filtro «Classe» no topo.',
@@ -155,7 +157,7 @@ const ROLE_ROUTES = Object.freeze({
   aluno: (route) => route === '/inscricao' || route === '/assistente' || route.startsWith('/portal'),
   professor: (route) => route === '/inscricao' || route === '/assistente' || route.startsWith('/professor'),
   coordenador: (route) => route === '/inscricao' || route === '/assistente' ||
-    (route.startsWith('/admin') && !['/admin/series', '/admin/usuarios', '/admin/assistentes-ia', '/admin/analise-dados'].includes(route)),
+    (route.startsWith('/admin') && !['/admin/series', '/admin/usuarios', '/admin/assistentes-ia', '/admin/analise-dados', '/admin/ano-lectivo'].includes(route)),
   admin: (route) => route === '/inscricao' || route === '/assistente' || route.startsWith('/admin'),
 });
 

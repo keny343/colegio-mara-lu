@@ -42,6 +42,7 @@ const AdminSeries = lazy(() => import('./pages/AdminPages').then((m) => ({ defau
 const AdminAcademico = lazy(() => import('./pages/AdminAcademico'));
 const AdminAssistentesIA = lazy(() => import('./pages/AdminAssistentesIA'));
 const AdminAnaliseDados = lazy(() => import('./pages/AdminAnaliseDados'));
+const AdminAnoLectivo = lazy(() => import('./pages/AdminAnoLectivo'));
 const AssistenteGeral = lazy(() => import('./pages/AssistenteGeral'));
 const CoordenadorNotas = lazy(() => import('./pages/CoordenadorNotas'));
 const ProfessorDashboard = lazy(() => import('./pages/ProfessorDashboard'));
@@ -148,6 +149,7 @@ function AppRoutes() {
         <Route path="/assistente" element={<PrivateRoute><AssistenteGeralRoute /></PrivateRoute>} />
         <Route path="/admin/assistentes-ia" element={<PrivateRoute adminOnly><AdminLayout><AdminAssistentesIA /></AdminLayout></PrivateRoute>} />
         <Route path="/admin/analise-dados" element={<PrivateRoute adminOnly><AdminLayout><AdminAnaliseDados /></AdminLayout></PrivateRoute>} />
+        <Route path="/admin/ano-lectivo" element={<PrivateRoute adminOnly><AdminLayout><AdminAnoLectivo /></AdminLayout></PrivateRoute>} />
         <Route path="/admin/academico"  element={<PrivateRoute staffOnly><AdminLayout><AdminAcademico /></AdminLayout></PrivateRoute>} />
         <Route path="/admin/notas"      element={<PrivateRoute staffOnly notasOnly><AdminLayout><CoordenadorNotas /></AdminLayout></PrivateRoute>} />
         <Route path="/admin/plano-curricular" element={<PrivateRoute staffOnly><AdminLayout><PlanoCurricular /></AdminLayout></PrivateRoute>} />

@@ -178,3 +178,48 @@ describe('Modelo preditivo experimental', () => {
     expect(m.disponivel).toBe(false);
   });
 });
+
+describe('faltas por trimestre (calendário escolar)', () => {
+  const calendario = [
+    { trimestre: 1, data_inicio: '2026-02-02', data_fim: '2026-04-30' },
+    { trimestre: 2, data_inicio: '2026-05-11', data_fim: '2026-08-14' },
+    { trimestre: 3, data_inicio: '2026-09-01', data_fim: '2026-12-04' },
+  ];
+  test('atribui cada falta injustificada ao seu trimestre e ignora férias e justificadas', () => {
+    const m = analytics.faltasPorTrimestre([
+      { matricula_id: 1, data_falta: '2026-03-10', injustificada: 1 },
+      { matricula_id: 1, data_falta: '2026-04-30', injustificada: 1 },
+      { matricula_id: 1, data_falta: '2026-05-05', injustificada: 1 },
+      { matricula_id: 1, data_falta: '2026-06-01', injustificada: 0 },
+      { matricula_id: 2, data_falta: '2026-09-15', injustificada: 1 },
+    ], calendario);
+    expect(m.get(1)).toEqual({ 1: 2, 2: 0, 3: 0 });
+    expect(m.get(2)).toEqual({ 1: 0, 2: 0, 3: 1 });
+  });
+  test('sem calendário completo devolve null', () => {
+    expect(analytics.faltasPorTrimestre([], calendario.slice(0, 2))).toBeNull();
+    expect(analytics.faltasPorTrimestre([], undefined)).toBeNull();
+  });
+});
+
+describe('Modelo preditivo com faltas', () => {
+  test('com faltas por trimestre acrescenta a variável e muda a limitação', () => {
+    const students = [];
+    const faltas = new Map();
+    for (let i = 0; i < 40; i += 1) {
+      const fraco = i % 2 === 0;
+      const t1 = fraco ? 7 + (i % 3) : 13 + (i % 4);
+      const t2 = fraco ? 8 : 14;
+      students.push(aluno(i + 1, { notas: { Mat: [t1, t2], Port: [t1 + 1, t2 + 1] } }));
+      faltas.set(i + 1, { 1: fraco ? 4 : 0, 2: 0, 3: 0 });
+    }
+    const sem = analytics.modeloPreditivo(students);
+    const com = analytics.modeloPreditivo(students, { faltasPorTrimestre: faltas });
+    expect(sem.coeficientes).toHaveLength(4);
+    expect(com.coeficientes).toHaveLength(5);
+    expect(com.coeficientes[4].variavel).toMatch(/Faltas injustificadas/);
+    expect(com.usa_faltas).toBe(true);
+    expect(com.limitacoes.join(' ')).toMatch(/calendário escolar/);
+    expect(sem.limitacoes.join(' ')).toMatch(/não está definido/);
+  });
+});

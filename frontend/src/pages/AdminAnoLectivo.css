@@ -1,0 +1,22 @@
+/* Ano lectivo: calendário, fecho de pautas e transição */
+.al-conteudo { margin-top: var(--space-4); }
+.al-topo { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-5); align-items: flex-end; margin-bottom: var(--space-4); }
+.al-topo .form-group { margin: 0; min-width: 140px; }
+.al-lede { flex: 1 1 320px; margin: 0; color: var(--color-text-muted); font-size: var(--text-sm); line-height: var(--leading-normal); max-width: 60rem; }
+.al-cards { margin-bottom: var(--space-4); }
+.al-sub { color: var(--color-text-subtle); font-size: var(--text-xs); }
+.al-aviso { margin: 0 0 var(--space-4); padding: var(--space-3); border-radius: var(--radius-card); background: var(--color-warning-bg); color: var(--color-warning-fg); font-size: var(--text-sm); }
+.al-acoes { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: var(--space-3); margin-top: var(--space-4); }
+.al-acoes-fixas { position: sticky; bottom: 0; padding: var(--space-3) 0; background: var(--color-paper); border-top: 1px solid var(--color-border-subtle); z-index: 2; }
+
+.al-cal-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--space-4); }
+.al-cal-card { padding: var(--space-4); margin: 0; }
+.al-cal-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); font-size: var(--text-base); }
+
+.al-pautas-tabela td { vertical-align: top; }
+.al-celula { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+
+.al-trans-turma { padding: var(--space-4); margin-bottom: var(--space-4); }
+.al-trans-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin-bottom: var(--space-3); }
+.al-trans-topo h3 { margin: 0; font-size: var(--text-base); }
+.al-trans-turma .table select { min-width: 160px; }

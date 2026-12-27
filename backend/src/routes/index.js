@@ -189,6 +189,20 @@ router.get('/staff/turmas/:turma_id/disciplinas', notasAccessMiddleware, listarD
 router.get('/professor/turmas/:turma_id/disciplinas', notasAccessMiddleware, listarDisciplinasDaTurma);
 router.get('/staff/turmas/:turma_id/relatorio-notas', notasAccessMiddleware, relatorioNotasTurma);
 router.get('/professor/turmas/:turma_id/relatorio-notas', notasAccessMiddleware, relatorioNotasTurma);
+// ===== GESTÃO DO ANO LECTIVO: calendário, fecho de pautas, histórico de notas, transição =====
+const gestao = require('../controllers/gestaoController');
+router.get('/staff/calendario', notasAccessMiddleware, gestao.obterCalendario);
+router.get('/professor/calendario', notasAccessMiddleware, gestao.obterCalendario);
+router.put('/admin/calendario', adminMiddleware, gestao.guardarCalendario);
+router.get('/staff/turmas/:turma_id/pauta-estado', notasAccessMiddleware, gestao.estadoPautaTurma);
+router.get('/professor/turmas/:turma_id/pauta-estado', notasAccessMiddleware, gestao.estadoPautaTurma);
+router.post('/staff/turmas/:turma_id/pauta-fecho', staffMiddleware, gestao.fecharOuReabrirPauta);
+router.get('/admin/pautas-estado', adminMiddleware, gestao.estadoPautasAno);
+router.get('/staff/turmas/:turma_id/notas/:disciplina_id/historico', notasAccessMiddleware, gestao.historicoNotas);
+router.get('/professor/turmas/:turma_id/notas/:disciplina_id/historico', notasAccessMiddleware, gestao.historicoNotas);
+router.get('/admin/transicao', adminMiddleware, gestao.previsualizarTransicao);
+router.post('/admin/transicao', adminMiddleware, gestao.confirmarTransicao);
+
 // ===== HORÁRIOS ACADÉMICOS (admin/coordenador) =====
 router.get('/staff/horarios', staffMiddleware, listarTodosHorarios);
 router.get('/staff/horarios/:turma_id', staffMiddleware, listarHorariosTurma);

@@ -107,7 +107,7 @@ const relatorioNotasTurma = async (req, res) => {
       `SELECT m.id AS matricula_id, a.id AS aluno_id, a.nome AS aluno_nome
          FROM matriculas m
          JOIN alunos a ON m.aluno_id = a.id
-        WHERE m.turma_id = ? AND m.status = 'ativa'
+        WHERE m.turma_id = ? AND m.status IN ('ativa', 'concluida')
         ORDER BY a.nome`,
       [turmaId]
     );

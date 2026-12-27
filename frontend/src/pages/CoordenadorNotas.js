@@ -7,6 +7,9 @@ import { TRIMESTRES, mediaTrimestre, mediaAnual } from '../utils/notasPeriodos';
 import Toast, { useToast } from '../components/Toast.js';
 import { Button, EmptyState, FormField, Modal, Select, LoadingState, Input, PageHeader, Badge } from '../components/ui';
 import RelatorioNotasBotoes from '../components/RelatorioNotasBotoes';
+import PautaFechoPainel from '../components/PautaFechoPainel';
+import HistoricoNotas from '../components/HistoricoNotas';
+import { useMotivo, enviarComMotivo } from '../components/MotivoModal';
 import './CoordenadorNotas.css';
 
 const normalizarNomeAluno = (valor) => String(valor || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-AO');
@@ -28,11 +31,11 @@ function StatusPill({ status, fallback }) {
 
 function NotaModal({ info, onClose }) {
   return (
-    <Modal open={!!info} onClose={onClose} title="Nota lançada!" size="sm" aria-label="Nota lançada">
+    <Modal open={!!info} onClose={onClose} title={info?.alterada ? 'Nota alterada' : 'Nota lançada!'} size="sm" aria-label="Nota lançada">
       <div className="nota-modal-body">
         <div className="nota-modal-icon"><CheckCircle size={36} /></div>
         <p className="nota-modal-text">
-          A nota de <strong>{info?.aluno}</strong> para o período <strong>{info?.periodo}</strong> foi guardada com sucesso.
+          A nota de <strong>{info?.aluno}</strong> para o período <strong>{info?.periodo}</strong> foi {info?.alterada ? 'alterada e a alteração ficou registada no histórico' : 'guardada com sucesso'}.
         </p>
         <Button variant="primary" block onClick={onClose}>Fechar</Button>
       </div>
@@ -75,6 +78,9 @@ export default function CoordenadorNotas({ modoProfessor = false }) {
   const [pautaChamada2Form, setPautaChamada2Form] = useState({});
   const [savingPautaChamada2, setSavingPautaChamada2] = useState({});
   const { toast, showToast, clearToast } = useToast();
+  const [motivoModal, pedirMotivo] = useMotivo();
+  const [estadoPauta, setEstadoPauta] = useState(null);
+  const [versaoHistorico, setVersaoHistorico] = useState(0);
 
   const podeLancarRecurso = user?.role === 'admin' || podeAlterarCoord;
   const baseNotas = professor && !podeEditarNotas(user) ? '/professor' : '/staff';
@@ -131,6 +137,34 @@ export default function CoordenadorNotas({ modoProfessor = false }) {
 
   useEffect(() => { carregarPauta(); }, [carregarPauta]);
 
+  /** Estado de fecho das pautas da turma (bloqueia as células dos trimestres fechados). */
+  const carregarEstadoPauta = useCallback(async () => {
+    if (!turmaId) { setEstadoPauta(null); return; }
+    try {
+      const res = await api.get(`${baseNotas}/turmas/${turmaId}/pauta-estado`);
+      setEstadoPauta(res.data);
+    } catch (e) {
+      setEstadoPauta(null);
+    }
+  }, [turmaId, baseNotas]);
+  useEffect(() => { carregarEstadoPauta(); }, [carregarEstadoPauta]);
+
+  const linhaEstado = (n) => estadoPauta?.trimestres?.find((t) => t.trimestre === n);
+  const finalFechada = !!linhaEstado(4)?.fechada;
+  const trimestreFechado = finalFechada || !!linhaEstado(Number(trimestreSelecionado))?.fechada;
+
+  /** Depois de guardar: actualiza histórico e contagem de notas em falta. */
+  const aposGuardar = () => {
+    setVersaoHistorico((v) => v + 1);
+    carregarEstadoPauta();
+  };
+  const erroDoEnvio = (e, mensagem) => {
+    if (e?.cancelado) return true;
+    showToast(e.response?.data?.message || mensagem, 'error');
+    if (e.response?.data?.code === 'PAUTA_FECHADA') carregarEstadoPauta();
+    return false;
+  };
+
   const salvarRecurso = async (matricula_id, disciplina_id) => {
     const key = `${matricula_id}-${disciplina_id}`;
     const valor = recursoForm[key];
@@ -140,11 +174,12 @@ export default function CoordenadorNotas({ modoProfessor = false }) {
     }
     setSavingRecurso(s => ({ ...s, [key]: true }));
     try {
-      await api.post('/staff/notas-recurso', { matricula_id, disciplina_id, nota: parseFloat(valor) });
-      showToast('Nota de recurso lançada.', 'success');
+      const r = await enviarComMotivo(api, '/staff/notas-recurso', { matricula_id, disciplina_id, nota: parseFloat(valor) }, pedirMotivo);
+      showToast(r.data?.message || 'Nota de recurso lançada.', 'success');
+      aposGuardar();
       await carregarPauta();
     } catch (e) {
-      showToast(e.response?.data?.message || 'Erro ao lançar nota de recurso.', 'error');
+      erroDoEnvio(e, 'Erro ao lançar nota de recurso.');
     } finally {
       setSavingRecurso(s => ({ ...s, [key]: false }));
     }
@@ -159,11 +194,12 @@ export default function CoordenadorNotas({ modoProfessor = false }) {
     }
     setSavingPautaNotaFinal(s => ({ ...s, [key]: true }));
     try {
-      await api.post('/staff/notas-exame-defesa', { matricula_id, disciplina_id, nota: parseFloat(valor) });
-      showToast('Nota lançada com sucesso.', 'success');
+      const r = await enviarComMotivo(api, '/staff/notas-exame-defesa', { matricula_id, disciplina_id, nota: parseFloat(valor) }, pedirMotivo);
+      showToast(r.data?.message || 'Nota lançada com sucesso.', 'success');
+      aposGuardar();
       await carregarPauta();
     } catch (e) {
-      showToast(e.response?.data?.message || 'Erro ao lançar nota.', 'error');
+      erroDoEnvio(e, 'Erro ao lançar nota.');
     } finally {
       setSavingPautaNotaFinal(s => ({ ...s, [key]: false }));
     }
@@ -178,11 +214,12 @@ export default function CoordenadorNotas({ modoProfessor = false }) {
     }
     setSavingPautaChamada2(s => ({ ...s, [key]: true }));
     try {
-      await api.post('/staff/notas-chamada2', { matricula_id, disciplina_id, nota: parseFloat(valor) });
-      showToast('Nota da 2ª chamada lançada.', 'success');
+      const r = await enviarComMotivo(api, '/staff/notas-chamada2', { matricula_id, disciplina_id, nota: parseFloat(valor) }, pedirMotivo);
+      showToast(r.data?.message || 'Nota da 2ª chamada lançada.', 'success');
+      aposGuardar();
       await carregarPauta();
     } catch (e) {
-      showToast(e.response?.data?.message || 'Erro ao lançar 2ª chamada.', 'error');
+      erroDoEnvio(e, 'Erro ao lançar 2ª chamada.');
     } finally {
       setSavingPautaChamada2(s => ({ ...s, [key]: false }));
     }
@@ -280,6 +317,7 @@ export default function CoordenadorNotas({ modoProfessor = false }) {
 
   const podeEditarCelula = (matricula_id, periodo) => {
     if (!podeAcederNotas(user)) return false;
+    if (trimestreFechado) return false;
     if (user.role === 'admin') return true;
     if (podeAlterarCoord) return true;
     if (professor && !podeEditarNotas(user)) {
@@ -298,19 +336,20 @@ export default function CoordenadorNotas({ modoProfessor = false }) {
     setSaving(s => ({ ...s, [key]: true }));
     setErro('');
     try {
-      await api.post(postNotas, {
+      const r = await enviarComMotivo(api, postNotas, {
         matricula_id,
         disciplina_id: Number(disciplinaId),
         periodo,
         nota: parseFloat(valor),
-      });
+      }, pedirMotivo);
       removerPendenciaPauta(matricula_id, disciplinaId, periodo); // some da lista de pendências de imediato
       const alunoInfo = alunos.find(a => a.matricula_id === matricula_id);
-      setNotaModal({ aluno: alunoInfo?.aluno_nome || 'Aluno', periodo });
+      if (r.data?.accao === 'sem_alteracao') showToast(r.data.message, 'info');
+      else setNotaModal({ aluno: alunoInfo?.aluno_nome || 'Aluno', periodo, alterada: r.data?.accao === 'alteracao' });
+      aposGuardar();
       await Promise.all([carregarNotas(), carregarPauta({ silencioso: true })]); // confirmação do servidor
     } catch (e) {
-      setErro(e.response?.data?.message || 'Erro ao guardar nota.');
-      showToast(e.response?.data?.message || 'Erro ao guardar nota.', 'error');
+      if (!erroDoEnvio(e, 'Erro ao guardar nota.')) setErro(e.response?.data?.message || 'Erro ao guardar nota.');
     } finally {
       setSaving(s => ({ ...s, [key]: false }));
     }
@@ -326,11 +365,12 @@ export default function CoordenadorNotas({ modoProfessor = false }) {
     }
     setSavingNotaFinal(s => ({ ...s, [matricula_id]: true }));
     try {
-      await api.post('/staff/notas-exame-defesa', { matricula_id, disciplina_id: Number(disciplinaId), nota: parseFloat(valor) });
-      showToast('Nota lançada com sucesso.', 'success');
+      const r = await enviarComMotivo(api, '/staff/notas-exame-defesa', { matricula_id, disciplina_id: Number(disciplinaId), nota: parseFloat(valor) }, pedirMotivo);
+      showToast(r.data?.message || 'Nota lançada com sucesso.', 'success');
+      aposGuardar();
       await Promise.all([carregarNotas(), carregarPauta({ silencioso: true })]);
     } catch (e) {
-      showToast(e.response?.data?.message || 'Erro ao lançar nota.', 'error');
+      erroDoEnvio(e, 'Erro ao lançar nota.');
     } finally {
       setSavingNotaFinal(s => ({ ...s, [matricula_id]: false }));
     }
@@ -344,11 +384,12 @@ export default function CoordenadorNotas({ modoProfessor = false }) {
     }
     setSavingChamada2(s => ({ ...s, [matricula_id]: true }));
     try {
-      await api.post('/staff/notas-chamada2', { matricula_id, disciplina_id: Number(disciplinaId), nota: parseFloat(valor) });
-      showToast('Nota da 2ª chamada lançada.', 'success');
+      const r = await enviarComMotivo(api, '/staff/notas-chamada2', { matricula_id, disciplina_id: Number(disciplinaId), nota: parseFloat(valor) }, pedirMotivo);
+      showToast(r.data?.message || 'Nota da 2ª chamada lançada.', 'success');
+      aposGuardar();
       await Promise.all([carregarNotas(), carregarPauta({ silencioso: true })]);
     } catch (e) {
-      showToast(e.response?.data?.message || 'Erro ao lançar 2ª chamada.', 'error');
+      erroDoEnvio(e, 'Erro ao lançar 2ª chamada.');
     } finally {
       setSavingChamada2(s => ({ ...s, [matricula_id]: false }));
     }
@@ -371,6 +412,7 @@ export default function CoordenadorNotas({ modoProfessor = false }) {
   return (
     <div className="page-container">
       <NotaModal info={notaModal} onClose={() => setNotaModal(null)} />
+      {motivoModal}
       {toast && <Toast message={toast.message} type={toast.type} onClose={clearToast} key={toast.key} />}
 
       <PageHeader
@@ -383,6 +425,7 @@ export default function CoordenadorNotas({ modoProfessor = false }) {
             : eAdmin
               ? 'Consulte as notas e a pauta final de todas as turmas e corrija notas já lançadas pelos professores.'
               : 'Como coordenador, consulta notas no seu ciclo ou curso e altera apenas notas já lançadas pelos professores.'}
+          {podeEditarNotas(user) || eAdmin ? ' Cada alteração exige motivo e fica no histórico.' : ''}
           {' '}3 trimestres: prova parcial + prova trimestral em cada trimestre.
           {serieClasse != null && serieClasse <= 6 ? ' Escala 0–10.' : serieClasse != null ? ' Escala 0–20.' : ''}
         </>}
@@ -437,6 +480,20 @@ export default function CoordenadorNotas({ modoProfessor = false }) {
           <p className="filtro-info">Notas de <strong>0 a {limites.max}</strong> para a {turmaSel.serie_classe}ª classe</p>
         )}
       </div>
+
+      {turmaId && estadoPauta && (
+        <div className="card">
+          <PautaFechoPainel
+            estado={estadoPauta}
+            turmaId={turmaId}
+            trimestre={trimestreSelecionado}
+            pedirMotivo={pedirMotivo}
+            onAlterado={async () => { await carregarEstadoPauta(); }}
+            onErro={(msg) => showToast(msg, 'error')}
+            onSucesso={(msg) => showToast(msg, 'success')}
+          />
+        </div>
+      )}
 
       {turmaId && disciplinaId && alunos.length > 0 && (
         <div className="card notas-pesquisa-card">
@@ -519,7 +576,10 @@ export default function CoordenadorNotas({ modoProfessor = false }) {
                       <td className="cell-motivo" data-label="Disciplinas em negativa">
                         {a.negativas.length === 0 ? '—' : a.negativas.map(n => n.nome).join(', ')}
                       </td>
-                      {podeLancarRecurso && (
+                      {podeLancarRecurso && finalFechada && (
+                        <td data-label="Pendências / Acção" className="text-cinza">Pauta final fechada</td>
+                      )}
+                      {podeLancarRecurso && !finalFechada && (
                         <td data-label="Pendências / Acção">
                           {a.resultado === 'recurso' && a.negativas.map((n) => {
                             const key = `${a.matricula_id}-${n.disciplina_id}`;
@@ -595,6 +655,9 @@ export default function CoordenadorNotas({ modoProfessor = false }) {
           {TRIMESTRES.filter((trim) => String(trim.id) === trimestreSelecionado).map((trim) => (
             <div key={trim.id} className="card trim-card">
               <h3 className="nota-section-title">{trim.titulo}</h3>
+              {trimestreFechado && (
+                <p className="nota-bloqueada-aviso">{finalFechada ? 'A pauta final está fechada' : 'A pauta deste trimestre está fechada'}: as notas não podem ser lançadas nem alteradas.</p>
+              )}
               <table className="table">
                 <thead>
                   <tr>
@@ -713,7 +776,7 @@ export default function CoordenadorNotas({ modoProfessor = false }) {
                           <td data-label="Aluno"><strong>{a.aluno_nome}</strong></td>
                           <td className="td-center" data-label="Média da Escola">{av.media_escola ?? '—'}</td>
                           <td className="td-center" data-label={configDisciplina.exame_nacional ? 'Exame Nacional' : 'Defesa Final'}>
-                            {jaTemNotaFinal || !podeAlterarCoord ? (
+                            {jaTemNotaFinal || !podeAlterarCoord || finalFechada ? (
                               (configDisciplina.exame_nacional ? a.periodos?.EXN : a.periodos?.DEF) ?? '—'
                             ) : (
                               <div className="nota-celula">
@@ -732,7 +795,7 @@ export default function CoordenadorNotas({ modoProfessor = false }) {
                           </td>
                           {podeAlterarCoord && (
                             <td className="td-center" data-label="2ª Chamada">
-                              {av.status === 'pendente_2a_chamada' && (
+                              {av.status === 'pendente_2a_chamada' && !finalFechada && (
                                 <div className="nota-celula">
                                   <input
                                     type="number" className="form-control nota-input" min={0} max={20} step="0.1"
@@ -752,6 +815,7 @@ export default function CoordenadorNotas({ modoProfessor = false }) {
               </>
             )}
           </div>
+          <HistoricoNotas baseNotas={baseNotas} turmaId={turmaId} disciplinaId={disciplinaId} versao={versaoHistorico} />
         </>
       )}
     </div>

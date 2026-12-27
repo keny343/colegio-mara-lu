@@ -569,9 +569,35 @@ const VARIAVEIS = Object.freeze([
   { id: 'perto_minimo', label: 'Disciplinas perto do mínimo' },
   { id: 'queda_pp', label: 'Descida da média entre os dois trimestres anteriores (pp)' },
 ]);
+/** Só entra quando há calendário escolar: faltas injustificadas no trimestre anterior. */
+const VARIAVEL_FALTAS = Object.freeze({ id: 'faltas', label: 'Faltas injustificadas no trimestre anterior' });
+
+/**
+ * Faltas injustificadas por aluno e trimestre, com as datas do calendário escolar.
+ * Faltas em férias (fora dos três trimestres) não contam.
+ * @param {Array<{matricula_id, data_falta, injustificada}>} faltasRows
+ * @param {Array<{trimestre, data_inicio, data_fim}>} calendario
+ * @returns {Map<number, {1:number,2:number,3:number}>|null}  null sem calendário completo
+ */
+function faltasPorTrimestre(faltasRows = [], calendario = []) {
+  if (!Array.isArray(calendario) || calendario.length !== 3) return null;
+  const iso = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v || '').slice(0, 10));
+  const cal = calendario.map((c) => ({ t: Number(c.trimestre), ini: iso(c.data_inicio), fim: iso(c.data_fim) }));
+  const mapa = new Map();
+  for (const r of faltasRows) {
+    if (!Number(r.injustificada)) continue;
+    const d = iso(r.data_falta);
+    const c = cal.find((x) => x.ini <= d && d <= x.fim);
+    if (!c) continue;
+    const id = Number(r.matricula_id);
+    if (!mapa.has(id)) mapa.set(id, { 1: 0, 2: 0, 3: 0 });
+    mapa.get(id)[c.t] += 1;
+  }
+  return mapa;
+}
 
 /** Variáveis de um aluno usando só os trimestres anteriores ao alvo. */
-function variaveisAluno(st, ate) {
+function variaveisAluno(st, ate, faltas = null) {
   const max = maximoDaClasse(st.classe);
   const min = minimoDaClasse(st.classe);
   const trimestre = (t) => (st.disciplinas || []).map((d) => decision.mediaTrimestralCompleta(d, t)).filter((v) => v !== null);
@@ -579,12 +605,14 @@ function variaveisAluno(st, ate) {
   if (!ultimo.length) return null;
   const anterior = ate > 1 ? trimestre(ate - 1) : [];
   const pct = (vs) => (mediaDe(vs) / max) * 100;
-  return [
+  const x = [
     pct(ultimo),
     ultimo.filter((v) => v < min).length,
     ultimo.filter((v) => v >= min && v < min + max * 0.1).length,
     anterior.length ? Math.max(0, pct(anterior) - pct(ultimo)) : 0,
   ];
+  if (faltas) x.push(((faltas.get(Number(st.matricula_id)) || {})[ate]) || 0);
+  return x;
 }
 
 /** Trimestre mais recente com notas completas para a maioria dos alunos. */
@@ -601,7 +629,9 @@ function ultimoTrimestreFechado(students) {
  * «pelo menos uma negativa» no trimestre T (o último fechado). Depois aplica-o
  * às notas do trimestre T para estimar o risco no trimestre seguinte.
  */
-function modeloPreditivo(students) {
+function modeloPreditivo(students, opcoes = {}) {
+  const faltas = opcoes.faltasPorTrimestre || null;
+  const variaveis = faltas ? [...VARIAVEIS, VARIAVEL_FALTAS] : VARIAVEIS;
   const alvoT = ultimoTrimestreFechado(students);
   if (!alvoT || alvoT < 2) {
     return { disponivel: false, motivo: 'É preciso pelo menos dois trimestres fechados para treinar e testar o modelo.' };
@@ -610,7 +640,7 @@ function modeloPreditivo(students) {
   const y = [];
   const persistencia = [];
   for (const st of students) {
-    const x = variaveisAluno(st, alvoT - 1);
+    const x = variaveisAluno(st, alvoT - 1, faltas);
     const min = minimoDaClasse(st.classe);
     const alvo = (st.disciplinas || []).map((d) => decision.mediaTrimestralCompleta(d, alvoT)).filter((v) => v !== null);
     if (!x || !alvo.length) continue;
@@ -625,7 +655,7 @@ function modeloPreditivo(students) {
   const cv = validacaoCruzada(X, y, 5);
   const regra = metricasClassificacao(persistencia, y);
   const modelo = treinarLogistica(X, y);
-  const coeficientes = VARIAVEIS.map((v, j) => ({
+  const coeficientes = variaveis.map((v, j) => ({
     variavel: v.label,
     peso: r3(modelo.pesos[j]),
     // Odds ratio por um desvio padrão: >1 aumenta a probabilidade de negativa.
@@ -636,7 +666,7 @@ function modeloPreditivo(students) {
   const previsoes = [];
   if (alvoT < 3) {
     for (const st of students) {
-      const x = variaveisAluno(st, alvoT);
+      const x = variaveisAluno(st, alvoT, faltas);
       if (!x) continue;
       previsoes.push({ matricula_id: st.matricula_id, aluno: st.aluno, turma: st.turma, classe: st.classe, probabilidade_pct: r1(modelo.prever(x) * 100) });
     }
@@ -647,6 +677,7 @@ function modeloPreditivo(students) {
     experimental: true,
     alvo: `pelo menos uma negativa no ${alvoT}.º trimestre`,
     treino: `variáveis do ${alvoT - 1}.º trimestre${alvoT > 2 ? ` e do ${alvoT - 2}.º` : ''}`,
+    usa_faltas: !!faltas,
     alunos: X.length,
     taxa_base_pct: r1((positivos / X.length) * 100),
     validacao: { metodo: 'validação cruzada em 5 dobras', ...cv.metricas },
@@ -657,7 +688,9 @@ function modeloPreditivo(students) {
     limitacoes: [
       'Treinado com um só ano lectivo: os resultados podem não se repetir noutro ano.',
       'Poucos alunos para treino; as métricas têm margem de erro grande.',
-      'As faltas não entram porque não há datas de início e fim de cada trimestre para as separar sem misturar o futuro com o passado.',
+      faltas
+        ? 'As faltas são atribuídas a cada trimestre pelas datas do calendário escolar; faltas em férias não contam.'
+        : 'As faltas não entram porque o calendário escolar deste ano não está definido: sem as datas dos trimestres não se separam as faltas sem misturar o futuro com o passado.',
       'Serve para priorizar a atenção, não para decidir sobre um aluno.',
     ],
   };
@@ -667,6 +700,8 @@ module.exports = {
   FAIXAS,
   CENARIOS,
   VARIAVEIS,
+  VARIAVEL_FALTAS,
+  faltasPorTrimestre,
   quantil,
   resumoEstatistico,
   distribuicao,

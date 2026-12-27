@@ -37,6 +37,37 @@ function build({ analyticsDb, timeout, loadStudentAcademicMatrix }) {
     return { classe, matrix: todos.filter((st) => classe === null || classe === undefined || Number(st.classe) === Number(classe)) };
   };
 
+  /**
+   * Faltas injustificadas por trimestre, se o calendário escolar do ano estiver definido
+   * (tabela calendario_escolar). Sem calendário devolve null e o modelo não usa faltas.
+   */
+  const faltasDoCalendario = async () => {
+    try {
+      // Ano lectivo das notas em análise (o das matrículas activas com notas lançadas).
+      const anos = await query(
+        `SELECT MAX(t.ano_letivo) AS ano FROM turmas t
+           INNER JOIN matriculas m ON m.turma_id = t.id AND m.status = 'ativa'
+          WHERE EXISTS (SELECT 1 FROM notas n WHERE n.matricula_id = m.id)`
+      );
+      const ano = Number(anos[0] && anos[0].ano);
+      if (!Number.isInteger(ano)) return null;
+      const calendario = await query(
+        `SELECT trimestre, DATE_FORMAT(data_inicio, '%Y-%m-%d') AS data_inicio, DATE_FORMAT(data_fim, '%Y-%m-%d') AS data_fim
+           FROM calendario_escolar WHERE ano_letivo = ${ano} ORDER BY trimestre`
+      );
+      if (calendario.length !== 3) return null;
+      const faltas = await query(
+        `SELECT f.matricula_id, DATE_FORMAT(f.data_falta, '%Y-%m-%d') AS data_falta,
+                CASE WHEN f.justificativa IS NULL OR f.justificativa = '' THEN 1 ELSE 0 END AS injustificada
+           FROM faltas f INNER JOIN matriculas m ON m.id = f.matricula_id AND m.status = 'ativa'`
+      );
+      return analytics.faltasPorTrimestre(faltas, calendario);
+    } catch (err) {
+      if (err.code === 'ER_NO_SUCH_TABLE') return null;
+      throw err;
+    }
+  };
+
   return {
     estatistica_descritiva: {
       id: 'estatistica_descritiva',
@@ -166,14 +197,14 @@ function build({ analyticsDb, timeout, loadStudentAcademicMatrix }) {
       id: 'previsao_risco',
       name: 'Previsão experimental de negativas (regressão logística)',
       description: 'Modelo experimental treinado com os trimestres já fechados para estimar a probabilidade de cada aluno ter pelo menos uma negativa no trimestre seguinte. Avaliado por validação cruzada e comparado com uma regra simples.',
-      formula: 'regressão logística com média, negativas, disciplinas perto do mínimo e descida da média do trimestre anterior; validação cruzada em 5 dobras',
-      source: 'matriculas, turmas, notas',
+      formula: 'regressão logística com média, negativas, disciplinas perto do mínimo e descida da média do trimestre anterior (e faltas injustificadas do trimestre, quando o calendário escolar está definido); validação cruzada em 5 dobras',
+      source: 'matriculas, turmas, notas, faltas, calendario_escolar',
       period: 'trimestres fechados do ano lectivo',
       chart: 'bar',
       keywords: [],
       async run(question, options = {}) {
-        const { matrix } = await matrizFiltrada(question, options);
-        const m = analytics.modeloPreditivo(matrix);
+        const [{ matrix }, faltasPorTrimestre] = await Promise.all([matrizFiltrada(question, options), faltasDoCalendario()]);
+        const m = analytics.modeloPreditivo(matrix, { faltasPorTrimestre });
         if (!m.disponivel) return { insufficientData: true, cards: [{ label: 'Modelo', value: m.motivo }], rows: [], extra: m };
         const lista = m.previsao_proximo_trimestre ? m.previsao_proximo_trimestre.alunos : [];
         return {

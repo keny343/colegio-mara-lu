@@ -21,6 +21,7 @@ const { normalizarTurno } = require('../utils/turnos');
 const { ensureNotasPeriodosSchema } = require('../utils/ensureNotasSchema');
 const { ensureDisciplinaChaveSchema } = require('../utils/ensureDisciplinaSchema');
 const { ensureConfigAvaliacaoSchema } = require('../utils/ensureConfigAvaliacaoSchema');
+const { gravarNota, respostaErroNota } = require('../services/notasRegisto');
 
 const professorLecionaDisciplina = async (professorId, turmaId, disciplinaId) => {
   const [rows] = await db.query(
@@ -745,16 +746,18 @@ const lancarNota = async (req, res) => {
     const validacao = validarNota(nota, ctx.serie_classe);
     if (!validacao.ok) return res.status(400).json({ message: validacao.message });
 
-    if (!jaExiste) {
-      await db.query(
-        'INSERT INTO notas (matricula_id, disciplina_id, periodo, nota, professor_id) VALUES (?,?,?,?,?)',
-        [matricula_id, disciplina_id, periodo, validacao.value, autor_id]
-      );
-    } else {
-      await db.query(
-        'UPDATE notas SET nota = ?, professor_id = ?, data_lancamento = CURRENT_TIMESTAMP WHERE id = ?',
-        [validacao.value, autor_id, existing[0].id]
-      );
+    const gravacao = await gravarNota({
+      matriculaId: matricula_id,
+      disciplinaId: disciplina_id,
+      periodo,
+      nota: validacao.value,
+      turmaId: ctx.turma_id,
+      usuarioId: autor_id,
+      motivo: req.body.motivo,
+      gravarProfessor: true,
+    });
+    if (gravacao.accao === 'sem_alteracao') {
+      return res.json({ message: 'A nota já tinha este valor; nada foi alterado.', accao: gravacao.accao, limites: limitesNota(ctx.serie_classe), periodos: PERIODOS_VALIDOS });
     }
 
     const [[alunoInfo]] = await db.query(
@@ -770,19 +773,23 @@ const lancarNota = async (req, res) => {
         'INSERT INTO notificacoes (usuario_id, titulo, mensagem, tipo) VALUES (?,?,?,?)',
         [
           alunoInfo.usuario_id,
-          'Nota lançada',
-          `A sua nota de ${alunoInfo.disciplina_nome} (${periodo}) foi lançada: ${validacao.value}.`,
+          gravacao.accao === 'alteracao' ? 'Nota alterada' : 'Nota lançada',
+          gravacao.accao === 'alteracao'
+            ? `A sua nota de ${alunoInfo.disciplina_nome} (${periodo}) foi alterada de ${gravacao.anterior} para ${validacao.value}.`
+            : `A sua nota de ${alunoInfo.disciplina_nome} (${periodo}) foi lançada: ${validacao.value}.`,
           'nota_lancada',
         ]
       );
     }
 
     return res.json({
-      message: 'Nota guardada.',
+      message: gravacao.accao === 'alteracao' ? 'Nota alterada (registada no histórico).' : 'Nota guardada.',
+      accao: gravacao.accao,
       limites: limitesNota(ctx.serie_classe),
       periodos: PERIODOS_VALIDOS,
     });
   } catch (err) {
+    if (respostaErroNota(res, err)) return undefined;
     return res.status(500).json({ message: 'Erro interno do servidor.' });
   }
 };
@@ -1108,7 +1115,7 @@ const notasDaTurma = async (req, res) => {
        FROM matriculas m
        JOIN alunos a ON m.aluno_id = a.id
        LEFT JOIN notas n ON n.matricula_id = m.id AND n.disciplina_id = ?
-       WHERE m.turma_id = ? AND m.status = 'ativa'
+       WHERE m.turma_id = ? AND m.status IN ('ativa', 'concluida')
        ORDER BY a.nome, FIELD(n.periodo,'1PP','1PT','2PP','2PT','3PP','3PT')`,
       [disciplina_id, turma_id]
     );
@@ -1206,7 +1213,7 @@ const pautaFinalTurma = async (req, res) => {
        FROM matriculas m
        JOIN alunos a ON m.aluno_id = a.id
        JOIN usuarios u ON a.usuario_id = u.id
-       WHERE m.turma_id = ? AND m.status = 'ativa'
+       WHERE m.turma_id = ? AND m.status IN ('ativa', 'concluida')
        ORDER BY u.nome`,
       [turma_id]
     );
@@ -1281,20 +1288,13 @@ const lancarNotaRecurso = async (req, res) => {
     const validacao = validarNota(nota, m.serie_classe);
     if (!validacao.ok) return res.status(400).json({ message: validacao.message });
 
-    const [existente] = await db.query(
-      `SELECT id FROM notas WHERE matricula_id = ? AND disciplina_id = ? AND periodo = 'REC' LIMIT 1`,
-      [matricula_id, disciplina_id]
-    );
-    if (existente.length > 0) {
-      await db.query(`UPDATE notas SET nota = ?, data_lancamento = NOW() WHERE id = ?`, [nota, existente[0].id]);
-    } else {
-      await db.query(
-        `INSERT INTO notas (matricula_id, disciplina_id, periodo, nota, data_lancamento) VALUES (?,?,'REC',?, NOW())`,
-        [matricula_id, disciplina_id, nota]
-      );
-    }
-    return res.json({ message: 'Nota de recurso lançada.' });
+    const gravacao = await gravarNota({
+      matriculaId: matricula_id, disciplinaId: disciplina_id, periodo: 'REC', nota: validacao.value,
+      turmaId: m.turma_id, usuarioId: req.user.id, motivo: req.body.motivo,
+    });
+    return res.json({ message: gravacao.accao === 'alteracao' ? 'Nota de recurso alterada (registada no histórico).' : 'Nota de recurso lançada.', accao: gravacao.accao });
   } catch (err) {
+    if (respostaErroNota(res, err)) return undefined;
     return res.status(500).json({ message: 'Erro interno do servidor.' });
   }
 };
@@ -1397,20 +1397,14 @@ const lancarNotaExameDefesa = async (req, res) => {
     const validacao = validarNota(nota, m.serie_classe);
     if (!validacao.ok) return res.status(400).json({ message: validacao.message });
 
-    const [existente] = await db.query(
-      `SELECT id FROM notas WHERE matricula_id = ? AND disciplina_id = ? AND periodo = ? LIMIT 1`,
-      [matricula_id, disciplina_id, periodo]
-    );
-    if (existente.length > 0) {
-      await db.query(`UPDATE notas SET nota = ?, data_lancamento = NOW() WHERE id = ?`, [nota, existente[0].id]);
-    } else {
-      await db.query(
-        `INSERT INTO notas (matricula_id, disciplina_id, periodo, nota, data_lancamento) VALUES (?,?,?,?, NOW())`,
-        [matricula_id, disciplina_id, periodo, nota]
-      );
-    }
-    return res.json({ message: config.exame_nacional ? 'Nota do Exame Nacional lançada.' : 'Nota da Defesa Final lançada.' });
+    const gravacao = await gravarNota({
+      matriculaId: matricula_id, disciplinaId: disciplina_id, periodo, nota: validacao.value,
+      turmaId: m.turma_id, usuarioId: req.user.id, motivo: req.body.motivo,
+    });
+    const nomeProva = config.exame_nacional ? 'Exame Nacional' : 'Defesa Final';
+    return res.json({ message: gravacao.accao === 'alteracao' ? `Nota da ${nomeProva} alterada (registada no histórico).` : `Nota da ${nomeProva} lançada.`, accao: gravacao.accao });
   } catch (err) {
+    if (respostaErroNota(res, err)) return undefined;
     return res.status(500).json({ message: 'Erro interno do servidor.' });
   }
 };
@@ -1463,20 +1457,13 @@ const lancarNotaChamada2 = async (req, res) => {
     const validacao = validarNota(nota, m.serie_classe);
     if (!validacao.ok) return res.status(400).json({ message: validacao.message });
 
-    const [existente] = await db.query(
-      `SELECT id FROM notas WHERE matricula_id = ? AND disciplina_id = ? AND periodo = 'CH2' LIMIT 1`,
-      [matricula_id, disciplina_id]
-    );
-    if (existente.length > 0) {
-      await db.query(`UPDATE notas SET nota = ?, data_lancamento = NOW() WHERE id = ?`, [nota, existente[0].id]);
-    } else {
-      await db.query(
-        `INSERT INTO notas (matricula_id, disciplina_id, periodo, nota, data_lancamento) VALUES (?,?,'CH2',?, NOW())`,
-        [matricula_id, disciplina_id, nota]
-      );
-    }
-    return res.json({ message: 'Nota da 2ª chamada lançada.' });
+    const gravacao = await gravarNota({
+      matriculaId: matricula_id, disciplinaId: disciplina_id, periodo: 'CH2', nota: validacao.value,
+      turmaId: m.turma_id, usuarioId: req.user.id, motivo: req.body.motivo,
+    });
+    return res.json({ message: gravacao.accao === 'alteracao' ? 'Nota da 2ª chamada alterada (registada no histórico).' : 'Nota da 2ª chamada lançada.', accao: gravacao.accao });
   } catch (err) {
+    if (respostaErroNota(res, err)) return undefined;
     return res.status(500).json({ message: 'Erro interno do servidor.' });
   }
 };

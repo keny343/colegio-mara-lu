@@ -251,3 +251,42 @@ INSERT INTO series (nome, nivel, curso, ordem, vagas_total, vagas_disponiveis, a
 ('10ª Classe (Ciências Económicas e Jurídicas)', 'II Ciclo (Ensino Secundário 10ª–13ª)', 'Ciências Económicas e Jurídicas', 10, 40, 40, 2025),
 ('11ª Classe (Ciências Económicas e Jurídicas)', 'II Ciclo (Ensino Secundário 10ª–13ª)', 'Ciências Económicas e Jurídicas', 11, 40, 40, 2025),
 ('12ª Classe (Ciências Económicas e Jurídicas)', 'II Ciclo (Ensino Secundário 10ª–13ª)', 'Ciências Económicas e Jurídicas', 12, 40, 40, 2025);
+-- Gestão do ano lectivo: histórico de notas, calendário escolar e fecho de pautas
+CREATE TABLE IF NOT EXISTS notas_historico (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  nota_id INT NULL,
+  matricula_id INT NOT NULL,
+  disciplina_id INT NOT NULL,
+  periodo VARCHAR(8) NOT NULL,
+  nota_anterior DECIMAL(5,2) NULL,
+  nota_nova DECIMAL(5,2) NULL,
+  accao VARCHAR(16) NOT NULL,
+  motivo VARCHAR(500) NULL,
+  usuario_id INT NULL,
+  criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_notas_historico_md (matricula_id, disciplina_id),
+  INDEX idx_notas_historico_data (criado_em)
+);
+
+CREATE TABLE IF NOT EXISTS calendario_escolar (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  ano_letivo INT NOT NULL,
+  trimestre TINYINT NOT NULL,
+  data_inicio DATE NOT NULL,
+  data_fim DATE NOT NULL,
+  prazo_notas DATE NULL,
+  atualizado_por INT NULL,
+  atualizado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_calendario_ano_trimestre (ano_letivo, trimestre)
+);
+
+CREATE TABLE IF NOT EXISTS pauta_eventos (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  turma_id INT NOT NULL,
+  trimestre TINYINT NOT NULL,
+  accao VARCHAR(10) NOT NULL,
+  motivo VARCHAR(500) NULL,
+  usuario_id INT NULL,
+  criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  INDEX idx_pauta_eventos_turma (turma_id, trimestre)
+);

@@ -28,6 +28,7 @@ export function navGroups(variant, user, { notifCount = 0 } = {}) {
       { label: 'Académico', items: [
         isAdmin && { to: '/admin/series', label: 'Classes / Cursos', icon: I(BookOpen) },
         (isAdmin || isCoordenador || isProfessorCoord) && { to: '/admin/academico', label: 'Académico', icon: I(School) },
+        isAdmin && { to: '/admin/ano-lectivo', label: 'Ano lectivo', icon: I(Calendar) },
         (isCoordenador || isProfessorCoord) && { to: '/admin/plano-curricular', label: 'Plano curricular', icon: I(FileUp) },
         podeEditarNotas(user) && { to: '/admin/notas', label: 'Notas', icon: I(ClipboardList) },
       ] },
