@@ -1,6 +1,6 @@
 # Colégio Mara & Lu
 
-**School management platform with Business Intelligence and AI assistants** — Full Stack portfolio flagship and final-year project (TFC, Engenharia Informática, UMA).
+**School management platform with Business Intelligence and AI assistants** — Full Stack portfolio flagship 
 
 React · Node.js/Express · TiDB/MySQL · JWT/RBAC · Groq LLM · Jest · Playwright · Vercel · Render
 
