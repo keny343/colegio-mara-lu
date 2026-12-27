@@ -20,6 +20,9 @@ const {
   getMetas,
   updateMetas,
   getSeguimento,
+  getAnalise,
+  postCenario,
+  getImpacto,
   previewAlerts,
   getMonitorizacao,
   verificarMonitorizacao,
@@ -148,6 +151,9 @@ router.get('/bi/turmas/:turmaId/alunos', requireAssistant('bi'), assistantConver
 router.get('/bi/metas', requireAssistant('bi'), assistantConversationLimiter, getMetas);
 router.put('/bi/metas', requireAssistant('bi'), assistantInterventionWriteLimiter, updateMetas);
 router.get('/bi/seguimento', requireAssistant('bi'), assistantConversationLimiter, getSeguimento);
+router.get('/bi/analise/impacto', requireAssistant('bi'), assistantConversationLimiter, getImpacto);
+router.post('/bi/analise/cenario', requireAssistant('bi'), assistantConversationLimiter, postCenario);
+router.get('/bi/analise/:tipo', requireAssistant('bi'), assistantConversationLimiter, getAnalise);
 router.get('/bi/monitorizacao', requireAssistant('bi'), assistantConversationLimiter, getMonitorizacao);
 router.post('/bi/monitorizacao/verificar', requireAssistant('bi'), assistantInterventionWriteLimiter, verificarMonitorizacao);
 router.get('/bi/messages/:messageId/export', requireAssistant('bi'), assistantConversationLimiter, exportBiMessage);

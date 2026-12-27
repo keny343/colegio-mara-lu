@@ -419,14 +419,26 @@ function build({ analyticsDb, timeout, loadStudentAcademicMatrix }) {
         }
         const r = info.resumo;
         const rows = info.decisoes.map((d) => ({ destinatario: d.destinatario, alerta: d.tipo === 'notas' ? 'Notas por lançar' : 'Alunos com negativas', antes: d.valor_inicial, hoje: d.valor_actual ?? '—', estado: d.estado }));
+        // Impacto nos alunos (fotografia no envio vs. hoje, abrangidos vs. restantes).
+        let impacto = null;
+        try { impacto = await require('./ai.impacto').impactoDecisoes(); } catch (e) { impacto = null; }
+        const g = impacto && impacto.global;
+        const cardsImpacto = g && g.tratados ? [
+          { label: 'Média dos alunos abrangidos (antes → hoje, %)', value: `${Number(g.tratados.media_antes_pct).toLocaleString('pt-PT')} → ${Number(g.tratados.media_agora_pct).toLocaleString('pt-PT')}` },
+          { label: 'Alunos abrangidos que deixaram de ter negativas', value: `${g.tratados.recuperaram} de ${g.tratados.com_negativas_antes}` },
+          ...(g.referencia ? [{ label: 'Variação dos restantes alunos (pp)', value: g.referencia.variacao_pp }] : []),
+          ...(g.efeito_estimado_pp !== null ? [{ label: 'Diferença face aos restantes (pp)', value: g.efeito_estimado_pp }] : []),
+        ] : [];
         return {
           cards: [
+            ...cardsImpacto,
             { label: 'Alertas acompanhados', value: r.total },
             { label: 'Resolvidos', value: r.resolvidos },
             { label: 'A melhorar', value: r.a_melhorar },
             { label: 'Sem alteração', value: r.sem_alteracao },
             { label: 'Pioraram', value: r.piorou },
           ],
+          extra: impacto ? { impacto: { global: impacto.global, nota: impacto.nota } } : null,
           chart: { type: 'bar', title: 'Resultado dos alertas', dataKey: 'valor', nameKey: 'etiqueta', data: [
             { etiqueta: 'Resolvidos', valor: r.resolvidos }, { etiqueta: 'A melhorar', valor: r.a_melhorar },
             { etiqueta: 'Sem alteração', valor: r.sem_alteracao }, { etiqueta: 'Pioraram', valor: r.piorou }] },

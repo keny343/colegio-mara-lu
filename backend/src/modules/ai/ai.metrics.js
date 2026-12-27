@@ -7,6 +7,7 @@ const institutional = require('./ai.metrics.institutional');
 const extra = require('./ai.metrics.extra');
 const composite = require('./ai.metrics.composite');
 const annual = require('./ai.metrics.annual');
+const advanced = require('./ai.metrics.advanced');
 
 const QUERY_TIMEOUT_MS = 10000;
 
@@ -1523,6 +1524,8 @@ const BASE_METRICS = {
   ...institutional.build({ analyticsDb, timeout: QUERY_TIMEOUT_MS, loadStudentAcademicMatrix }),
   ...extra.build({ analyticsDb, timeout: QUERY_TIMEOUT_MS, loadStudentAcademicMatrix, loadTrimestreOutcomes }),
   ...annual.build({ analyticsDb, timeout: QUERY_TIMEOUT_MS, loadStudentAcademicMatrix }),
+  // Análise avançada: estatística, diagnóstico, cenários, previsão e modelo analítico.
+  ...advanced.build({ analyticsDb, timeout: QUERY_TIMEOUT_MS, loadStudentAcademicMatrix }),
 };
 
 // Fase 4: composições sobre as métricas acima (análise combinada).
@@ -1562,6 +1565,10 @@ function matchMetric(question) {
   // Fase 4: perguntas que combinam vários indicadores.
   const combinada = composite.matchComposite(normalized);
   if (combinada) return METRICS[combinada];
+
+  // Análise avançada (cenários, previsão, correlações, dispersão, modelo analítico).
+  const avancada = advanced.matchAdvanced(normalized);
+  if (avancada) return METRICS[avancada];
 
   // Metas e semáforos: o painel da direcção.
   if (/\b(indicadores?|metas?|semaforos?)\b/.test(normalized) &&
@@ -1676,6 +1683,7 @@ async function runMetric(metricId, question = '', options = {}) {
 
 module.exports = {
   METRICS,
+  loadStudentAcademicMatrix,
   scopeOutcomes,
   listMetrics,
   matchMetric,

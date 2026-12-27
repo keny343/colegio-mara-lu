@@ -15,6 +15,7 @@ const db = require('../../config/database');
 const aiTools = require('./ai.tools');
 const institutional = require('./ai.metrics.institutional');
 const decision = require('./ai.decision');
+const impacto = require('./ai.impacto');
 
 const TIPO = 'alerta';
 const DEDUP_DAYS = 7;
@@ -39,6 +40,8 @@ function riskMessage(result) {
   const total = turmas.reduce((s, t) => s + t.alunos_com_negativas, 0);
   return {
     valor_inicial: total,
+    // Turmas abrangidas: servem para fotografar os alunos e medir depois o impacto.
+    turma_ids: turmas.map((t) => Number(t.turma_id)).filter(Boolean),
     titulo: `${total} aluno(s) com negativas nas suas turmas`,
     mensagem: clip(`Neste momento (o ano ainda não terminou): ${partes.join(' ')} Pergunte ao Assistente IA «quais alunos estão em risco?» para o detalhe.`),
   };
@@ -118,7 +121,9 @@ async function send(adminUser) {
     await db.query('INSERT INTO notificacoes (usuario_id, remetente_id, titulo, mensagem, tipo) VALUES ?', [values]);
     // Seguimento: guarda o valor de partida para medir depois o resultado.
     try {
-      await decision.registarDecisoes(toSend, adminUser.id);
+      const registadas = await decision.registarDecisoes(toSend, adminUser.id);
+      // Impacto: fotografia dos alunos abrangidos e dos restantes, neste momento.
+      await impacto.fotografarDecisoes(registadas);
     } catch (error) {
       console.error('[AI alerts] Seguimento não registado:', error.code || error.message);
     }

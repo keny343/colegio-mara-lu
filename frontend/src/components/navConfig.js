@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   LayoutDashboard, FileText, Users, BookOpen, School, ClipboardList, FileUp, MessageCircle,
-  Brain, Bot, FileCheck, AlertTriangle, ClipboardCheck, Home, Calendar, Bell,
+  Brain, Bot, FileCheck, AlertTriangle, ClipboardCheck, Home, Calendar, Bell, BarChart3,
 } from 'lucide-react';
 import { podeEditarNotas } from '../utils/roles';
 
@@ -35,6 +35,7 @@ export function navGroups(variant, user, { notifCount = 0 } = {}) {
         (isAdmin || isCoordenador || isProfessorCoord) && { to: '/admin/usuarios', label: isAdmin ? 'Usuários' : 'Equipa', icon: I(Users) },
       ] },
       { label: 'Inteligência', items: [
+        isAdmin && { to: '/admin/analise-dados', label: 'Análise de dados', icon: I(BarChart3) },
         isAdmin && { to: '/admin/assistentes-ia', label: 'Assistentes IA', icon: I(Brain) },
         !isAdmin && { to: '/assistente', label: 'Assistente IA', icon: I(Bot) },
       ] },

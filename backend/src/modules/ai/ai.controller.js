@@ -581,6 +581,72 @@ async function getSeguimento(req, res) {
   }
 }
 
+// Análise de dados avançada: estatística, diagnóstico, previsão, modelo analítico,
+// simulação de cenários e impacto das decisões.
+const ANALISES = Object.freeze({
+  estatistica: 'estatistica_descritiva',
+  diagnostico: 'diagnostico_desempenho',
+  previsao: 'previsao_risco',
+  modelo: 'modelo_analitico',
+});
+
+function respostaAnalise(payload) {
+  return {
+    metric: payload.metric,
+    generatedAt: payload.generatedAt,
+    cards: payload.cards,
+    chart: payload.chart,
+    table: payload.table,
+    insufficientData: payload.insufficientData,
+    extra: payload.extra,
+  };
+}
+
+function erroAnalise(res, error, oque) {
+  const status = error.status === 400 ? 400 : error.code === 'ANALYTICS_DB_NOT_CONFIGURED' ? 503 : 500;
+  if (status === 500) console.error(`[AI bi] ${oque} falhou:`, error.code || error.message);
+  return res.status(status).json({ success: false, message: status === 400 ? error.message : `Não foi possível calcular ${oque} neste momento.` });
+}
+
+async function getAnalise(req, res) {
+  const id = ANALISES[req.params.tipo];
+  if (!id) return res.status(404).json({ success: false, message: 'Análise desconhecida.' });
+  const { classe } = aiDecision.lerFiltros(req.query || {});
+  try {
+    const payload = await aiMetrics.runMetric(id, '', { classe });
+    return res.json({ success: true, data: respostaAnalise(payload) });
+  } catch (error) {
+    return erroAnalise(res, error, 'a análise');
+  }
+}
+
+async function postCenario(req, res) {
+  const body = req.body || {};
+  const cenario = {
+    tipo: String(body.tipo || ''),
+    max_negativas: body.max_negativas,
+    disciplina: body.disciplina ? String(body.disciplina).slice(0, 100) : undefined,
+    turma_id: body.turma_id,
+    valores: body.valores,
+    percentagem: body.percentagem,
+  };
+  const { classe } = aiDecision.lerFiltros(body);
+  try {
+    const payload = await aiMetrics.runMetric('simulacao_cenario', '', { cenario, classe });
+    return res.json({ success: true, data: respostaAnalise(payload) });
+  } catch (error) {
+    return erroAnalise(res, error, 'o cenário');
+  }
+}
+
+async function getImpacto(req, res) {
+  try {
+    return res.json({ success: true, data: await require('./ai.impacto').impactoDecisoes() });
+  } catch (error) {
+    return erroAnalise(res, error, 'o impacto das decisões');
+  }
+}
+
 // Monitorização automática: estado e verificação manual imediata.
 async function getMonitorizacao(req, res) {
   try {
@@ -644,6 +710,9 @@ module.exports = {
   getMetas,
   updateMetas,
   getSeguimento,
+  getAnalise,
+  postCenario,
+  getImpacto,
   exportBiMessage,
   sendMessage,
   getUsage,

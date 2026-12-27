@@ -923,6 +923,7 @@ async function alunosEmRisco(user, turmaId = null) {
     }
     negativos.sort((a, b) => b.negativas.length - a.negativas.length);
     resultado.push({
+      turma_id: Number(t.turma_id),
       turma: t.turma,
       classe: t.classe,
       escala_maxima: max,

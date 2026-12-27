@@ -104,3 +104,23 @@ No painel aparece o estado e o botão «Verificar agora».
 - Frontend: 117 testes, todos a passar.
 - Avaliação local: 30/30 perguntas certas (4 novas), permissões 4/4, exactidão do BI 5/5.
 - A pauta da 7.ª A pelo ecrã e pelo BI dá o mesmo resultado (5 transitam, 2 em recurso, 3 não transitam).
+
+## Análise de dados avançada (página «Análise de dados», só administrador)
+
+Cálculos em `backend/src/modules/ai/ai.analytics.js` (funções puras, testadas em `tests/modules/ai/ai.analytics.test.js`);
+métricas em `ai.metrics.advanced.js`; impacto em `ai.impacto.js`. Endpoints: `GET /api/assistants/bi/analise/:tipo`
+(`estatistica`, `diagnostico`, `previsao`, `modelo`), `POST /api/assistants/bi/analise/cenario`, `GET /api/assistants/bi/analise/impacto`.
+O Assistente de BI responde às mesmas perguntas («desvio padrão», «e se os alunos com 2 negativas recuperassem?»,
+«correlação entre faltas e médias», «probabilidade de negativa», «esquema em estrela», «os alertas melhoraram?»).
+
+| Análise | O que calcula |
+| --- | --- |
+| Estatística descritiva | Média, mediana, desvio padrão amostral, quartis, intervalo interquartil, coeficiente de variação e distribuição por faixas (% da escala), no geral, por classe, turma e disciplina. Turma «heterogénea» = desvio ≥ 18 pp. |
+| Diagnóstico | Correlação de Pearson entre faltas injustificadas e média (com teste t), média de quem tem e não tem faltas, turma face às outras turmas da mesma classe (diferença padronizada z, \|z\| ≥ 2 relevante) e quota de cada disciplina nas negativas. |
+| Cenários | «E se»: alunos com até N negativas recuperam; X% dos alunos com negativas recupera; uma disciplina sobe X valores. Recalcula média, alunos com negativas, transição e recurso com `situacaoFinalAluno` (regra oficial do sistema). |
+| Impacto das decisões | No envio de cada alerta de risco guarda-se a fotografia dos alunos abrangidos e dos restantes (`bi_decisoes_fotografia`). Compara-se depois a variação dos dois grupos (diferença das diferenças). É observacional: mostra tendência, não prova causa. |
+| Previsão (experimental) | Regressão logística (descida do gradiente, L2, variáveis padronizadas) treinada com o trimestre anterior para prever «pelo menos uma negativa» no último trimestre fechado; validação cruzada em 5 dobras (exactidão, precisão, sensibilidade, F1, AUC) e comparação com a regra «quem teve negativa volta a ter». Aplica-se depois ao trimestre seguinte. As faltas não entram (não há datas de trimestre para evitar misturar futuro e passado). |
+| Modelo analítico | Esquema em estrela em vistas de leitura (migração `007_bi_modelo_analitico.sql`): `bi_fact_avaliacao`, `bi_fact_assiduidade`, `bi_fact_matricula` e `bi_dim_aluno`, `bi_dim_turma`, `bi_dim_disciplina`, `bi_dim_tempo`; exemplo de cubo classe × trimestre. |
+
+Produção: as vistas exigem correr `npm run migrate:ai` no backend (só cria vistas e uma tabela nova; não altera dados).
+A tabela `bi_decisoes_fotografia` também é criada automaticamente no primeiro envio de alertas.

@@ -32,6 +32,7 @@ const PAGE_LABELS = Object.freeze({
   '/admin/inscricoes': 'Inscrições',
   '/admin/series': 'Classes / Cursos',
   '/admin/assistentes-ia': 'Assistentes IA',
+  '/admin/analise-dados': 'Análise de dados',
   '/admin/usuarios': 'Usuários',
   '/admin/academico': 'Académico',
   '/admin/plano-curricular': 'Plano curricular',
@@ -80,6 +81,7 @@ const PAGE_DETAILS = [
   '- «Notas» (admin)(coordenador): escolher «Turma», «Disciplina» e «Trimestre». Cada nota já lançada tem uma caixa editável e, ao lado, o botão de guardar (ícone da disquete). Para corrigir: alterar o valor e carregar no botão de guardar dessa célula. Por baixo está a «Pauta final» da turma, onde se lançam também as notas de recurso.',
   '- «Lançar notas» (professor): escolher «Turma», «Disciplina» e «Trimestre», escrever cada nota e carregar no botão de guardar ao lado. Depois de guardada, só o coordenador ou a direcção a podem alterar.',
   '- «Registar Faltas» (professor): escolher a turma, depois «Aluno», «Disciplina», «Data da Falta» e, se houver, a «Justificativa»; carregar em «Registar Falta».',
+  '- «Análise de dados» (admin): separadores Estatística (média, mediana, desvio padrão, distribuição por turma, classe e disciplina), Diagnóstico (faltas × média e turmas comparadas com a classe), Cenários (escolher uma hipótese e carregar em «Simular»), Impacto das decisões (efeito dos alertas enviados), Previsão (modelo experimental) e Modelo de dados (esquema em estrela). Há um filtro «Classe» no topo.',
   '- «Justificações» (professor): pedidos de justificação enviados pelos alunos das suas turmas; em cada pedido escolhe-se «Aprovar» ou «Rejeitar» (com observação obrigatória ao rejeitar).',
 ].join('\n');
 
@@ -153,7 +155,7 @@ const ROLE_ROUTES = Object.freeze({
   aluno: (route) => route === '/inscricao' || route === '/assistente' || route.startsWith('/portal'),
   professor: (route) => route === '/inscricao' || route === '/assistente' || route.startsWith('/professor'),
   coordenador: (route) => route === '/inscricao' || route === '/assistente' ||
-    (route.startsWith('/admin') && !['/admin/series', '/admin/usuarios', '/admin/assistentes-ia'].includes(route)),
+    (route.startsWith('/admin') && !['/admin/series', '/admin/usuarios', '/admin/assistentes-ia', '/admin/analise-dados'].includes(route)),
   admin: (route) => route === '/inscricao' || route === '/assistente' || route.startsWith('/admin'),
 });
 

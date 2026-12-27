@@ -361,15 +361,23 @@ function descreverFiltros(filtros = {}, cursos = []) {
 // 4. Seguimento das decisões
 // ---------------------------------------------------------------------------
 
+/**
+ * Regista cada alerta enviado como decisão e devolve as decisões com o id
+ * (para fotografar os alunos abrangidos e medir depois o impacto).
+ */
 async function registarDecisoes(alertas, adminId) {
-  if (!alertas.length) return 0;
+  const validas = (alertas || []).filter((a) => Number.isFinite(Number(a.valor_inicial)));
+  if (!validas.length) return [];
   await garantirTabelas();
-  const values = alertas
-    .filter((a) => Number.isFinite(Number(a.valor_inicial)))
-    .map((a) => [a.tipo, a.usuario_id, String(a.titulo).slice(0, 255), Number(a.valor_inicial), adminId || null]);
-  if (!values.length) return 0;
-  await db.query('INSERT INTO bi_decisoes (tipo, usuario_id, titulo, valor_inicial, criado_por) VALUES ?', [values]);
-  return values.length;
+  const registadas = [];
+  for (const a of validas) {
+    const [r] = await db.query(
+      'INSERT INTO bi_decisoes (tipo, usuario_id, titulo, valor_inicial, criado_por) VALUES (?, ?, ?, ?, ?)',
+      [a.tipo, a.usuario_id, String(a.titulo).slice(0, 255), Number(a.valor_inicial), adminId || null]
+    );
+    registadas.push({ id: r.insertId, tipo: a.tipo, usuario_id: a.usuario_id, turma_ids: a.turma_ids || [] });
+  }
+  return registadas;
 }
 
 async function listarDecisoes(dias = 60, limite = 30) {
