@@ -7,3 +7,49 @@
 .admin-sidebar-nav::-webkit-scrollbar {
   display: none;
 }
+
+/* O menu cresceu (Ano lectivo, Análise de dados): num portátil de 768 px de
+   altura os últimos itens ficavam abaixo da dobra e, sem barra de deslocamento
+   visível, pareciam ter desaparecido. Barra fina sempre visível e, em ecrãs
+   baixos, espaçamentos menores para o menu caber inteiro. */
+.admin-sidebar .admin-sidebar-nav {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(245, 230, 211, 0.28) transparent;
+}
+.admin-sidebar .admin-sidebar-nav::-webkit-scrollbar {
+  display: block;
+  width: 6px;
+}
+.admin-sidebar .admin-sidebar-nav::-webkit-scrollbar-thumb {
+  background: rgba(245, 230, 211, 0.28);
+  border-radius: 3px;
+}
+
+@media (min-width: 901px) and (max-height: 900px) {
+  .admin-sidebar { padding: var(--space-2) var(--space-3); }
+  .admin-sidebar-brand { padding-bottom: var(--space-2); margin-bottom: var(--space-2); }
+  .admin-sidebar .sidebar-user-block { padding: var(--space-2); margin-bottom: var(--space-2); }
+  .admin-sidebar .admin-navlink { padding-top: 6px; padding-bottom: 6px; }
+  .admin-sidebar .admin-nav-group + .admin-nav-group { margin-top: var(--space-2); }
+  .admin-sidebar .admin-nav-group-label { padding-bottom: 2px; }
+}
+
+@media (min-width: 901px) and (max-height: 780px) {
+  /* Fotografia ao lado do nome, em vez de por cima: poupa ~50 px. */
+  .admin-sidebar .sidebar-user-block {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto auto;
+    column-gap: 10px;
+    align-items: center;
+  }
+  .admin-sidebar .sidebar-avatar-btn { grid-row: 1 / span 2; }
+  .admin-sidebar .sidebar-avatar { width: 30px; height: 30px; }
+  .admin-sidebar .admin-navlink { padding-top: 5px; padding-bottom: 5px; }
+}
+
+@media (min-width: 901px) and (max-height: 730px) {
+  .admin-sidebar .admin-navlink { padding-top: 4px; padding-bottom: 4px; }
+  .admin-sidebar .admin-nav-group + .admin-nav-group { margin-top: 6px; }
+  .admin-sidebar .admin-sidebar-brand { padding-top: 0; }
+}
